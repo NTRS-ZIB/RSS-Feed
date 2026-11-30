@@ -1,9 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003381",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003318",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003288",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003287",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-003271",
   "urn:tag:sec.gov,2008:accession-number=0001595888-26-000098",
   "urn:tag:sec.gov,2008:accession-number=0000886982-26-000446",
@@ -999,7 +995,11 @@
   "urn:tag:sec.gov,2008:accession-number=0000950142-26-003169",
   "urn:tag:sec.gov,2008:accession-number=0001839341-26-000033",
   "https://ir.mara.com/news-events/press-releases/detail/1431/mara-completes-acquisition-of-long-ridge-energy-power",
-  "https://investors.corescientific.com/news-events/press-releases/detail/147/core-scientific-secures-1-125-billion-delayed-draw-bridge-credit-agreement"
+  "https://investors.corescientific.com/news-events/press-releases/detail/147/core-scientific-secures-1-125-billion-delayed-draw-bridge-credit-agreement",
+  "https://investors.corescientific.com/news-events/press-releases/detail/141/core-scientific-supports-governor-abbotts-focus-on-responsible-data-center-infrastructure-in-texas",
+  "https://investors.corescientific.com/news-events/press-releases/detail/140/core-scientific-appoints-mark-adams-to-board-of-directors",
+  "https://investors.corescientific.com/news-events/press-releases/detail/139/core-scientific-announces-second-quarter-2026-results",
+  "https://investors.corescientific.com/news-events/press-releases/detail/138/core-scientific-and-amd-announce-infrastructure-partnership"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,32 +1008,32 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "BKKT": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "BTDR": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "CIFR": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "CLSK": {
    "fails": 0,
    "alerted": false
   },
   "GLXY": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "IREN": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "MARA": {
    "fails": 0,
@@ -1044,7 +1044,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true
   },
   "SPCX": {
@@ -1052,8 +1052,8 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 1,
-   "alerted": false
+   "fails": 2,
+   "alerted": true
   },
   "WULF": {
    "fails": 0,
