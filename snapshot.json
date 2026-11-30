@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-27T19:43:35+00:00",
+  "generated": "2026-11-30T23:49:02+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -312,7 +312,7 @@
     },
     "APLD": {
       "cik": "0001144879",
-      "filing_count": 837,
+      "filing_count": 840,
       "filings": {
         "10-K": {
           "accession": "0001144879-26-000048",
@@ -340,12 +340,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226023991/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001493152-26-053504",
-          "count": 224,
-          "filed": "2026-11-20",
+          "accession": "0001166816-26-000011",
+          "count": 226,
+          "filed": "2026-11-30",
           "form": "4",
-          "period": "2026-11-18",
-          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226053504/xslF345X06/ownership.xml"
+          "period": "2026-11-27",
+          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000116681626000011/xslF345X06/wk-form4_1796078363.xml"
         },
         "40-F": null,
         "424": {
@@ -447,7 +447,7 @@
         "FLIGHT SAFETY TECHNOLOGIES INC",
         "REEL STAFF INC"
       ],
-      "latest_filing_date": "2026-11-27",
+      "latest_filing_date": "2026-11-30",
       "name": "Applied Digital Corp.",
       "off_docket_13dg": 3,
       "projection": {
@@ -1130,7 +1130,7 @@
     },
     "CORZ": {
       "cik": "0001839341",
-      "filing_count": 687,
+      "filing_count": 688,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019505",
@@ -1176,12 +1176,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001839341-26-000028",
-          "count": 169,
-          "filed": "2026-11-05",
+          "accession": "0001839341-26-000033",
+          "count": 170,
+          "filed": "2026-11-30",
           "form": "8-K",
-          "period": "2026-11-05",
-          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000183934126000028/core-20261105.htm"
+          "period": "2026-11-23",
+          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000183934126000033/core-20261123.htm"
         },
         "DEF 14A": {
           "accession": "0001193125-26-134857",
@@ -1254,7 +1254,7 @@
       "former_names": [
         "Power & Digital Infrastructure Acquisition Corp."
       ],
-      "latest_filing_date": "2026-11-25",
+      "latest_filing_date": "2026-11-30",
       "name": "Core Scientific, Inc./tx",
       "off_docket_13dg": 0,
       "projection": {
@@ -1642,7 +1642,7 @@
     },
     "HUT": {
       "cik": "0001964789",
-      "filing_count": 266,
+      "filing_count": 267,
       "filings": {
         "10-K": {
           "accession": "0001104659-26-019392",
@@ -1688,12 +1688,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001104659-26-122347",
-          "count": 43,
-          "filed": "2026-11-04",
+          "accession": "0001104659-26-132818",
+          "count": 44,
+          "filed": "2026-11-30",
           "form": "8-K",
-          "period": "2026-11-04",
-          "url": "https://www.sec.gov/Archives/edgar/data/1964789/000110465926122347/tm2628741d1_8k.htm"
+          "period": "2026-11-30",
+          "url": "https://www.sec.gov/Archives/edgar/data/1964789/000110465926132818/tm2630556d1_8k.htm"
         },
         "DEF 14A": {
           "accession": "0001104659-26-049711",
@@ -1750,7 +1750,7 @@
         }
       },
       "former_names": [],
-      "latest_filing_date": "2026-11-16",
+      "latest_filing_date": "2026-11-30",
       "name": "Hut 8 Corp.",
       "off_docket_13dg": 1,
       "projection": {
@@ -1897,7 +1897,7 @@
     },
     "MARA": {
       "cik": "0001507605",
-      "filing_count": 1133,
+      "filing_count": 1134,
       "filings": {
         "10-K": {
           "accession": "0001507605-26-000007",
@@ -1943,12 +1943,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0000950142-26-003100",
-          "count": 294,
-          "filed": "2026-11-17",
+          "accession": "0000950142-26-003169",
+          "count": 295,
+          "filed": "2026-11-30",
           "form": "8-K",
-          "period": "2026-11-17",
-          "url": "https://www.sec.gov/Archives/edgar/data/1507605/000095014226003100/eh260856708_8k.htm"
+          "period": "2026-11-27",
+          "url": "https://www.sec.gov/Archives/edgar/data/1507605/000095014226003169/eh260859260_8k.htm"
         },
         "DEF 14A": {
           "accession": "0001507605-26-000010",
@@ -2024,7 +2024,7 @@
         "American Strategic Minerals Corp",
         "VERVE VENTURES INC"
       ],
-      "latest_filing_date": "2026-11-17",
+      "latest_filing_date": "2026-11-30",
       "name": "MARA Holdings, Inc.",
       "off_docket_13dg": 0,
       "projection": {
