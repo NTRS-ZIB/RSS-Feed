@@ -1,20 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000012",
-  "https://investors.corescientific.com/news-events/press-releases/detail/141/core-scientific-supports-governor-abbotts-focus-on-responsible-data-center-infrastructure-in-texas",
-  "https://investors.corescientific.com/news-events/press-releases/detail/140/core-scientific-appoints-mark-adams-to-board-of-directors",
-  "https://investors.corescientific.com/news-events/press-releases/detail/139/core-scientific-announces-second-quarter-2026-results",
-  "https://investors.corescientific.com/news-events/press-releases/detail/138/core-scientific-and-amd-announce-infrastructure-partnership",
-  "https://investors.corescientific.com/news-events/press-releases/detail/137/core-scientific-appoints-steve-smith-to-board-of-directors",
-  "https://investors.corescientific.com/news-events/press-releases/detail/136/core-scientific-announces-first-quarter-fiscal-year-2026-results",
-  "https://investors.corescientific.com/news-events/press-releases/detail/135/core-scientific-plans-expansion-to-1-5-gigawatts-of-gross-power-at-muskogee-oklahoma-campus",
-  "https://investors.corescientific.com/news-events/press-releases/detail/134/core-scientific-plans-expansion-to-1-5-gigawatts-of-gross-power-at-pecos-texas-campus",
-  "https://investors.corescientific.com/news-events/press-releases/detail/133/core-scientific-inc-schedules-first-quarter-fiscal-year-2026-earnings-release-conference-call-and-webcast",
-  "https://investors.corescientific.com/news-events/press-releases/detail/132/core-scientific-announces-pricing-of-3-3-billion-of-senior-secured-notes",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003595",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003481",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003446",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003445",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-003381",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-003318",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-003288",
@@ -1010,7 +995,11 @@
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-132244",
   "urn:tag:sec.gov,2008:accession-number=0001595888-26-000172",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-011588",
-  "12531"
+  "12531",
+  "urn:tag:sec.gov,2008:accession-number=0000950142-26-003169",
+  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000033",
+  "https://ir.mara.com/news-events/press-releases/detail/1431/mara-completes-acquisition-of-long-ridge-energy-power",
+  "https://investors.corescientific.com/news-events/press-releases/detail/147/core-scientific-secures-1-125-billion-delayed-draw-bridge-credit-agreement"
  ],
  "initialized": true,
  "feeds": {
@@ -1019,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "BKKT": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "BTDR": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "CIFR": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "CLSK": {
@@ -1039,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "IREN": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "MARA": {
@@ -1055,7 +1044,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 105,
+   "fails": 106,
    "alerted": true
   },
   "SPCX": {
@@ -1063,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "WULF": {
