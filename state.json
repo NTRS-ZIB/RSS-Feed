@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003271",
   "urn:tag:sec.gov,2008:accession-number=0001595888-26-000098",
   "urn:tag:sec.gov,2008:accession-number=0000886982-26-000446",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000366",
@@ -999,7 +998,8 @@
   "https://investors.corescientific.com/news-events/press-releases/detail/141/core-scientific-supports-governor-abbotts-focus-on-responsible-data-center-infrastructure-in-texas",
   "https://investors.corescientific.com/news-events/press-releases/detail/140/core-scientific-appoints-mark-adams-to-board-of-directors",
   "https://investors.corescientific.com/news-events/press-releases/detail/139/core-scientific-announces-second-quarter-2026-results",
-  "https://investors.corescientific.com/news-events/press-releases/detail/138/core-scientific-and-amd-announce-infrastructure-partnership"
+  "https://investors.corescientific.com/news-events/press-releases/detail/138/core-scientific-and-amd-announce-infrastructure-partnership",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-132818"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "BKKT": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "BTDR": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "CIFR": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "IREN": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "MARA": {
@@ -1044,7 +1044,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 111,
+   "fails": 112,
    "alerted": true
   },
   "SPCX": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 6,
+   "fails": 7,
    "alerted": true
   },
   "WULF": {
