@@ -1,6 +1,5 @@
 {
  "seen": [
-  "eda148b4-588a-45c6-a46d-3abff707670f",
   "0fcdb2de-dbc9-4304-9bde-a468129cf67c",
   "28a5c0b6-dae5-40d0-968e-080d0b67aa29",
   "fbb1d60b-3478-40c1-acfc-beb1504e87e3",
@@ -999,7 +998,8 @@
   "1084f318-80b5-4ae6-a6a4-436e605af795",
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-133026",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-482829",
-  "https://www.hut8.com/news-insights/press-releases/hut-8-signs-18-year-usd7-2-billion-lease-with-a-developer-of-frontier-ai-models-and-launches-its"
+  "https://www.hut8.com/news-insights/press-releases/hut-8-signs-18-year-usd7-2-billion-lease-with-a-developer-of-frontier-ai-models-and-launches-its",
+  "https://investors.corescientific.com/news-events/press-releases/detail/148/core-scientific-appoints-brittany-miller-as-chief-operating-officer"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "BKKT": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "BTDR": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "CIFR": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "IREN": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "MARA": {
@@ -1044,7 +1044,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 128,
+   "fails": 129,
    "alerted": true
   },
   "SPCX": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 23,
+   "fails": 24,
    "alerted": true
   },
   "WULF": {
