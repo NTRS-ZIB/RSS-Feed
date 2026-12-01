@@ -1,8 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001769628-26-000357",
-  "b29f576f-8361-4fe0-b34d-e4e2cce776f2",
-  "b0bbf3f5-e68c-43dc-9309-898a71b7abdc",
   "eda148b4-588a-45c6-a46d-3abff707670f",
   "0fcdb2de-dbc9-4304-9bde-a468129cf67c",
   "28a5c0b6-dae5-40d0-968e-080d0b67aa29",
@@ -999,7 +996,10 @@
   "urn:tag:sec.gov,2008:accession-number=0001900445-26-000008",
   "urn:tag:sec.gov,2008:accession-number=0001166816-26-000011",
   "abtc:57c990b5-42cc-4574-b8f0-2acbc4db6486",
-  "1084f318-80b5-4ae6-a6a4-436e605af795"
+  "1084f318-80b5-4ae6-a6a4-436e605af795",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-133026",
+  "urn:tag:sec.gov,2008:accession-number=0001193125-26-482829",
+  "https://www.hut8.com/news-insights/press-releases/hut-8-signs-18-year-usd7-2-billion-lease-with-a-developer-of-frontier-ai-models-and-launches-its"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "BKKT": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "BTDR": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "CIFR": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "IREN": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "MARA": {
@@ -1044,7 +1044,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 127,
+   "fails": 128,
    "alerted": true
   },
   "SPCX": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 22,
+   "fails": 23,
    "alerted": true
   },
   "WULF": {
