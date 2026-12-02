@@ -999,7 +999,13 @@
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-133026",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-482829",
   "https://www.hut8.com/news-insights/press-releases/hut-8-signs-18-year-usd7-2-billion-lease-with-a-developer-of-frontier-ai-models-and-launches-its",
-  "https://investors.corescientific.com/news-events/press-releases/detail/148/core-scientific-appoints-brittany-miller-as-chief-operating-officer"
+  "https://investors.corescientific.com/news-events/press-releases/detail/148/core-scientific-appoints-brittany-miller-as-chief-operating-officer",
+  "urn:tag:sec.gov,2008:accession-number=0001140361-26-046374",
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-054783",
+  "urn:tag:sec.gov,2008:accession-number=0001959173-26-008446",
+  "urn:tag:sec.gov,2008:accession-number=0000912282-26-001586",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-076532",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-011717"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,32 +1014,32 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "BKKT": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "BTDR": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "CIFR": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "CLSK": {
    "fails": 0,
    "alerted": false
   },
   "GLXY": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "IREN": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "MARA": {
    "fails": 0,
@@ -1044,7 +1050,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 129,
+   "fails": 130,
    "alerted": true
   },
   "SPCX": {
@@ -1052,8 +1058,8 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 24,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "WULF": {
    "fails": 0,
