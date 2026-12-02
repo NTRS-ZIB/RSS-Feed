@@ -1,9 +1,9 @@
 {
-  "generated": "2026-11-30T23:49:02+00:00",
+  "generated": "2026-12-02T08:21:07+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
-      "filing_count": 677,
+      "filing_count": 678,
       "filings": {
         "10-K": {
           "accession": "0001193125-26-127278",
@@ -49,12 +49,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001193125-26-470893",
-          "count": 183,
-          "filed": "2026-11-23",
+          "accession": "0001193125-26-482829",
+          "count": 184,
+          "filed": "2026-12-01",
           "form": "8-K",
-          "period": "2026-11-18",
-          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526470893/abtc-20261118.htm"
+          "period": "2026-11-27",
+          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526482829/abtc-20261127.htm"
         },
         "DEF 14A": {
           "accession": "0001193125-26-178754",
@@ -137,7 +137,7 @@
         "Akerna Corp.",
         "MTech Acquisition Holdings Inc."
       ],
-      "latest_filing_date": "2026-11-23",
+      "latest_filing_date": "2026-12-01",
       "name": "American Bitcoin Corp.",
       "off_docket_13dg": 0,
       "projection": {
@@ -312,7 +312,7 @@
     },
     "APLD": {
       "cik": "0001144879",
-      "filing_count": 840,
+      "filing_count": 841,
       "filings": {
         "10-K": {
           "accession": "0001144879-26-000048",
@@ -340,12 +340,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226023991/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001166816-26-000011",
-          "count": 226,
-          "filed": "2026-11-30",
+          "accession": "0001628280-26-076532",
+          "count": 227,
+          "filed": "2026-12-01",
           "form": "4",
-          "period": "2026-11-27",
-          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000116681626000011/xslF345X06/wk-form4_1796078363.xml"
+          "period": "2026-11-30",
+          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000162828026076532/xslF345X06/wk-form4_1796163144.xml"
         },
         "40-F": null,
         "424": {
@@ -447,7 +447,7 @@
         "FLIGHT SAFETY TECHNOLOGIES INC",
         "REEL STAFF INC"
       ],
-      "latest_filing_date": "2026-11-30",
+      "latest_filing_date": "2026-12-01",
       "name": "Applied Digital Corp.",
       "off_docket_13dg": 3,
       "projection": {
@@ -465,7 +465,7 @@
     },
     "BGDE": {
       "cik": "0001218683",
-      "filing_count": 758,
+      "filing_count": 759,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-037417",
@@ -493,12 +493,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1218683/000121390026045631/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0000912282-26-001553",
-          "count": 149,
-          "filed": "2026-11-25",
+          "accession": "0000912282-26-001586",
+          "count": 150,
+          "filed": "2026-12-01",
           "form": "4",
           "period": "2026-11-23",
-          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000091228226001553/xslF345X06/form4.xml"
+          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000091228226001586/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -585,7 +585,7 @@
         "OphthaliX, Inc.",
         "DENALI CONCRETE MANAGEMENT INC"
       ],
-      "latest_filing_date": "2026-11-25",
+      "latest_filing_date": "2026-12-01",
       "name": "Big Digital Energy, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -1272,7 +1272,7 @@
     },
     "CRWV": {
       "cik": "0001769628",
-      "filing_count": 1182,
+      "filing_count": 1183,
       "filings": {
         "10-K": {
           "accession": "0001769628-26-000104",
@@ -1368,7 +1368,7 @@
       "former_names": [
         "Atlantic Crypto Corp"
       ],
-      "latest_filing_date": "2026-11-24",
+      "latest_filing_date": "2026-12-01",
       "name": "CoreWeave, Inc.",
       "off_docket_13dg": 5,
       "projection": {
@@ -1642,7 +1642,7 @@
     },
     "HUT": {
       "cik": "0001964789",
-      "filing_count": 267,
+      "filing_count": 268,
       "filings": {
         "10-K": {
           "accession": "0001104659-26-019392",
@@ -1688,12 +1688,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001104659-26-132818",
-          "count": 44,
-          "filed": "2026-11-30",
+          "accession": "0001104659-26-133026",
+          "count": 45,
+          "filed": "2026-12-01",
           "form": "8-K",
-          "period": "2026-11-30",
-          "url": "https://www.sec.gov/Archives/edgar/data/1964789/000110465926132818/tm2630556d1_8k.htm"
+          "period": "2026-11-27",
+          "url": "https://www.sec.gov/Archives/edgar/data/1964789/000110465926133026/tm2630922d1_8k.htm"
         },
         "DEF 14A": {
           "accession": "0001104659-26-049711",
@@ -1750,7 +1750,7 @@
         }
       },
       "former_names": [],
-      "latest_filing_date": "2026-11-30",
+      "latest_filing_date": "2026-12-01",
       "name": "Hut 8 Corp.",
       "off_docket_13dg": 1,
       "projection": {
@@ -1768,7 +1768,7 @@
     },
     "IREN": {
       "cik": "0001878848",
-      "filing_count": 328,
+      "filing_count": 329,
       "filings": {
         "10-K": {
           "accession": "0001878848-26-000052",
@@ -1828,12 +1828,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1878848/000187884825000047/irenlimited-6kbusinessupda.htm"
         },
         "8-K": {
-          "accession": "0001878848-26-000065",
-          "count": 32,
-          "filed": "2026-11-05",
+          "accession": "0001140361-26-046374",
+          "count": 33,
+          "filed": "2026-12-01",
           "form": "8-K",
-          "period": "2026-11-05",
-          "url": "https://www.sec.gov/Archives/edgar/data/1878848/000187884826000065/iren-20261105.htm"
+          "period": "2026-11-24",
+          "url": "https://www.sec.gov/Archives/edgar/data/1878848/000114036126046374/ef20086906_8k.htm"
         },
         "DEF 14A": {
           "accession": "0001140361-26-039451",
@@ -1879,7 +1879,7 @@
         "Iris Energy Ltd",
         "Iris Energy Pty Ltd"
       ],
-      "latest_filing_date": "2026-11-19",
+      "latest_filing_date": "2026-12-01",
       "name": "IREN Ltd",
       "off_docket_13dg": 0,
       "projection": {
@@ -2310,7 +2310,7 @@
     },
     "SLNH": {
       "cik": "0000064463",
-      "filing_count": 1588,
+      "filing_count": 1590,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-021847",
@@ -2356,12 +2356,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001493152-26-054296",
-          "count": 366,
-          "filed": "2026-11-25",
+          "accession": "0001493152-26-054783",
+          "count": 367,
+          "filed": "2026-12-01",
           "form": "8-K",
-          "period": "2026-11-19",
-          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226054296/form8-k.htm"
+          "period": "2026-11-30",
+          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226054783/form8-k.htm"
         },
         "DEF 14A": {
           "accession": "0001628280-26-058611",
@@ -2427,7 +2427,7 @@
       "former_names": [
         "MECHANICAL TECHNOLOGY INC"
       ],
-      "latest_filing_date": "2026-11-25",
+      "latest_filing_date": "2026-12-01",
       "name": "Soluna Holdings, Inc",
       "off_docket_13dg": 17,
       "projection": {
