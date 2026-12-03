@@ -1013,7 +1013,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-011795",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-126088",
   "urn:tag:sec.gov,2008:accession-number=0001123292-26-001580",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005201"
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005201",
+  "urn:tag:sec.gov,2008:accession-number=0001193125-26-485881"
  ],
  "initialized": true,
  "feeds": {
@@ -1022,19 +1023,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "BKKT": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "BTDR": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "CIFR": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "CLSK": {
@@ -1042,11 +1043,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "IREN": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "MARA": {
@@ -1058,7 +1059,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 148,
+   "fails": 149,
    "alerted": true
   },
   "SPCX": {
@@ -1066,7 +1067,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 7,
+   "fails": 8,
    "alerted": true
   },
   "WULF": {
