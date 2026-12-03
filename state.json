@@ -1005,7 +1005,15 @@
   "urn:tag:sec.gov,2008:accession-number=0001959173-26-008446",
   "urn:tag:sec.gov,2008:accession-number=0000912282-26-001586",
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-076532",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-011717"
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-011717",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-076718",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126093",
+  "https://www.riotplatforms.com/riot-reschedules-second-quarter-2026-earnings-conference-call-2/",
+  "urn:tag:sec.gov,2008:accession-number=0001959173-26-008486",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-011795",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126088",
+  "urn:tag:sec.gov,2008:accession-number=0001123292-26-001580",
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005201"
  ],
  "initialized": true,
  "feeds": {
@@ -1014,19 +1022,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "BKKT": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "BTDR": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "CIFR": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "CLSK": {
@@ -1034,11 +1042,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "IREN": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "MARA": {
@@ -1050,7 +1058,7 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 141,
+   "fails": 142,
    "alerted": true
   },
   "SPCX": {
@@ -1058,7 +1066,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 0,
+   "fails": 1,
    "alerted": false
   },
   "WULF": {
