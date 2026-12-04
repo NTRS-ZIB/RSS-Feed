@@ -1015,7 +1015,33 @@
   "urn:tag:sec.gov,2008:accession-number=0001123292-26-001580",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-005201",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-485881",
-  "urn:tag:sec.gov,2008:accession-number=0001493152-26-055152"
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-055152",
+  "https://www.solunacomputing.com/?p=1938",
+  "https://www.solunacomputing.com/q3-2026-results/",
+  "https://www.solunacomputing.com/q3-2026-earnings-call/",
+  "https://www.solunacomputing.com/generate-repayment/",
+  "https://www.solunacomputing.com/soluna-applied-digital-chronoscale/",
+  "https://www.solunacomputing.com/dan-golding-board-of-directors/",
+  "https://www.solunacomputing.com/bitdeer-kati-1-bc/",
+  "https://www.solunacomputing.com/soluna-secures-conditional-base-load-position-for-project-dorothys-100-mw-in-ercot-batch-zero/",
+  "https://www.solunacomputing.com/hcw-conference-2026/",
+  "https://www.solunacomputing.com/kati-1-completion/",
+  "c72fd365-dd5f-49a9-b537-3597cea277a4",
+  "18a025de-3be5-4211-b003-7f210decf5a1",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126501",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126498",
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-055268",
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-055264",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126441",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126440",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126437",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126439",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-126436",
+  "urn:tag:sec.gov,2008:accession-number=0001380615-26-000020",
+  "urn:tag:sec.gov,2008:accession-number=0002053086-26-000007",
+  "urn:tag:sec.gov,2008:accession-number=0002154593-26-000007",
+  "urn:tag:sec.gov,2008:accession-number=0001193125-26-487358",
+  "urn:tag:sec.gov,2008:accession-number=0001769628-26-000483"
  ],
  "initialized": true,
  "feeds": {
@@ -1024,19 +1050,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "BKKT": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "BTDR": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "CIFR": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "CLSK": {
@@ -1044,11 +1070,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "IREN": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "MARA": {
@@ -1060,15 +1086,15 @@
    "alerted": false
   },
   "SLNH": {
-   "fails": 153,
-   "alerted": true
+   "fails": 0,
+   "alerted": false
   },
   "SPCX": {
    "fails": 0,
    "alerted": false
   },
   "VIP": {
-   "fails": 12,
+   "fails": 13,
    "alerted": true
   },
   "WULF": {
