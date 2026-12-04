@@ -1,9 +1,9 @@
 {
-  "generated": "2026-12-03T13:00:50+00:00",
+  "generated": "2026-12-04T19:30:36+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
-      "filing_count": 679,
+      "filing_count": 680,
       "filings": {
         "10-K": {
           "accession": "0001193125-26-127278",
@@ -31,12 +31,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526340447/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001193125-26-485881",
-          "count": 134,
+          "accession": "0001193125-26-487358",
+          "count": 135,
           "filed": "2026-12-03",
           "form": "4",
           "period": "2026-12-02",
-          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526485881/xslF345X06/ownership.xml"
+          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526487358/xslF345X06/ownership.xml"
         },
         "40-F": null,
         "424": {
@@ -155,7 +155,7 @@
     },
     "ANY": {
       "cik": "0001591956",
-      "filing_count": 833,
+      "filing_count": 835,
       "filings": {
         "10-K": {
           "accession": "0001591956-26-000004",
@@ -190,12 +190,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1591956/000118518526002272/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001213900-26-122819",
-          "count": 128,
-          "filed": "2026-11-20",
+          "accession": "0001213900-26-126501",
+          "count": 130,
+          "filed": "2026-12-03",
           "form": "4",
-          "period": "2026-11-20",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026122819/xslF345X06/ownership.xml"
+          "period": "2026-12-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026126501/xslF345X06/ownership.xml"
         },
         "40-F": {
           "accession": "0001591956-17-000003",
@@ -294,7 +294,7 @@
         "Sphere 3D Corp.",
         "Sphere 3D Corp"
       ],
-      "latest_filing_date": "2026-12-02",
+      "latest_filing_date": "2026-12-03",
       "name": "DarkHorse Technologies Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -1272,7 +1272,7 @@
     },
     "CRWV": {
       "cik": "0001769628",
-      "filing_count": 1183,
+      "filing_count": 1184,
       "filings": {
         "10-K": {
           "accession": "0001769628-26-000104",
@@ -1300,12 +1300,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000155/xslF345X06/form3.xml"
         },
         "4": {
-          "accession": "0001769628-26-000482",
-          "count": 498,
-          "filed": "2026-11-24",
+          "accession": "0001769628-26-000483",
+          "count": 499,
+          "filed": "2026-12-03",
           "form": "4",
-          "period": "2026-11-20",
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000482/xslF345X06/form4.xml"
+          "period": "2026-12-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000483/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -1368,7 +1368,7 @@
       "former_names": [
         "Atlantic Crypto Corp"
       ],
-      "latest_filing_date": "2026-12-01",
+      "latest_filing_date": "2026-12-03",
       "name": "CoreWeave, Inc.",
       "off_docket_13dg": 5,
       "projection": {
@@ -1386,7 +1386,7 @@
     },
     "DGXX": {
       "cik": "0001854368",
-      "filing_count": 262,
+      "filing_count": 267,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-050340",
@@ -1421,12 +1421,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1854368/000121390026003391/xslF345X02/ownership.xml"
         },
         "4": {
-          "accession": "0001213900-26-123170",
-          "count": 20,
-          "filed": "2026-11-23",
+          "accession": "0001213900-26-126441",
+          "count": 25,
+          "filed": "2026-12-03",
           "form": "4",
-          "period": "2026-11-19",
-          "url": "https://www.sec.gov/Archives/edgar/data/1854368/000121390026123170/xslF345X06/ownership.xml"
+          "period": "2026-12-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/1854368/000121390026126441/xslF345X06/ownership.xml"
         },
         "40-F": {
           "accession": "0001213900-22-015327",
@@ -1510,7 +1510,7 @@
       "former_names": [
         "Digihost Technology Inc."
       ],
-      "latest_filing_date": "2026-11-23",
+      "latest_filing_date": "2026-12-03",
       "name": "Digi Power X Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -1528,7 +1528,7 @@
     },
     "GLXY": {
       "cik": "0001859392",
-      "filing_count": 299,
+      "filing_count": 302,
       "filings": {
         "10-K": {
           "accession": "0001859392-26-000016",
@@ -1556,12 +1556,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1859392/000168316826007630/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001380615-26-000018",
-          "count": 74,
-          "filed": "2026-11-25",
+          "accession": "0001380615-26-000020",
+          "count": 77,
+          "filed": "2026-12-03",
           "form": "4",
-          "period": "2026-11-25",
-          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000138061526000018/xslF345X06/wk-form4_1795644877.xml"
+          "period": "2026-12-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000138061526000020/xslF345X06/wk-form4_1796331984.xml"
         },
         "40-F": null,
         "424": {
@@ -1624,7 +1624,7 @@
       "former_names": [
         "Galaxy Digital Pubco Inc."
       ],
-      "latest_filing_date": "2026-11-25",
+      "latest_filing_date": "2026-12-03",
       "name": "Galaxy Digital Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2310,7 +2310,7 @@
     },
     "SLNH": {
       "cik": "0000064463",
-      "filing_count": 1591,
+      "filing_count": 1593,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-021847",
@@ -2338,12 +2338,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226048535/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001493152-26-044152",
-          "count": 615,
-          "filed": "2026-09-24",
+          "accession": "0001493152-26-055268",
+          "count": 617,
+          "filed": "2026-12-03",
           "form": "4",
-          "period": "2026-09-23",
-          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226044152/xslF345X06/ownership.xml"
+          "period": "2026-12-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226055268/xslF345X06/ownership.xml"
         },
         "40-F": null,
         "424": {
@@ -2536,7 +2536,7 @@
     },
     "VIP": {
       "cik": "0001844971",
-      "filing_count": 460,
+      "filing_count": 461,
       "filings": {
         "10-K": {
           "accession": "0001844971-26-000011",
@@ -2582,12 +2582,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-076718",
-          "count": 120,
-          "filed": "2026-12-02",
+          "accession": "0001628280-26-077338",
+          "count": 121,
+          "filed": "2026-12-04",
           "form": "8-K",
-          "period": "2026-11-25",
-          "url": "https://www.sec.gov/Archives/edgar/data/1844971/000162828026076718/gree-20261125.htm"
+          "period": "2026-12-03",
+          "url": "https://www.sec.gov/Archives/edgar/data/1844971/000162828026077338/gree-20261203.htm"
         },
         "DEF 14A": {
           "accession": "0001193805-26-000547",
@@ -2660,7 +2660,7 @@
       "former_names": [
         "Greenidge Generation Holdings Inc."
       ],
-      "latest_filing_date": "2026-12-02",
+      "latest_filing_date": "2026-12-04",
       "name": "Vulcan Infrastructure & Power Inc.",
       "off_docket_13dg": 2,
       "projection": {
