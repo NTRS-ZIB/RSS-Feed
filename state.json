@@ -1050,19 +1050,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "BKKT": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "BTDR": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "CIFR": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "CLSK": {
@@ -1070,11 +1070,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "IREN": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "MARA": {
@@ -1094,7 +1094,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 16,
+   "fails": 17,
    "alerted": true
   },
   "WULF": {
