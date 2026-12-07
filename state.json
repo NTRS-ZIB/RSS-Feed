@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-007219",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-007217",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-007216",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000322",
@@ -999,7 +998,8 @@
   "https://ir.applieddigital.com/news-events/press-releases/detail/167/applied-digital-announces-proposed-offering-of-1-49",
   "36c488f5-9cae-4918-b87a-1a9242a72934",
   "8af45cb5-f273-40fb-86c4-6ac1a83cac8b",
-  "5d68e3b3-fe9e-4510-9d9c-9919337a52b0"
+  "5d68e3b3-fe9e-4510-9d9c-9919337a52b0",
+  "urn:tag:sec.gov,2008:accession-number=0001595888-26-000176"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "BKKT": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "BTDR": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "CIFR": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "IREN": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 62,
+   "fails": 63,
    "alerted": true
   },
   "WULF": {
