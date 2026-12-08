@@ -1,9 +1,9 @@
 {
-  "generated": "2026-12-08T00:11:55+00:00",
+  "generated": "2026-12-08T22:09:02+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
-      "filing_count": 680,
+      "filing_count": 682,
       "filings": {
         "10-K": {
           "accession": "0001193125-26-127278",
@@ -31,12 +31,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526340447/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001193125-26-487358",
-          "count": 135,
-          "filed": "2026-12-03",
+          "accession": "0001193125-26-490050",
+          "count": 136,
+          "filed": "2026-12-07",
           "form": "4",
-          "period": "2026-12-02",
-          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526487358/xslF345X06/ownership.xml"
+          "period": "2026-12-03",
+          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526490050/xslF345X06/ownership.xml"
         },
         "40-F": null,
         "424": {
@@ -115,12 +115,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1755953/000121390024016238/ea193978-13gtolhurst_gryphon.htm"
         },
         "SCHEDULE 13D": {
-          "accession": "0001213900-25-124157",
-          "count": 6,
-          "filed": "2025-12-22",
-          "form": "SCHEDULE 13D/A",
+          "accession": "0001193125-26-490053",
+          "count": 7,
+          "filed": "2026-12-07",
+          "form": "SCHEDULE 13D",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000121390025124157/xslSCHEDULE_13D_X01/primary_doc.xml"
+          "url": "https://www.sec.gov/Archives/edgar/data/1755953/000119312526490053/xslSCHEDULE_13D_X02/primary_doc.xml"
         },
         "SCHEDULE 13G": {
           "accession": "0002100119-26-001536",
@@ -137,7 +137,7 @@
         "Akerna Corp.",
         "MTech Acquisition Holdings Inc."
       ],
-      "latest_filing_date": "2026-12-03",
+      "latest_filing_date": "2026-12-07",
       "name": "American Bitcoin Corp.",
       "off_docket_13dg": 0,
       "projection": {
@@ -312,7 +312,7 @@
     },
     "APLD": {
       "cik": "0001144879",
-      "filing_count": 842,
+      "filing_count": 843,
       "filings": {
         "10-K": {
           "accession": "0001144879-26-000048",
@@ -358,12 +358,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001493152-26-055548",
-          "count": 224,
-          "filed": "2026-12-07",
+          "accession": "0001493152-26-055870",
+          "count": 225,
+          "filed": "2026-12-08",
           "form": "8-K",
-          "period": "2026-12-07",
-          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226055548/form8-k.htm"
+          "period": "2026-12-08",
+          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226055870/form8-k.htm"
         },
         "DEF 14A": {
           "accession": "0001493152-26-044325",
@@ -405,7 +405,7 @@
           "filed": "2025-12-05",
           "form": "S-3",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315225026369/forms-3.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315225026369/ex107.htm"
         },
         "SC 13D": {
           "accession": "0001493152-24-048172",
@@ -447,7 +447,7 @@
         "FLIGHT SAFETY TECHNOLOGIES INC",
         "REEL STAFF INC"
       ],
-      "latest_filing_date": "2026-12-07",
+      "latest_filing_date": "2026-12-08",
       "name": "Applied Digital Corp.",
       "off_docket_13dg": 3,
       "projection": {
@@ -1036,7 +1036,7 @@
           "filed": "2025-10-29",
           "form": "424B7",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/827876/000119312525256344/d44759d424b7.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/827876/000119312525256344/d44759dexfilingfees.htm"
         },
         "6-K": null,
         "8-K": {
@@ -1080,7 +1080,7 @@
           "filed": "2026-11-24",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/827876/000119312526476092/d140198ds3asr.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/827876/000119312526476092/d140198dexfilingfees.htm"
         },
         "SC 13D": {
           "accession": "0001663577-16-000231",
@@ -1314,7 +1314,7 @@
           "filed": "2026-12-07",
           "form": "424B2",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077548/coreweave-finalprosupp.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077548/crwvex127exfilingfees.htm"
         },
         "6-K": null,
         "8-K": {
@@ -1351,7 +1351,7 @@
           "filed": "2026-12-07",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077535/coreweave-sx3asr.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077535/crwvexfilingfees.htm"
         },
         "SC 13D": null,
         "SC 13G": null,
@@ -1528,7 +1528,7 @@
     },
     "GLXY": {
       "cik": "0001859392",
-      "filing_count": 304,
+      "filing_count": 305,
       "filings": {
         "10-K": {
           "accession": "0001859392-26-000016",
@@ -1556,12 +1556,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1859392/000168316826007630/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001380615-26-000022",
-          "count": 78,
-          "filed": "2026-12-07",
+          "accession": "0001380615-26-000025",
+          "count": 79,
+          "filed": "2026-12-08",
           "form": "4",
-          "period": "2026-12-07",
-          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000138061526000022/xslF345X06/wk-form4_1796688582.xml"
+          "period": "2026-12-08",
+          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000138061526000025/xslF345X06/wk-form4_1796763761.xml"
         },
         "40-F": null,
         "424": {
@@ -1607,7 +1607,7 @@
           "filed": "2026-05-08",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000162828026032988/galaxy-sx3asr.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000162828026032988/glxy_exfilingfeesasr.htm"
         },
         "SC 13D": null,
         "SC 13G": null,
@@ -1624,7 +1624,7 @@
       "former_names": [
         "Galaxy Digital Pubco Inc."
       ],
-      "latest_filing_date": "2026-12-07",
+      "latest_filing_date": "2026-12-08",
       "name": "Galaxy Digital Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2388,7 +2388,7 @@
           "filed": "2026-12-07",
           "form": "S-1",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226055705/forms-1.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226055705/ex107.htm"
         },
         "S-3": {
           "accession": "0001493152-26-019672",
@@ -2396,7 +2396,7 @@
           "filed": "2026-04-29",
           "form": "S-3",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226019672/forms-3.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226019672/ex107.htm"
         },
         "SC 13D": {
           "accession": "0001235126-24-000026",
@@ -2678,7 +2678,7 @@
     },
     "WULF": {
       "cik": "0001083301",
-      "filing_count": 1255,
+      "filing_count": 1256,
       "filings": {
         "10-K": {
           "accession": "0001083301-26-000031",
@@ -2706,12 +2706,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1083301/000207478625000007/xslF345X02/wk-form3a_1755567904.xml"
         },
         "4": {
-          "accession": "0001628280-26-064725",
-          "count": 564,
-          "filed": "2026-10-02",
+          "accession": "0001628280-26-077796",
+          "count": 565,
+          "filed": "2026-12-07",
           "form": "4",
-          "period": "2026-09-30",
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026064725/xslF345X06/wk-form4_1790984612.xml"
+          "period": "2026-10-16",
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026077796/xslF345X06/wk-form4_1796698218.xml"
         },
         "40-F": null,
         "424": {
@@ -2720,7 +2720,7 @@
           "filed": "2026-04-16",
           "form": "424B5",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926044031/tm2611661-8_424b5.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926044031/tm2611661d8_ex-filingfees.htm"
         },
         "6-K": null,
         "8-K": {
@@ -2757,7 +2757,7 @@
           "filed": "2026-04-14",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926043178/tm2611661-1_s3asr.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926043178/tm2611661d1_ex-filingfees.htm"
         },
         "SC 13D": {
           "accession": "0000950142-24-002552",
@@ -2796,7 +2796,7 @@
         "IKONICS CORP",
         "CHROMALINE CORP"
       ],
-      "latest_filing_date": "2026-11-27",
+      "latest_filing_date": "2026-12-07",
       "name": "TERAWULF INC.",
       "off_docket_13dg": 0,
       "projection": {
