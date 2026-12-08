@@ -1008,7 +1008,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-490050",
   "https://www.newsfilecorp.com/release/327587",
   "https://www.galaxy.com/newsroom/galaxy-announces-digital-asset-referral-program-for-ubs-clients-and-a-corporate-advisory-engagement",
-  "urn:tag:sec.gov,2008:accession-number=0001380615-26-000025"
+  "urn:tag:sec.gov,2008:accession-number=0001380615-26-000025",
+  "https://ir.applieddigital.com/news-events/press-releases/detail/168/applied-digital-announces-pricing-of-1-49-billion-of"
  ],
  "initialized": true,
  "feeds": {
@@ -1017,19 +1018,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "BKKT": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "BTDR": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "CIFR": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "CLSK": {
@@ -1037,11 +1038,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "IREN": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "MARA": {
@@ -1061,7 +1062,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 93,
+   "fails": 94,
    "alerted": true
   },
   "WULF": {
