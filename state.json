@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0000919574-26-005441",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-089940",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-089986",
   "urn:tag:sec.gov,2008:accession-number=0001591956-26-000021",
@@ -999,7 +998,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-078453",
   "2ff8d178-ebdd-4490-beeb-e946b1ed4c61",
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-078383",
-  "urn:tag:sec.gov,2008:accession-number=0001123292-26-001637"
+  "urn:tag:sec.gov,2008:accession-number=0001123292-26-001637",
+  "https://investors.corescientific.com/news-events/press-releases/detail/142/core-scientific-completes-acquisition-of-polaris-ds-advancing-planned-muskogee-expansion-to-1-5-gw-of-gross-power"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "BKKT": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "BTDR": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "CIFR": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "IREN": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 131,
+   "fails": 132,
    "alerted": true
   },
   "WULF": {
