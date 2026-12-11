@@ -1,17 +1,5 @@
 {
  "seen": [
-  "https://investors.corescientific.com/news-events/press-releases/detail/142/core-scientific-completes-acquisition-of-polaris-ds-advancing-planned-muskogee-expansion-to-1-5-gw-of-gross-power",
-  "urn:tag:sec.gov,2008:accession-number=0001079500-26-000008",
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-089450",
-  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000018",
-  "https://www.galaxy.com/newsroom/bank-leumi-partners-with-galaxy-to-be-the-first-bank-in-israel-to-offer-digital-asset-trading",
-  "dgxx:j8jz5empqiq78zfqveemjwwv",
-  "urn:tag:sec.gov,2008:accession-number=0001214659-26-010156",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-056945",
-  "urn:tag:sec.gov,2008:accession-number=0000935836-26-000406",
-  "urn:tag:sec.gov,2008:accession-number=0001062993-26-004391",
-  "urn:tag:sec.gov,2008:accession-number=0001446580-26-000099",
-  "urn:tag:sec.gov,2008:accession-number=0001446580-26-000091",
   "urn:tag:sec.gov,2008:accession-number=0000919574-26-005441",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-089940",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-089986",
@@ -1007,7 +995,11 @@
   "urn:tag:sec.gov,2008:accession-number=0001493152-26-055870",
   "urn:tag:sec.gov,2008:accession-number=0001493152-26-055951",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000490",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005258"
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005258",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-078453",
+  "2ff8d178-ebdd-4490-beeb-e946b1ed4c61",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-078383",
+  "urn:tag:sec.gov,2008:accession-number=0001123292-26-001637"
  ],
  "initialized": true,
  "feeds": {
@@ -1016,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "BKKT": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "BTDR": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "CIFR": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "CLSK": {
@@ -1036,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "IREN": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "MARA": {
@@ -1060,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 130,
+   "fails": 131,
    "alerted": true
   },
   "WULF": {
