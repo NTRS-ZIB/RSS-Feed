@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T01:11:26+00:00",
+  "generated": "2026-12-11T03:59:24+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -603,7 +603,7 @@
     },
     "BKKT": {
       "cik": "0001820302",
-      "filing_count": 777,
+      "filing_count": 778,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019870",
@@ -649,12 +649,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-072262",
-          "count": 124,
-          "filed": "2026-11-09",
+          "accession": "0001628280-26-078453",
+          "count": 125,
+          "filed": "2026-12-10",
           "form": "8-K",
-          "period": "2026-11-09",
-          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026072262/bakkt-20261109.htm"
+          "period": "2026-12-09",
+          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026078453/bakkt-20261209.htm"
         },
         "DEF 14A": {
           "accession": "0001628280-26-029018",
@@ -735,7 +735,7 @@
         "Bakkt Holdings, Inc.",
         "VPC Impact Acquisition Holdings"
       ],
-      "latest_filing_date": "2026-12-04",
+      "latest_filing_date": "2026-12-10",
       "name": "Bakkt, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -858,7 +858,7 @@
     },
     "CIFR": {
       "cik": "0001819989",
-      "filing_count": 636,
+      "filing_count": 637,
       "filings": {
         "10-K": {
           "accession": "0001819989-26-000009",
@@ -886,12 +886,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1819989/000211168426000002/xslF345X02/wk-form3_1771867590.xml"
         },
         "4": {
-          "accession": "0001123292-26-001580",
-          "count": 269,
-          "filed": "2026-12-02",
+          "accession": "0001123292-26-001637",
+          "count": 270,
+          "filed": "2026-12-10",
           "form": "4",
-          "period": "2026-12-01",
-          "url": "https://www.sec.gov/Archives/edgar/data/1819989/000112329226001580/xslF345X06/form4.xml"
+          "period": "2026-12-08",
+          "url": "https://www.sec.gov/Archives/edgar/data/1819989/000112329226001637/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -976,7 +976,7 @@
         "Cipher Mining Inc.",
         "GOOD WORKS ACQUISITION CORP."
       ],
-      "latest_filing_date": "2026-12-02",
+      "latest_filing_date": "2026-12-10",
       "name": "Cipher Digital Inc.",
       "off_docket_13dg": 1,
       "projection": {
@@ -2536,7 +2536,7 @@
     },
     "VIP": {
       "cik": "0001844971",
-      "filing_count": 461,
+      "filing_count": 462,
       "filings": {
         "10-K": {
           "accession": "0001844971-26-000011",
@@ -2564,12 +2564,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1844971/000119312526478508/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001193125-26-419119",
-          "count": 91,
-          "filed": "2026-10-09",
+          "accession": "0001628280-26-078383",
+          "count": 92,
+          "filed": "2026-12-10",
           "form": "4",
-          "period": "2026-10-08",
-          "url": "https://www.sec.gov/Archives/edgar/data/1844971/000119312526419119/xslF345X06/ownership.xml"
+          "period": "2026-12-08",
+          "url": "https://www.sec.gov/Archives/edgar/data/1844971/000162828026078383/xslF345X06/wk-form4_1796936425.xml"
         },
         "40-F": null,
         "424": {
@@ -2660,7 +2660,7 @@
       "former_names": [
         "Greenidge Generation Holdings Inc."
       ],
-      "latest_filing_date": "2026-12-04",
+      "latest_filing_date": "2026-12-10",
       "name": "Vulcan Infrastructure & Power Inc.",
       "off_docket_13dg": 2,
       "projection": {
