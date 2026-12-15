@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-12T03:51:54+00:00",
+  "generated": "2026-12-15T08:07:39+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -312,7 +312,7 @@
     },
     "APLD": {
       "cik": "0001144879",
-      "filing_count": 845,
+      "filing_count": 846,
       "filings": {
         "10-K": {
           "accession": "0001144879-26-000048",
@@ -358,12 +358,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001493152-26-055870",
-          "count": 225,
-          "filed": "2026-12-08",
+          "accession": "0001493152-26-056589",
+          "count": 226,
+          "filed": "2026-12-14",
           "form": "8-K",
-          "period": "2026-12-08",
-          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226055870/form8-k.htm"
+          "period": "2026-12-11",
+          "url": "https://www.sec.gov/Archives/edgar/data/1144879/000149315226056589/form8-k.htm"
         },
         "DEF 14A": {
           "accession": "0001493152-26-044325",
@@ -447,7 +447,7 @@
         "FLIGHT SAFETY TECHNOLOGIES INC",
         "REEL STAFF INC"
       ],
-      "latest_filing_date": "2026-12-11",
+      "latest_filing_date": "2026-12-14",
       "name": "Applied Digital Corp.",
       "off_docket_13dg": 3,
       "projection": {
@@ -1272,7 +1272,7 @@
     },
     "CRWV": {
       "cik": "0001769628",
-      "filing_count": 1189,
+      "filing_count": 1190,
       "filings": {
         "10-K": {
           "accession": "0001769628-26-000104",
@@ -1318,12 +1318,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001769628-26-000490",
-          "count": 40,
-          "filed": "2026-12-09",
+          "accession": "0001769628-26-000496",
+          "count": 41,
+          "filed": "2026-12-14",
           "form": "8-K",
-          "period": "2026-12-07",
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000490/crwv-20261207.htm"
+          "period": "2026-12-11",
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000496/crwv-20261211.htm"
         },
         "DEF 14A": {
           "accession": "0001769628-26-000191",
@@ -1368,7 +1368,7 @@
       "former_names": [
         "Atlantic Crypto Corp"
       ],
-      "latest_filing_date": "2026-12-11",
+      "latest_filing_date": "2026-12-14",
       "name": "CoreWeave, Inc.",
       "off_docket_13dg": 5,
       "projection": {
@@ -2678,7 +2678,7 @@
     },
     "WULF": {
       "cik": "0001083301",
-      "filing_count": 1256,
+      "filing_count": 1257,
       "filings": {
         "10-K": {
           "accession": "0001083301-26-000031",
@@ -2724,12 +2724,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-071306",
-          "count": 254,
-          "filed": "2026-11-06",
+          "accession": "0001628280-26-078720",
+          "count": 255,
+          "filed": "2026-12-14",
           "form": "8-K",
-          "period": "2026-11-06",
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026071306/wulf-20261106.htm"
+          "period": "2026-12-14",
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026078720/wulf-20261214.htm"
         },
         "DEF 14A": {
           "accession": "0001083301-26-000077",
@@ -2796,7 +2796,7 @@
         "IKONICS CORP",
         "CHROMALINE CORP"
       ],
-      "latest_filing_date": "2026-12-07",
+      "latest_filing_date": "2026-12-14",
       "name": "TERAWULF INC.",
       "off_docket_13dg": 0,
       "projection": {
