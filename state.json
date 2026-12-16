@@ -1024,7 +1024,14 @@
   "dgxx:bc8kip66rcrftpes7kajx5fd",
   "dgxx:oi3ks2cxzcmdhtbxh9ax4r5o",
   "dgxx:pa0onsvrp84c1fouf3z46fft",
-  "dgxx:txpyyuwvip00utlznr4yche5"
+  "dgxx:txpyyuwvip00utlznr4yche5",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-079803",
+  "https://investors.terawulf.com/news-events/press-releases/detail/153/terawulf-schedules-update-conference-call",
+  "https://investors.terawulf.com/news-events/press-releases/detail/152/terawulf-inc-announces-pricing-of-5-25-billion-of-senior-secured-notes-to-finance-justified-data-campus",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-079755",
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005363",
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005362",
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005361"
  ],
  "initialized": true,
  "feeds": {
@@ -1033,19 +1040,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "BKKT": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "BTDR": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "CIFR": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "CLSK": {
@@ -1053,11 +1060,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "IREN": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "MARA": {
@@ -1077,7 +1084,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 190,
+   "fails": 191,
    "alerted": true
   },
   "WULF": {
