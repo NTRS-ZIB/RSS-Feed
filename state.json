@@ -999,7 +999,32 @@
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000502",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000500",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000498",
-  "531a6e23-632c-4210-9da1-f52a2785abb1"
+  "531a6e23-632c-4210-9da1-f52a2785abb1",
+  "https://investors.terawulf.com/news-events/press-releases/detail/151/terawulf-delivers-168-mw-ai-data-center-at-lake-mariner-increasing-average-annual-run-rate-lease-revenue-to-approximately-500-million",
+  "dgxx:gcgmgibyc4ft75is0gtiq1n5",
+  "dgxx:e4be83pfgf7mvtmumixrpmx8",
+  "dgxx:qxxd4aib83rvqs7rgsoup9h1",
+  "dgxx:j8jz5empqiq78zfqveemjwwv",
+  "dgxx:kr0jcclqulsbf9mqho7dif7o",
+  "dgxx:mcz9e1tgeok5z5s3kgli75yh",
+  "dgxx:ojplxmldqhiuti7x3yrdrlzs",
+  "dgxx:dndecncmrjo3p93b15o1y4pm",
+  "dgxx:zo4j81s4rqyjavxv9bjfelgn",
+  "dgxx:w1c89z97fdwjfrr8oawgxcem",
+  "dgxx:og0n0rt3f2g3yxexdps5s9yq",
+  "dgxx:scpqmbqmb1lwdk6mjyq7dxn5",
+  "dgxx:pyzn7uebmv2x7vuu5f9okn2q",
+  "dgxx:pn3omr2ip1acgqpcw2hle9wq",
+  "dgxx:emjkl41vb00az9reowokxxfq",
+  "dgxx:zzqom3czuamsskos9i5040cj",
+  "dgxx:sh315dmwjj65c337gfl4xy4t",
+  "dgxx:cqxanf0asfwm42bfoq53mr8t",
+  "dgxx:vsg4cpgzkz8f4eso1rer693y",
+  "dgxx:kx7cptljvwxy1x7b6s2anw3r",
+  "dgxx:bc8kip66rcrftpes7kajx5fd",
+  "dgxx:oi3ks2cxzcmdhtbxh9ax4r5o",
+  "dgxx:pa0onsvrp84c1fouf3z46fft",
+  "dgxx:txpyyuwvip00utlznr4yche5"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1033,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "BKKT": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "BTDR": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "CIFR": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1053,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "IREN": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1077,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 178,
+   "fails": 179,
    "alerted": true
   },
   "WULF": {
