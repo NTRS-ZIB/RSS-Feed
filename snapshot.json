@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-16T20:06:07+00:00",
+  "generated": "2026-12-17T16:59:52+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -603,7 +603,7 @@
     },
     "BKKT": {
       "cik": "0001820302",
-      "filing_count": 778,
+      "filing_count": 779,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019870",
@@ -631,12 +631,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026059219/xslF345X06/wk-form3_1787849870.xml"
         },
         "4": {
-          "accession": "0001628280-26-077414",
-          "count": 248,
-          "filed": "2026-12-04",
+          "accession": "0001628280-26-079755",
+          "count": 249,
+          "filed": "2026-12-16",
           "form": "4",
-          "period": "2026-12-02",
-          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026077414/xslF345X06/wk-form4_1796415424.xml"
+          "period": "2026-12-14",
+          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026079755/xslF345X06/wk-form4_1797456147.xml"
         },
         "40-F": null,
         "424": {
@@ -696,7 +696,7 @@
           "filed": "2026-05-13",
           "form": "S-3",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000119312526220226/d103371dexfilingfees.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000119312526220226/d103371ds3.htm"
         },
         "SC 13D": {
           "accession": "0000947871-24-000598",
@@ -735,7 +735,7 @@
         "Bakkt Holdings, Inc.",
         "VPC Impact Acquisition Holdings"
       ],
-      "latest_filing_date": "2026-12-10",
+      "latest_filing_date": "2026-12-16",
       "name": "Bakkt, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -1130,7 +1130,7 @@
     },
     "CORZ": {
       "cik": "0001839341",
-      "filing_count": 690,
+      "filing_count": 693,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019505",
@@ -1158,12 +1158,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1839341/000090514826003445/xslF345X06/form3.xml"
         },
         "4": {
-          "accession": "0000905148-26-005258",
-          "count": 173,
-          "filed": "2026-12-09",
+          "accession": "0000905148-26-005363",
+          "count": 176,
+          "filed": "2026-12-16",
           "form": "4",
-          "period": "2026-12-07",
-          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000090514826005258/xslF345X06/form4.xml"
+          "period": "2026-12-15",
+          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000090514826005363/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -1254,7 +1254,7 @@
       "former_names": [
         "Power & Digital Infrastructure Acquisition Corp."
       ],
-      "latest_filing_date": "2026-12-09",
+      "latest_filing_date": "2026-12-16",
       "name": "Core Scientific, Inc./tx",
       "off_docket_13dg": 0,
       "projection": {
@@ -1314,7 +1314,7 @@
           "filed": "2026-12-07",
           "form": "424B2",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077548/crwvex127exfilingfees.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077548/coreweave-finalprosupp.htm"
         },
         "6-K": null,
         "8-K": {
@@ -1351,7 +1351,7 @@
           "filed": "2026-12-07",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077535/crwvexfilingfees.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000162828026077535/coreweave-sx3asr.htm"
         },
         "SC 13D": null,
         "SC 13G": null,
@@ -2678,7 +2678,7 @@
     },
     "WULF": {
       "cik": "0001083301",
-      "filing_count": 1257,
+      "filing_count": 1258,
       "filings": {
         "10-K": {
           "accession": "0001083301-26-000031",
@@ -2720,16 +2720,16 @@
           "filed": "2026-04-16",
           "form": "424B5",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926044031/tm2611661d8_ex-filingfees.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926044031/tm2611661-8_424b5.htm"
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-078720",
-          "count": 255,
-          "filed": "2026-12-14",
+          "accession": "0001628280-26-079803",
+          "count": 256,
+          "filed": "2026-12-16",
           "form": "8-K",
-          "period": "2026-12-14",
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026078720/wulf-20261214.htm"
+          "period": "2026-12-16",
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026079803/wulf-20261216.htm"
         },
         "DEF 14A": {
           "accession": "0001083301-26-000077",
@@ -2757,7 +2757,7 @@
           "filed": "2026-04-14",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926043178/tm2611661d1_ex-filingfees.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000110465926043178/tm2611661-1_s3asr.htm"
         },
         "SC 13D": {
           "accession": "0000950142-24-002552",
@@ -2796,7 +2796,7 @@
         "IKONICS CORP",
         "CHROMALINE CORP"
       ],
-      "latest_filing_date": "2026-12-14",
+      "latest_filing_date": "2026-12-16",
       "name": "TERAWULF INC.",
       "off_docket_13dg": 0,
       "projection": {
