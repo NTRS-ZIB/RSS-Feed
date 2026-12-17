@@ -1000,7 +1000,9 @@
   "ea74ba3a-5bba-4e82-a719-e73f42b18f5e",
   "https://www.galaxy.com/newsroom/ercot-confirms-1-63-gw-of-base-load-power-capacity-at-galaxys-helios-data-center-campus",
   "https://www.galaxy.com/newsroom/ercot-confirms-studied-load-classifications-for-galaxys-caspian-and-selene-projects",
-  "urn:tag:sec.gov,2008:accession-number=0000912282-26-001687"
+  "urn:tag:sec.gov,2008:accession-number=0000912282-26-001687",
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-057215",
+  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000035"
  ],
  "initialized": true,
  "feeds": {
@@ -1009,19 +1011,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "BKKT": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "BTDR": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "CIFR": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "CLSK": {
@@ -1029,11 +1031,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "IREN": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "MARA": {
@@ -1053,7 +1055,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 223,
+   "fails": 224,
    "alerted": true
   },
   "WULF": {
