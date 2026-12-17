@@ -1002,7 +1002,8 @@
   "https://www.galaxy.com/newsroom/ercot-confirms-studied-load-classifications-for-galaxys-caspian-and-selene-projects",
   "urn:tag:sec.gov,2008:accession-number=0000912282-26-001687",
   "urn:tag:sec.gov,2008:accession-number=0001493152-26-057215",
-  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000035"
+  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000035",
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-057244"
  ],
  "initialized": true,
  "feeds": {
@@ -1011,19 +1012,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "BKKT": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "BTDR": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "CIFR": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "CLSK": {
@@ -1031,11 +1032,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "IREN": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "MARA": {
@@ -1055,7 +1056,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 225,
+   "fails": 226,
    "alerted": true
   },
   "WULF": {
