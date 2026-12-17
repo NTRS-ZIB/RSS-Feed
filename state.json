@@ -1,7 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-008235",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-008232",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-008231",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-008230",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-008249",
@@ -999,7 +997,9 @@
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-005363",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-005362",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-005361",
-  "ea74ba3a-5bba-4e82-a719-e73f42b18f5e"
+  "ea74ba3a-5bba-4e82-a719-e73f42b18f5e",
+  "https://www.galaxy.com/newsroom/ercot-confirms-1-63-gw-of-base-load-power-capacity-at-galaxys-helios-data-center-campus",
+  "https://www.galaxy.com/newsroom/ercot-confirms-studied-load-classifications-for-galaxys-caspian-and-selene-projects"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "BKKT": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "BTDR": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "CIFR": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "IREN": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 214,
+   "fails": 215,
    "alerted": true
   },
   "WULF": {
