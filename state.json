@@ -1002,7 +1002,9 @@
   "urn:tag:sec.gov,2008:accession-number=0001887623-26-000025",
   "urn:tag:sec.gov,2008:accession-number=0002090886-26-000014",
   "urn:tag:sec.gov,2008:accession-number=0001887616-26-000026",
-  "urn:tag:sec.gov,2008:accession-number=0001887627-26-000014"
+  "urn:tag:sec.gov,2008:accession-number=0001887627-26-000014",
+  "urn:tag:sec.gov,2008:accession-number=0001193125-26-502049",
+  "https://www.newsfilecorp.com/release/329281"
  ],
  "initialized": true,
  "feeds": {
@@ -1011,19 +1013,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "BKKT": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "BTDR": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "CIFR": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "CLSK": {
@@ -1031,11 +1033,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "IREN": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "MARA": {
@@ -1055,7 +1057,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 248,
+   "fails": 249,
    "alerted": true
   },
   "WULF": {
