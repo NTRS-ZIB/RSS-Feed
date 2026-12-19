@@ -1,9 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001912609-26-000008",
-  "urn:tag:sec.gov,2008:accession-number=0001493152-26-039022",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-008334",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-008330",
   "urn:tag:sec.gov,2008:accession-number=0000912282-26-001130",
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-098473",
   "https://whitefiber.investorroom.com/2026-08-19-WhiteFiber-Announces-Pricing-of-Upsized-270-0-Million-Convertible-Senior-Notes-Offering",
@@ -999,7 +995,11 @@
   "urn:tag:sec.gov,2008:accession-number=0001887627-26-000014",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-502049",
   "https://www.newsfilecorp.com/release/329281",
-  "dgxx:idakc787hjwbm6zdxg549ypj"
+  "dgxx:idakc787hjwbm6zdxg549ypj",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-139258",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-139257",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-139255",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-139254"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "BKKT": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "BTDR": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "CIFR": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "IREN": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 279,
+   "fails": 280,
    "alerted": true
   },
   "WULF": {
