@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18T16:33:41+00:00",
+  "generated": "2026-12-21T19:59:54+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -1130,7 +1130,7 @@
     },
     "CORZ": {
       "cik": "0001839341",
-      "filing_count": 694,
+      "filing_count": 695,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019505",
@@ -1176,12 +1176,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001839341-26-000035",
-          "count": 171,
-          "filed": "2026-12-17",
+          "accession": "0001839341-26-000037",
+          "count": 172,
+          "filed": "2026-12-21",
           "form": "8-K",
-          "period": "2026-12-16",
-          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000183934126000035/core-20261216.htm"
+          "period": "2026-12-18",
+          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000183934126000037/core-20261218.htm"
         },
         "DEF 14A": {
           "accession": "0001193125-26-134857",
@@ -1254,7 +1254,7 @@
       "former_names": [
         "Power & Digital Infrastructure Acquisition Corp."
       ],
-      "latest_filing_date": "2026-12-17",
+      "latest_filing_date": "2026-12-21",
       "name": "Core Scientific, Inc./tx",
       "off_docket_13dg": 0,
       "projection": {
@@ -1272,7 +1272,7 @@
     },
     "CRWV": {
       "cik": "0001769628",
-      "filing_count": 1193,
+      "filing_count": 1197,
       "filings": {
         "10-K": {
           "accession": "0001769628-26-000104",
@@ -1300,12 +1300,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000155/xslF345X06/form3.xml"
         },
         "4": {
-          "accession": "0001769628-26-000502",
-          "count": 502,
-          "filed": "2026-12-15",
+          "accession": "0001104659-26-139258",
+          "count": 506,
+          "filed": "2026-12-18",
           "form": "4",
-          "period": "2026-12-14",
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000502/xslF345X06/form4.xml"
+          "period": "2026-12-18",
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000110465926139258/xslF345X06/tm2632242-4_4seq1.xml"
         },
         "40-F": null,
         "424": {
@@ -1368,7 +1368,7 @@
       "former_names": [
         "Atlantic Crypto Corp"
       ],
-      "latest_filing_date": "2026-12-15",
+      "latest_filing_date": "2026-12-18",
       "name": "CoreWeave, Inc.",
       "off_docket_13dg": 5,
       "projection": {
