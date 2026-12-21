@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001104659-26-098473",
   "https://whitefiber.investorroom.com/2026-08-19-WhiteFiber-Announces-Pricing-of-Upsized-270-0-Million-Convertible-Senior-Notes-Offering",
   "9751",
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-057900",
@@ -999,7 +998,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-139257",
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-139255",
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-139254",
-  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000037"
+  "urn:tag:sec.gov,2008:accession-number=0001839341-26-000037",
+  "1aab843b-ba0e-4f78-b679-f86e3773959f"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "BKKT": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "BTDR": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "CIFR": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "IREN": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 300,
+   "fails": 301,
    "alerted": true
   },
   "WULF": {
