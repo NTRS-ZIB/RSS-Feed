@@ -1,11 +1,5 @@
 {
  "seen": [
-  "https://whitefiber.investorroom.com/2026-08-19-WhiteFiber-Announces-Pricing-of-Upsized-270-0-Million-Convertible-Senior-Notes-Offering",
-  "9751",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-057900",
-  "urn:tag:sec.gov,2008:accession-number=0001949846-26-000531",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-003814",
-  "urn:tag:sec.gov,2008:accession-number=0001769628-26-000389",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000388",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000387",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000386",
@@ -999,7 +993,13 @@
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-139255",
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-139254",
   "urn:tag:sec.gov,2008:accession-number=0001839341-26-000037",
-  "1aab843b-ba0e-4f78-b679-f86e3773959f"
+  "1aab843b-ba0e-4f78-b679-f86e3773959f",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-080663",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-131435",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-131372",
+  "urn:tag:sec.gov,2008:accession-number=0000912282-26-001711",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012571",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012541"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "BKKT": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "BTDR": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "CIFR": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "IREN": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 304,
+   "fails": 305,
    "alerted": true
   },
   "WULF": {
