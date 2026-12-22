@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T19:59:54+00:00",
+  "generated": "2026-12-22T17:46:57+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -151,163 +151,6 @@
         "reason": null,
         "sample": 7,
         "spread_days": 6
-      }
-    },
-    "ANY": {
-      "cik": "0001591956",
-      "filing_count": 835,
-      "filings": {
-        "10-K": {
-          "accession": "0001591956-26-000004",
-          "count": 8,
-          "filed": "2026-03-27",
-          "form": "10-K",
-          "period": "2025-12-31",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195626000004/any-20251231.htm"
-        },
-        "10-Q": {
-          "accession": "0001591956-26-000030",
-          "count": 21,
-          "filed": "2026-11-06",
-          "form": "10-Q",
-          "period": "2026-09-30",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195626000030/drk-20260930.htm"
-        },
-        "20-F": {
-          "accession": "0001591956-22-000004",
-          "count": 3,
-          "filed": "2022-03-31",
-          "form": "20-F",
-          "period": "2021-12-31",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195622000004/any-20211231.htm"
-        },
-        "3": {
-          "accession": "0001185185-26-002272",
-          "count": 27,
-          "filed": "2026-06-01",
-          "form": "3",
-          "period": "2026-06-01",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000118518526002272/xslF345X06/ownership.xml"
-        },
-        "4": {
-          "accession": "0001213900-26-126501",
-          "count": 130,
-          "filed": "2026-12-03",
-          "form": "4",
-          "period": "2026-12-01",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026126501/xslF345X06/ownership.xml"
-        },
-        "40-F": {
-          "accession": "0001591956-17-000003",
-          "count": 3,
-          "filed": "2017-02-10",
-          "form": "40-F/A",
-          "period": "2015-12-31",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195617000003/form40-facover.htm"
-        },
-        "424": {
-          "accession": "0001213900-26-111062",
-          "count": 22,
-          "filed": "2026-10-20",
-          "form": "424B3",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026111062/ea0309086-424b3_darkhorse.htm"
-        },
-        "6-K": {
-          "accession": "0001591956-22-000025",
-          "count": 154,
-          "filed": "2022-12-21",
-          "form": "6-K",
-          "period": "2022-12-20",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195622000025/a6-kresultsofshareholdersm.htm"
-        },
-        "8-K": {
-          "accession": "0001062993-26-005793",
-          "count": 148,
-          "filed": "2026-11-06",
-          "form": "8-K",
-          "period": "2026-11-06",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000106299326005793/form8k.htm"
-        },
-        "DEF 14A": {
-          "accession": "0001591956-26-000017",
-          "count": 12,
-          "filed": "2026-07-13",
-          "form": "DEF 14A",
-          "period": "2026-08-24",
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195626000017/specialmeetingproxy2026.htm"
-        },
-        "NT 10-K": null,
-        "NT 10-Q": null,
-        "NT 20-F": null,
-        "NT 40-F": null,
-        "S-1": {
-          "accession": "0001213900-20-015839",
-          "count": 2,
-          "filed": "2020-06-25",
-          "form": "S-1/A",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390020015839/ea123400-s1a1_sphere3dcorp.htm"
-        },
-        "S-3": {
-          "accession": "0001213900-26-108460",
-          "count": 10,
-          "filed": "2026-10-09",
-          "form": "S-3",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026108460/ea0307999-s3_darkhorse.htm"
-        },
-        "SC 13D": {
-          "accession": "0001554795-20-000224",
-          "count": 36,
-          "filed": "2020-08-18",
-          "form": "SC 13D/A",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000155479520000224/rok0818sch13da.htm"
-        },
-        "SC 13G": {
-          "accession": "0001062993-24-002916",
-          "count": 23,
-          "filed": "2024-02-13",
-          "form": "SC 13G/A",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000106299324002916/formsc13ga.htm"
-        },
-        "SCHEDULE 13D": {
-          "accession": "0001213900-26-107258",
-          "count": 3,
-          "filed": "2026-10-06",
-          "form": "SCHEDULE 13D",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026107258/xslSCHEDULE_13D_X02/primary_doc.xml"
-        },
-        "SCHEDULE 13G": {
-          "accession": "0001172661-26-005220",
-          "count": 7,
-          "filed": "2026-11-16",
-          "form": "SCHEDULE 13G",
-          "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000117266126005220/xslSCHEDULE_13G_X02/primary_doc.xml"
-        }
-      },
-      "former_names": [
-        "Sphere 3D Corp.",
-        "Sphere 3D Corp"
-      ],
-      "latest_filing_date": "2026-12-03",
-      "name": "DarkHorse Technologies Inc.",
-      "off_docket_13dg": 0,
-      "projection": {
-        "available": true,
-        "confidence": "low",
-        "expected": "2027-03-31",
-        "fiscal_year_end_month": 12,
-        "kind": "annual",
-        "median_lag_days": 90,
-        "period_end": "2026-12-31",
-        "reason": null,
-        "sample": 8,
-        "spread_days": 31
       }
     },
     "APLD": {
@@ -465,7 +308,7 @@
     },
     "BGDE": {
       "cik": "0001218683",
-      "filing_count": 761,
+      "filing_count": 763,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-037417",
@@ -493,12 +336,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1218683/000121390026045631/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0000912282-26-001687",
-          "count": 152,
-          "filed": "2026-12-17",
+          "accession": "0000912282-26-001711",
+          "count": 153,
+          "filed": "2026-12-21",
           "form": "4",
-          "period": "2026-12-15",
-          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000091228226001687/xslF345X06/form4.xml"
+          "period": "2026-12-17",
+          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000091228226001711/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -511,12 +354,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001213900-26-121873",
-          "count": 279,
-          "filed": "2026-11-18",
+          "accession": "0001213900-26-131372",
+          "count": 280,
+          "filed": "2026-12-21",
           "form": "8-K",
-          "period": "2026-11-12",
-          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000121390026121873/ea0312675-8k_bigdigital.htm"
+          "period": "2026-12-15",
+          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000121390026131372/ea0316036-8k_bigdigital.htm"
         },
         "DEF 14A": {
           "accession": "0001213900-26-111954",
@@ -585,7 +428,7 @@
         "OphthaliX, Inc.",
         "DENALI CONCRETE MANAGEMENT INC"
       ],
-      "latest_filing_date": "2026-12-17",
+      "latest_filing_date": "2026-12-21",
       "name": "Big Digital Energy, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -603,7 +446,7 @@
     },
     "BKKT": {
       "cik": "0001820302",
-      "filing_count": 779,
+      "filing_count": 780,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019870",
@@ -649,12 +492,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-078453",
-          "count": 125,
-          "filed": "2026-12-10",
+          "accession": "0001628280-26-080663",
+          "count": 126,
+          "filed": "2026-12-21",
           "form": "8-K",
-          "period": "2026-12-09",
-          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026078453/bakkt-20261209.htm"
+          "period": "2026-12-21",
+          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026080663/bakkt_amendedxandxrestat.htm"
         },
         "DEF 14A": {
           "accession": "0001628280-26-029018",
@@ -735,7 +578,7 @@
         "Bakkt Holdings, Inc.",
         "VPC Impact Acquisition Holdings"
       ],
-      "latest_filing_date": "2026-12-16",
+      "latest_filing_date": "2026-12-21",
       "name": "Bakkt, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -858,7 +701,7 @@
     },
     "CIFR": {
       "cik": "0001819989",
-      "filing_count": 641,
+      "filing_count": 642,
       "filings": {
         "10-K": {
           "accession": "0001819989-26-000009",
@@ -976,7 +819,7 @@
         "Cipher Mining Inc.",
         "GOOD WORKS ACQUISITION CORP."
       ],
-      "latest_filing_date": "2026-12-17",
+      "latest_filing_date": "2026-12-21",
       "name": "Cipher Digital Inc.",
       "off_docket_13dg": 1,
       "projection": {
@@ -1526,9 +1369,166 @@
         "spread_days": 86
       }
     },
+    "DRK": {
+      "cik": "0001591956",
+      "filing_count": 835,
+      "filings": {
+        "10-K": {
+          "accession": "0001591956-26-000004",
+          "count": 8,
+          "filed": "2026-03-27",
+          "form": "10-K",
+          "period": "2025-12-31",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195626000004/any-20251231.htm"
+        },
+        "10-Q": {
+          "accession": "0001591956-26-000030",
+          "count": 21,
+          "filed": "2026-11-06",
+          "form": "10-Q",
+          "period": "2026-09-30",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195626000030/drk-20260930.htm"
+        },
+        "20-F": {
+          "accession": "0001591956-22-000004",
+          "count": 3,
+          "filed": "2022-03-31",
+          "form": "20-F",
+          "period": "2021-12-31",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195622000004/any-20211231.htm"
+        },
+        "3": {
+          "accession": "0001185185-26-002272",
+          "count": 27,
+          "filed": "2026-06-01",
+          "form": "3",
+          "period": "2026-06-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000118518526002272/xslF345X06/ownership.xml"
+        },
+        "4": {
+          "accession": "0001213900-26-126501",
+          "count": 130,
+          "filed": "2026-12-03",
+          "form": "4",
+          "period": "2026-12-01",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026126501/xslF345X06/ownership.xml"
+        },
+        "40-F": {
+          "accession": "0001591956-17-000003",
+          "count": 3,
+          "filed": "2017-02-10",
+          "form": "40-F/A",
+          "period": "2015-12-31",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195617000003/form40-facover.htm"
+        },
+        "424": {
+          "accession": "0001213900-26-111062",
+          "count": 22,
+          "filed": "2026-10-20",
+          "form": "424B3",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026111062/ea0309086-424b3_darkhorse.htm"
+        },
+        "6-K": {
+          "accession": "0001591956-22-000025",
+          "count": 154,
+          "filed": "2022-12-21",
+          "form": "6-K",
+          "period": "2022-12-20",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195622000025/a6-kresultsofshareholdersm.htm"
+        },
+        "8-K": {
+          "accession": "0001062993-26-005793",
+          "count": 148,
+          "filed": "2026-11-06",
+          "form": "8-K",
+          "period": "2026-11-06",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000106299326005793/form8k.htm"
+        },
+        "DEF 14A": {
+          "accession": "0001591956-26-000017",
+          "count": 12,
+          "filed": "2026-07-13",
+          "form": "DEF 14A",
+          "period": "2026-08-24",
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000159195626000017/specialmeetingproxy2026.htm"
+        },
+        "NT 10-K": null,
+        "NT 10-Q": null,
+        "NT 20-F": null,
+        "NT 40-F": null,
+        "S-1": {
+          "accession": "0001213900-20-015839",
+          "count": 2,
+          "filed": "2020-06-25",
+          "form": "S-1/A",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390020015839/ea123400-s1a1_sphere3dcorp.htm"
+        },
+        "S-3": {
+          "accession": "0001213900-26-108460",
+          "count": 10,
+          "filed": "2026-10-09",
+          "form": "S-3",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026108460/ea0307999-s3_darkhorse.htm"
+        },
+        "SC 13D": {
+          "accession": "0001554795-20-000224",
+          "count": 36,
+          "filed": "2020-08-18",
+          "form": "SC 13D/A",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000155479520000224/rok0818sch13da.htm"
+        },
+        "SC 13G": {
+          "accession": "0001062993-24-002916",
+          "count": 23,
+          "filed": "2024-02-13",
+          "form": "SC 13G/A",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000106299324002916/formsc13ga.htm"
+        },
+        "SCHEDULE 13D": {
+          "accession": "0001213900-26-107258",
+          "count": 3,
+          "filed": "2026-10-06",
+          "form": "SCHEDULE 13D",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000121390026107258/xslSCHEDULE_13D_X02/primary_doc.xml"
+        },
+        "SCHEDULE 13G": {
+          "accession": "0001172661-26-005220",
+          "count": 7,
+          "filed": "2026-11-16",
+          "form": "SCHEDULE 13G",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/1591956/000117266126005220/xslSCHEDULE_13G_X02/primary_doc.xml"
+        }
+      },
+      "former_names": [
+        "Sphere 3D Corp.",
+        "Sphere 3D Corp"
+      ],
+      "latest_filing_date": "2026-12-03",
+      "name": "DarkHorse Technologies Inc.",
+      "off_docket_13dg": 0,
+      "projection": {
+        "available": true,
+        "confidence": "low",
+        "expected": "2027-03-31",
+        "fiscal_year_end_month": 12,
+        "kind": "annual",
+        "median_lag_days": 90,
+        "period_end": "2026-12-31",
+        "reason": null,
+        "sample": 8,
+        "spread_days": 31
+      }
+    },
     "GLXY": {
       "cik": "0001859392",
-      "filing_count": 306,
+      "filing_count": 307,
       "filings": {
         "10-K": {
           "accession": "0001859392-26-000016",
@@ -1574,12 +1574,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001859392-26-000119",
-          "count": 31,
-          "filed": "2026-12-15",
+          "accession": "0001859392-26-000122",
+          "count": 32,
+          "filed": "2026-12-22",
           "form": "8-K",
-          "period": "2026-12-15",
-          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000185939226000119/glxy-20261215.htm"
+          "period": "2026-12-22",
+          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000185939226000122/glxy-20261222.htm"
         },
         "DEF 14A": {
           "accession": "0001859392-26-000037",
@@ -1624,7 +1624,7 @@
       "former_names": [
         "Galaxy Digital Pubco Inc."
       ],
-      "latest_filing_date": "2026-12-15",
+      "latest_filing_date": "2026-12-22",
       "name": "Galaxy Digital Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2042,7 +2042,7 @@
     },
     "NUAI": {
       "cik": "0002028336",
-      "filing_count": 223,
+      "filing_count": 224,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-027143",
@@ -2088,12 +2088,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001193125-26-502049",
-          "count": 59,
-          "filed": "2026-12-18",
+          "accession": "0001213900-26-131435",
+          "count": 60,
+          "filed": "2026-12-21",
           "form": "8-K",
-          "period": "2026-12-16",
-          "url": "https://www.sec.gov/Archives/edgar/data/2028336/000119312526502049/nuai-20261216.htm"
+          "period": "2026-12-15",
+          "url": "https://www.sec.gov/Archives/edgar/data/2028336/000121390026131435/ea0316151-8k_newera.htm"
         },
         "DEF 14A": {
           "accession": "0001104659-26-123315",
@@ -2146,7 +2146,7 @@
         "NEW ERA HELIUM INC.",
         "Roth CH V Holdings, Inc."
       ],
-      "latest_filing_date": "2026-12-18",
+      "latest_filing_date": "2026-12-21",
       "name": "New ERA Energy & Digital, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2445,7 +2445,7 @@
     },
     "SPCX": {
       "cik": "0001181412",
-      "filing_count": 95,
+      "filing_count": 97,
       "filings": {
         "10-K": null,
         "10-Q": {
@@ -2466,12 +2466,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026044455/xslF345X06/wk-form3_1781830397.xml"
         },
         "4": {
-          "accession": "0001104659-26-136663",
-          "count": 5,
-          "filed": "2026-12-11",
+          "accession": "0001104659-26-139807",
+          "count": 6,
+          "filed": "2026-12-21",
           "form": "4",
-          "period": "2026-12-10",
-          "url": "https://www.sec.gov/Archives/edgar/data/1181412/000110465926136663/xslF345X06/tm2631805-1_4seq1.xml"
+          "period": "2026-12-18",
+          "url": "https://www.sec.gov/Archives/edgar/data/1181412/000110465926139807/xslF345X06/tm2632362-1_4seq1.xml"
         },
         "40-F": null,
         "424": {
@@ -2518,7 +2518,7 @@
         }
       },
       "former_names": [],
-      "latest_filing_date": "2026-12-11",
+      "latest_filing_date": "2026-12-21",
       "name": "SPACE EXPLORATION TECHNOLOGIES CORP",
       "off_docket_13dg": 0,
       "projection": {
