@@ -23,7 +23,7 @@ Measured over 297 sessions of real bars before this was built:
 |---|---|---|
 | Alerts across 11 tickers | **253** | **55** |
 | IREN | 38 highs | 3 |
-| ANY | 32 lows | 2 |
+| DRK | 32 lows | 2 |
 
 78% quieter, or roughly one alert a week across the whole watchlist. Alerting
 daily on the same move is not a signal, it is a stock ticker.
@@ -105,7 +105,7 @@ Single-session moves inside the measured window, none at a split date:
 
 | | Move |
 |---|---|
-| ANY | +112% |
+| DRK | +112% |
 | SLNH | +94% |
 | NUAI | +84% |
 | BGDE | +61% |
@@ -144,7 +144,7 @@ same request `daily_recap.py` makes, and `WINDOW` matches its `closes[-252:]`
 so the two cannot disagree about what "52 weeks" means.
 
 Split adjustment was verified rather than assumed: a scan for single-day moves
-above 60% found four, and **none of them at a known split date**. ANY split in
+above 60% found four, and **none of them at a known split date**. DRK split in
 Feb 2026, BGDE in Nov 2025, both inside the window, and neither produced a
 discontinuity. Adjustment is working; those four were real moves.
 

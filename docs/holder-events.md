@@ -590,10 +590,11 @@ Resolution comes from `watchlist.symbol_to_ticker()`, the same map
 that map out backwards by hand once attributed GREE to Soluna, merging two
 companies under a plausible number with nothing raised anywhere.
 
-Landed 2026-09-10, **before** the rename it is written for: Sphere 3D's
-shareholders approved the change to DarkHorse on 2026-08-24 and the ticker has
-not flipped yet. ANY holds six keys today, four holders plus one `era` and one
-`read`.
+Landed 2026-09-10, **before** the rename it is written for: Sphere 3D (`ANY`)
+became DarkHorse (`DRK`), trading under the new symbol from 2026-09-17. The
+roster flipped on 2026-12-22, which is the first run with anything to move.
+`crossings`, `dilution` and `ftd_monitor` key state by ticker too and had no
+equivalent until that day; theirs is `first_run.migrate_tickers`.
 
 ## In the weekly digest
 

@@ -20,7 +20,7 @@ questions in order, because each one bounds the next:
               the component reports a constant and there is nothing to build.
 
     HOLDERS_PHASE=inventory python -u probe_holders.py
-    HOLDERS_PHASE=structured HOLDERS_TICKERS=ANY,MARA python -u probe_holders.py
+    HOLDERS_PHASE=structured HOLDERS_TICKERS=DRK,MARA python -u probe_holders.py
 
 Needs SEC_USER_AGENT. Run it through the workflow.
 
@@ -36,7 +36,7 @@ contact, the filing agent's clerk.
 
 Nothing errored. Both numbers were the right order of magnitude and would have
 been reported as findings. What caught it was a single visibly wrong name:
-ANY's July 13D read "Joshua Kilgore" where the filer is Endeavor Blockchain,
+DRK's July 13D read "Joshua Kilgore" where the filer is Endeavor Blockchain,
 LLC. **Without that name being recognisable, the contamination was invisible.**
 
 So: when a census counts occurrences of a tag, check that the tag it found is

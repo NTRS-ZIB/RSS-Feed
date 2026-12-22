@@ -47,6 +47,7 @@ Every one confirmed from data by `audit_identifiers.py`, not from a filing:
 
 | Was | Now | Ticker changed | Notes |
 |---|---|---|---|
+| `ANY` Sphere 3D | `DRK` DarkHorse Technologies | 2026-09-17 | Dated from FINRA's daily files. The roster was not updated until 2026-12-22 |
 | `GREE` Greenidge Generation | `VIP` Vulcan Infrastructure and Power | 2026-07-24 | |
 | `MIGI` Mawson Infrastructure | `BGDE` Big Digital Energy | 2026-04-30 | CUSIP also changed 2025-11, separately |
 | `GRYP` Gryphon Digital Mining | `ABTC` American Bitcoin | 2025-09-03 | Third name on one registrant — `KERN` Akerna before it. New issuer prefix each time |
@@ -206,7 +207,7 @@ if a replay ever needs to reach further back than three years.
 **And a deeper sweep found more, on companies already thought settled.** The
 first sweep to run **120 periods across the whole roster** — 2026-08-05, when
 GLXY, APLD, BTDR, SPCX and ABTC were added — turned up four retired CUSIPs
-(`84841L308` for ANY, `57778N109` and `57778N208` for BGDE, `39531G100` for
+(`84841L308` for DRK, `57778N109` and `57778N208` for BGDE, `39531G100` for
 VIP) and five symbols (`MKTY`, `HSSHD`, `ANYZZZZ`, `MIGIZZZZ`, `HUTXXXX`) on
 companies that had been on the roster for months. None of them was new
 information about those companies; all of them were **outside the window that
@@ -259,10 +260,10 @@ Soluna's series was inflated, and VIP reported a clean sheet in every period.
 
 A CUSIP survives a **rename**. It does not survive a **reverse split**.
 
-That is why `cusips` is a list. ANY carries two — `84841L506` current and
-`84841L407` pre-split — sharing the issuer prefix `84841L`, so they are one
-company either side of a corporate action rather than two issuers. The retired
-one is kept because historical files still carry it, and `FTD_REPLAY` reads
+That is why `cusips` is a list. DRK carries three — `84841L506` current,
+`84841L407` and `84841L308` pre-split — sharing the issuer prefix `84841L`, so
+they are one company across two corporate actions rather than three issuers. The
+retired ones are kept because historical files still carry them, and `FTD_REPLAY` reads
 those.
 
 Two entries are **CINS** rather than CUSIP: `Q4982L109` (IREN) and `G96115103`
@@ -331,7 +332,7 @@ is visible — it is **not** a taxonomy anything in the code uses:
 
 | | |
 |---|---|
-| Bitcoin miners | ABTC, ANY, BGDE, BTDR, CIFR, CLSK, CORZ, DGXX, HUT, IREN, MARA, RIOT, WULF |
+| Bitcoin miners | ABTC, BGDE, BTDR, CIFR, CLSK, CORZ, DGXX, DRK, HUT, IREN, MARA, RIOT, WULF |
 | Power or energy alongside digital | NUAI, SLNH, VIP |
 | Datacentre and HPC, no mining heritage | APLD, WYFI |
 | Crypto financial infrastructure | BKKT, GLXY |
@@ -400,6 +401,15 @@ Add one record. Nothing else changes, with two things worth checking:
 On a **rename**, move the old symbol into `alt_symbols` and update `ticker` —
 do not replace one with the other. Both directions are needed, and the old
 symbol persists in historical data indefinitely.
+
+**Do it the day the ticker changes.** Listing the new symbol in `alt_symbols`
+ahead of time covers FINRA, the threshold list and fails, which query or map
+every symbol. It does not cover price: the recap, crossings, volume spikes and
+the digest ask Alpaca for `ticker` alone. `DRK` sat as a pending alternate from
+2026-09-17 to 2026-12-22, and in that time those four had no data for it.
+
+State keyed by the old ticker moves itself on the next saving run, through
+`first_run.migrate_tickers` and `holder_events.migrate_symbols`.
 
 ### Run the identifier audit, and expect two passes
 
@@ -546,7 +556,7 @@ That separation is the whole reason for the change.
 | BKKT | n/a | New York | `FILED` — the 10-K describes a business that does not mine |
 | MARA | **none named** | Texas, Nevada, Nebraska, Ohio, North Dakota | grid `OPEN` · sites `FILED` — the 10-K names five states and **no operator anywhere** |
 | SLNH | ERCOT? | Texas, New York, Kentucky | grid `ESTIMATE` · sites `FILED` — ERCOT appears 19 times, **every one in a glossary definition** |
-| ANY | MISO? | Iowa | `ESTIMATE` — read off hosted-capacity mentions, nothing else |
+| DRK | MISO? | Iowa | `ESTIMATE` — read off hosted-capacity mentions, nothing else |
 | NUAI | **none named** | New Mexico? | sites `ESTIMATE` · grid `OPEN` — New Mexico 50x against Texas 44x, which **contradicts its own Midland, Texas dateline** |
 | GLXY | ERCOT | Texas: Helios campus, West Texas panhandle | `FILED`: "ERCOT has approved over 1.6 GW of gross power capacity at our Helios campus" |
 | APLD | MISO? | North Dakota: Ellendale, Harwood, Jamestown; Louisiana | grid `ESTIMATE` · sites `FILED` — MISO appears **only** via the Base Electron generation partnership, never against a campus |
@@ -686,7 +696,7 @@ has been done to resolve which is right. `ESTIMATE` is not a softer word for
 *stated* — it is a claim carrying its own derivation so the derivation can be
 attacked, and this one has a contradiction sitting inside it.
 
-Four rows carry `ESTIMATE` — SLNH, ANY, NUAI and APLD. **None should be quoted
+Four rows carry `ESTIMATE` — SLNH, DRK, NUAI and APLD. **None should be quoted
 as though a filing said it.** MARA is deliberately not among them: it is `OPEN`,
 which is a different and more honest failure.
 
@@ -781,7 +791,7 @@ than "how many rows are there", and those differ by exactly one.
 | PJM | BGDE — **1** operating | CIFR's Ulysses energizes Q4 2027; MARA has Ohio sites; **BTDR has three Ohio sites, ~991 MW** |
 | SPP | WULF — **1** | |
 | AESO | HUT — **1** | Alberta; outside any US data source. BTDR's Fox Creek site is also Alberta |
-| MISO | none | ANY and **APLD**, both `ESTIMATE` |
+| MISO | none | DRK and **APLD**, both `ESTIMATE` |
 | No RTO | WYFI, CLSK — **2** | vertically integrated utilities; BTDR's Pangborn is hydro-supplied |
 
 `grid_context.py` reads **ERCOT, PJM and NYISO**. That set was chosen when the
@@ -803,7 +813,7 @@ companies NYISO cleared on. Applying the bar loosely once would make the tag
 mean nothing everywhere.
 
 **MISO is the strongest candidate for a fourth region.** APLD's estimate is
-better evidenced than ANY's — ANY's was read off hosted-capacity mentions, while
+better evidenced than DRK's — DRK's was read off hosted-capacity mentions, while
 APLD's comes from a named generation partnership placed in the MISO region —
 and APLD's North Dakota campuses carry 1,410 MW of contracted portfolio. It is
 still two estimates.

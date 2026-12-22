@@ -40,7 +40,8 @@ import requests
 
 import watchlist
 from first_run import (backfill_note, backfilled, baseline_by_cik,
-                       held_by_cik, prune_unmeasured, summary)
+                       held_by_cik, migrate_tickers, prune_unmeasured,
+                       summary)
 
 # ------------------------------------------------------------------ CONFIG
 
@@ -66,7 +67,7 @@ NOTABLE_YEAR_PCT = 25.0
 # reduction, labelled as such, and excluded from growth arithmetic.
 #
 # Genuine buybacks in this sector are rare and small; none of these companies
-# has the cash. Reverse splits are common — ANY, BGDE, BKKT, SLNH and VIP have
+# has the cash. Reverse splits are common — DRK, BGDE, BKKT, SLNH and VIP have
 # all done one. A decrease of this size is far more likely to be a split.
 SPLIT_DROP_PCT = 35.0
 
@@ -523,6 +524,8 @@ def main():
         print(f"WARNING: watchlist.py — {problem}")
 
     state = load_state()
+    for old, new in migrate_tickers(state, watchlist.alt_by_ticker()):
+        print(f"  symbol migration: {old} state moved to {new}")
     first_run = not STATE_FILE.exists()
     rows, failed, unavailable, changed, splits = [], [], [], 0, 0
     backfill = backfilled(state)

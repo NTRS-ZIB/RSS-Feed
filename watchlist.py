@@ -28,7 +28,7 @@ IDENTIFIER NOTES
 - `cik` is permanent and is what EDGAR is keyed on. Ten digits, zero-padded.
 - `cusips[0]` is the CURRENT identifier. Later entries are retired ones, kept
   because historical files still carry them. A CUSIP survives a rename but NOT
-  a reverse split, which is why ANY has two.
+  a reverse split, which is why DRK has three.
 - `alt_symbols` covers former AND pending tickers. Consumers that query by
   symbol ask for all of them; consumers that filter a bulk file map all of them
   back to `ticker`. Both directions are derived below, so neither can be
@@ -99,8 +99,8 @@ WATCHLIST = [
         "ir_feed": "https://ir.vulcanip.com/rss/news-releases.xml",
     },
     {
-        "ticker": "ANY",
-        "name": "Sphere 3D",
+        "ticker": "DRK",
+        "name": "DarkHorse Technologies",
         "cik": "0001591956",
         # [1] and [2] are both pre-reverse-split, and [2] was found only by a
         # 120-period sweep — a 72-period one reached 2023-08 and saw an
@@ -113,7 +113,7 @@ WATCHLIST = [
         # progress, occupying the single settlement day of the 84841L308 ->
         # 84841L407 changeover, 2023-06-29. Same placeholder as DGXX's
         # DGHIZZZZ. Listed because it occurs in the data.
-        "alt_symbols": ["DRK", "ANYZZZZ"],   # DRK pending, ANYZZZZ historical
+        "alt_symbols": ["ANY", "ANYZZZZ"],   # Sphere 3D, ANY until 2026-09-16
         # RESTORED 2026-09-10, the same day it was suspended, when the new
         # site went up. The feed is THE WIRE, NOT THE NEWSROOM, which is the
         # BGDE shape and needs saying because darkhorse.inc looks like the
@@ -148,11 +148,13 @@ WATCHLIST = [
         # is where the release bodies live, a feed-reader UA gets 202 and zero
         # bytes while the five others get 200; we do not send that UA.
         #
-        # THE RENAME IS COMING BUT HAS NOT LANDED. Shareholders approved the
-        # change to DarkHorse on 2026-08-24 (the release of that date says so),
-        # and the company's own API still reports "symbol": "ANY". DRK stays in
-        # alt_symbols above, and the day it flips this feed does not need to
-        # change: the wire keys by company id, not by ticker.
+        # THE TICKER CHANGED 2026-09-17, read off FINRA's daily short volume
+        # files: ANY is in the 2026-09-16 file, DRK in the next, never both.
+        # The rebrand itself completed 2026-09-08. This record kept saying ANY
+        # until 2026-12-22, and for those three months every component that
+        # asks Alpaca for `ticker` alone got no bars, because alt_symbols is
+        # not consulted there. The feed did not need to change: the wire keys
+        # by company id, not by ticker.
         "ir_feed": "https://feeds.newsfilecorp.com/company/1705",
     },
     {
@@ -482,7 +484,7 @@ WATCHLIST = [
         # AT THE HOST ROOT, NOT UNDER THE NEWSROOM PATH. The newsroom is
         # /news-events/news-releases, which looks like the Equisolve shape
         # MARA and WULF use, and /news-events/news-releases/rss returns
-        # NOTHING. The feed is the gcs-web shape at the root, same as ANY,
+        # NOTHING. The feed is the gcs-web shape at the root, same as VIP,
         # BKKT, CIFR, IREN and VIP. There is no <link rel="alternate"> on the
         # page at all; a footer anchor to /rss-feeds is the only pointer.
         #

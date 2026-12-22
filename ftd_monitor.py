@@ -46,6 +46,7 @@ from urllib.parse import urljoin
 import requests
 
 import watchlist
+from first_run import migrate_tickers
 # ---------------------------------------------------------------- CONFIG ----
 
 # The watchlist lives in watchlist.py — one record per company, one edit to add
@@ -132,6 +133,12 @@ def load_state():
     s.setdefault("cusips", {})      # cusip -> canonical ticker
     s.setdefault("history", {})     # ticker -> {period: {peak, days}}
     s["cusips"].update(CUSIP_PINS)
+    # A learned CUSIP and a baseline both outlive a rename under the old
+    # symbol. Periods are unioned: each is a separate measurement.
+    s["cusips"] = {c: CANON.get(t, t) for c, t in s["cusips"].items()}
+    for old, new in migrate_tickers(s["history"], watchlist.alt_by_ticker(),
+                                    merge=lambda was, now: {**was, **now}):
+        print(f"  symbol migration: {old} history moved to {new}")
     return s
 
 

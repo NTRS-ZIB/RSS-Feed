@@ -164,7 +164,7 @@ rename instead of needing a guessing round-trip.
 - **Absence is not always an error.** The dataset only carries securities with
   a reported short position for that period. A thinly shorted name can be
   legitimately missing.
-- **Small absolute numbers make big percentages.** ANY showed −87% on 12.9K
+- **Small absolute numbers make big percentages.** DRK showed −87% on 12.9K
   shares — a real move, but three orders of magnitude below MARA's 110M. Read
   `Short` alongside `Chg`.
 - **Days to cover and average daily volume are separate columns.** Never fall

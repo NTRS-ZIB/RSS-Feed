@@ -779,18 +779,18 @@ def main():
           "DEFA14A does not start with 'DEF 14A'")
 
     print("\nFEED HEALTH RECORDS FOR A RETIRED FEED")
-    # ANY was suspended on 2026-09-10 holding 212 fails with `alerted` set.
+    # DRK was suspended on 2026-09-10 holding 212 fails with `alerted` set.
     # The summary line reads every STORED record rather than only the ones
-    # checked, so without a prune it printed `failing: {'ANY': 212}` on every
+    # checked, so without a prune it printed `failing: {'DRK': 212}` on every
     # run for good, about a feed nobody was asking for any more.
-    state = {"feeds": {"ANY": {"fails": 212, "alerted": True},
+    state = {"feeds": {"DRK": {"fails": 212, "alerted": True},
                        "MARA": {"fails": 0, "alerted": False}}}
     log = health_run(state, {"MARA": True})
     check("A SUSPENDED FEED'S RECORD IS DROPPED",
-          "ANY" not in state["feeds"],
-          "otherwise `failing: {'ANY': 212}` prints on every run for ever")
+          "DRK" not in state["feeds"],
+          "otherwise `failing: {'DRK': 212}` prints on every run for ever")
     check("the drop is announced rather than silent",
-          "dropped the stored record for ANY" in log)
+          "dropped the stored record for DRK" in log)
     check("the summary stops naming it",
           "failing" not in log)
     check("a still-configured feed keeps its record",
@@ -818,12 +818,12 @@ def main():
     # The stuck flag is the other half. `alerted` stays True on a record
     # nothing touches, so without the prune the day the feed comes back it
     # posts a recovery notice counting runs that never fetched anything.
-    state = {"feeds": {"ANY": {"fails": 212, "alerted": True}}}
+    state = {"feeds": {"DRK": {"fails": 212, "alerted": True}}}
     health_run(state, {"MARA": True})                    # suspended
-    log = health_run(state, {"MARA": True, "ANY": True})  # restored later
+    log = health_run(state, {"MARA": True, "DRK": True})  # restored later
     check("A RESTORED FEED CLAIMS NO RECOVERY IT DID NOT HAVE",
           "answering again" not in log
-          and state["feeds"]["ANY"] == {"fails": 0, "alerted": False},
+          and state["feeds"]["DRK"] == {"fails": 0, "alerted": False},
           "212 of those runs never asked the host for anything")
 
     print("\nA REFUSED FEED IS NOT A MISSING ONE")

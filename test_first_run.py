@@ -15,8 +15,10 @@ something was suppressed.
 """
 
 import inspect
+import json
 import operator
 import sys
+import tempfile
 import types
 from datetime import date
 
@@ -24,12 +26,14 @@ import comment_letters
 import crossings
 import dilution
 import first_run
+import ftd_monitor
 import holder_events
 # press_monitor imports feedparser, which the suites do not need and
 # the offline runner does not install.
 sys.modules.setdefault("feedparser", types.ModuleType("feedparser"))
 import press_monitor
 import threshold_list
+import watchlist
 
 PASS, FAIL = "PASS", "FAIL"
 results = []
@@ -567,6 +571,61 @@ def capability_axis():
           and "a company added to the roster" in first_run.backfill_note("x", 22))
 
 
+def renamed_state():
+    """A rename must carry ticker-keyed state with it.
+
+    Uses the live roster on purpose: the case is ANY becoming DRK, whose
+    entries sat under the old symbol in three state files.
+    """
+    print("\nA RENAME CARRIES ITS STATE")
+    alts = {"NEW": ["OLD", "OLDER"]}
+
+    book = {"OLD": {"shares": 5}, "AAA": {"shares": 1}, "companies": {"1": "d"}}
+    moved = first_run.migrate_tickers(book, alts)
+    check("the old entry moves to the current ticker",
+          book.get("NEW") == {"shares": 5} and "OLD" not in book)
+    check("the move is reported", moved == [("OLD", "NEW")])
+    check("other companies and the first-run record are untouched",
+          book["AAA"] == {"shares": 1} and book["companies"] == {"1": "d"})
+    check("a second run moves nothing",
+          first_run.migrate_tickers(book, alts) == [])
+
+    book = {"OLD": 1, "NEW": 2}
+    first_run.migrate_tickers(book, alts)
+    check("an entry already under the current ticker wins", book == {"NEW": 2})
+
+    book = {"OLD": {"p1": 1, "p2": 1}, "NEW": {"p2": 2}}
+    first_run.migrate_tickers(book, alts, merge=lambda was, now: {**was, **now})
+    check("a merge unions both and prefers the current reading",
+          book == {"NEW": {"p1": 1, "p2": 2}})
+
+    check("the roster resolves ANY to DRK",
+          watchlist.symbol_to_ticker().get("ANY") == "DRK"
+          and "ANY" not in watchlist.tickers())
+
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+        json.dump({"cusips": {"000000000": "ANY"},
+                   "history": {"ANY": {"202611a": {"peak": 9, "days": 1}},
+                               "DRK": {"202611b": {"peak": 7, "days": 1}}}}, fh)
+    kept, ftd_monitor.STATE_FILE = ftd_monitor.STATE_FILE, fh.name
+    try:
+        s = ftd_monitor.load_state()
+    finally:
+        ftd_monitor.STATE_FILE = kept
+    check("the fails baseline survives the rename",
+          sorted(s["history"].get("DRK", {})) == ["202611a", "202611b"]
+          and "ANY" not in s["history"])
+    check("a learned CUSIP follows the rename",
+          s["cusips"]["000000000"] == "DRK")
+
+    # main() needs a network, so the wiring is read from source, as above.
+    for mod in (crossings, dilution):
+        src = inspect.getsource(mod.main)
+        at = src.find("migrate_tickers(state,")
+        check(f"{mod.__name__} migrates before it reads per-company state",
+              0 <= src.find("load_state()") < at < src.find("baseline_by_cik("))
+
+
 def main():
     print("ABSENT VERSUS EMPTY")
     # The backfill run: the rule has just been added to a component that has
@@ -679,6 +738,7 @@ def main():
     per_component()
     capability_axis()
     measured_only()
+    renamed_state()
     wiring()
 
     bad = sum(1 for r, _ in results if r == FAIL)

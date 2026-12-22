@@ -100,7 +100,7 @@ Two separate guards, both necessary:
 | `MIN_BASELINE_VOLUME` (10,000) | Below this the average is statistically meaningless. BGDE averages ~1,400 IEX shares/day; one ordinary block would be a 3x "spike". Excluded tickers are named in the log with their baseline. |
 | `MIN_ALERT_VOLUME` (25,000) | A spike must also represent real activity. 3x of 300 shares is still 300 shares. |
 
-At time of writing BGDE and ANY are excluded by the first floor.
+At time of writing BGDE and DRK are excluded by the first floor.
 
 ## Known quirks
 

@@ -103,7 +103,7 @@ CIKS = watchlist.ciks()
 # migrate_symbols() for what writing this map backwards by hand once cost.
 CANON = watchlist.symbol_to_ticker()
 
-# {1591956: 'ANY', ...}. Integers, because watchlist pins CIKs zero-padded to
+# {1591956: 'DRK', ...}. Integers, because watchlist pins CIKs zero-padded to
 # ten and EDGAR writes them both ways in the same payload.
 BY_CIK = {int(c): t for t, (c, _n) in CIKS.items()}
 
@@ -212,9 +212,8 @@ def migrate_symbols(state):
     arrival supplies evidence for one instead. Six of nineteen roster members
     have renamed in eighteen months.
 
-    Sphere 3D's shareholders approved the change to DarkHorse on 2026-08-24 and
-    the ticker has not flipped yet, so this lands BEFORE the rename rather than
-    after it. It holds six keys today: four holders, one era, one read.
+    Written 2026-09-10 ahead of Sphere 3D (ANY) becoming DarkHorse (DRK), and
+    first exercised when the roster flipped on 2026-12-22.
 
     first_run.held_by_cik already resolves aliases, for the prune and only for
     the prune. Fixing the lookup there and nowhere else is what left this open.

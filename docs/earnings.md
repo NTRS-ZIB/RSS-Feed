@@ -127,7 +127,7 @@ Annual reports are filed 60–90 days after fiscal year end; quarterlies around
 difference.
 
 The first working version pooled them. Real output: MARA ±33d, BGDE ±46d,
-ANY ±52d, DGXX ±215d — spreads so wide the dates were meaningless. After
+DRK ±52d, DGXX ±215d — spreads so wide the dates were meaningless. After
 separating by form type the same companies read ±14d, ±6d, ±10d. (Those
 figures are ranges, as the column printed them at the time. Halve them to read
 what the same histories would show today.)

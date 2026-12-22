@@ -44,7 +44,7 @@ An absolute 60% is meaningless. 60% against a 40% average might not be.
       Short   Avg     Vol
 --------------------------
 SLNH    33%   47%-  11.9M
-ANY     58%   48%  342.1K
+DRK     58%   48%  342.1K
 MARA    60%   65%   22.5M
 BKKT    61%   61%  343.8K
 ```

@@ -65,7 +65,7 @@ for problem in watchlist.validate():
 #
 #   IREN   last SC 2024-02-14, first SCHEDULE 2024-01-26   <- overlaps itself
 #   VIP    last SC 2023-02-09, first SCHEDULE 2025-01-28
-#   ANY    last SC 2024-02-13, first SCHEDULE 2025-02-14
+#   DRK    last SC 2024-02-13, first SCHEDULE 2025-02-14
 #   HUT    last SC 2024-11-12, first SCHEDULE 2025-09-10
 #
 # 2024-12-16 was NUAI's first filing of any kind, and NUAI files structured

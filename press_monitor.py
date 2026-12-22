@@ -134,7 +134,7 @@ DGXX_STALE_DAYS = 90
 # across this roster — measured, collapsed to distinct publication days:
 #
 #   NUAI 5d    IREN 6d    WYFI 6d    SLNH 7d    MARA 8d    DGXX 8d
-#   WULF 9d    BKKT 13d   BGDE 13d   CIFR 14d   VIP 15d    ANY 15d
+#   WULF 9d    BKKT 13d   BGDE 13d   CIFR 14d   VIP 15d    DRK 15d
 #   CLSK 15d   HUT 18d
 #
 # So each source is judged against ITS OWN median gap, the same principle the
@@ -144,7 +144,7 @@ DGXX_STALE_DAYS = 90
 # Calibrated against all fourteen live sources plus one known-dead control:
 #
 #   the multiple  makes SLOW feeds wait longer than the floor. CLSK, VIP and
-#                 ANY fire at 90d, HUT at 111d. A flat 60d would fire on them
+#                 DRK fire at 90d, HUT at 111d. A flat 60d would fire on them
 #                 during an ordinary lull.
 #   the floor     stops FAST feeds firing during an ordinary quiet spell. At
 #                 6x alone NUAI would fire after 30 days of silence, which is
@@ -373,7 +373,7 @@ STATE_FILE = Path(os.environ.get("STATE_FILE", "state.json"))
 #
 # ROUND TWO, 2026-09-09: THE EXCEPTION WAS THE RULE. Seven more hosts began
 # stalling the same Chrome/126 string between 13:00 and 17:05 UTC that day,
-# BKKT, IREN, VIP, ANY, CIFR, GLXY and BTDR, all on one investor-relations
+# BKKT, IREN, VIP, DRK, CIFR, GLXY and BTDR, all on one investor-relations
 # platform. NOTHING IN THIS REPO CHANGED. The string aged into a blocked
 # signature: Chrome/126 was current when it was written and is about two years
 # stale now, which is what a WAF scoring browser versions treats as a bot. A
@@ -388,7 +388,7 @@ STATE_FILE = Path(os.environ.get("STATE_FILE", "state.json"))
 #   Chrome/126, as shipped   8 of 19 stall at 15s, 11 answer
 #   identifying UA           18 of 19 answer 200 in 0.1-0.4s
 #
-# The exception is ANY, HTTP 401, a feed already dead for unrelated reasons: it
+# The exception is DRK, HTTP 401, a feed already dead for unrelated reasons: it
 # refuses in 0.2s and costs no budget. NOT ONE HOST ON THIS ROSTER REQUIRES A
 # BROWSER UA, including GlobeNewswire, which answers the plain default with 20
 # entries in 0.2s. Re-derive with probe_ir_headers.py.
@@ -1938,8 +1938,8 @@ def report_feed_health(state, feed_ok):
     # A RETIRED LABEL KEEPS ITS RECORD FOREVER OTHERWISE, and the summary
     # below reads every STORED record rather than only the ones checked, so a
     # feed that is deliberately switched off prints as failing on every run for
-    # good. ANY was suspended on 2026-09-10 sitting at 212 fails with `alerted`
-    # already set, which would have printed `failing: {'ANY': 212}` for as long
+    # good. DRK was suspended on 2026-09-10 sitting at 212 fails with `alerted`
+    # already set, which would have printed `failing: {'DRK': 212}` for as long
     # as the repo lives and then, on restore, posted "answering again after 212
     # consecutive failed reads" about runs that never asked. Both are exactly
     # the noise this function exists to prevent, so it cleans up after itself.

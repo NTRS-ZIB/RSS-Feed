@@ -31,7 +31,7 @@ Two further reasons, either sufficient alone:
 
 - **The change-only components post nothing in the interesting case.** The
   threshold list, crossings, dilution and comment letters post only on a
-  change. ANY sat on the Reg SHO threshold list for five consecutive weeks and
+  change. DRK sat on the Reg SHO threshold list for five consecutive weeks and
   that produced at most two posts — added, and removed.
 - Re-deriving decouples the digest from every component's output format.
 
@@ -153,14 +153,14 @@ ticker-weeks**, all ten contributors fetched.
 week       denom     =0   =1   =2   =3   names at >=3
 2026-W22       7      4   11    4    0   nothing converged this week
 2026-W23       6     10    5    4    0   nothing converged this week
-2026-W24       7     10    6    2    1   ANY
+2026-W24       7     10    6    2    1   DRK
 2026-W25       7     11    3    5    0   nothing converged this week
 2026-W26       7      7    8    3    1   ABTC
 2026-W27       7     11    4    4    0   nothing converged this week
-2026-W28       7      6    8    4    1   ANY
+2026-W28       7      6    8    4    1   DRK
 2026-W29       7     12    4    3    0   nothing converged this week
 2026-W30       6     14    3    2    0   nothing converged this week
-2026-W31       8      9    5    2    3   ABTC, ANY, NUAI
+2026-W31       8      9    5    2    3   ABTC, DRK, NUAI
 
 pooled               94   57   33    6
                     49%  30%  17%   3%
@@ -253,18 +253,18 @@ The route is rare and right, not rare and broken.
 The claim only the stored record can make:
 
 ```
-ANY   threshold_list  5 weeks: W24, W25, W26, W27, W28
+DRK   threshold_list  5 weeks: W24, W25, W26, W27, W28
 NUAI  short_volume    4 weeks: W22, W23, W26, W28
-ANY   volume          4 weeks: W23, W24, W25, W31
+DRK   volume          4 weeks: W23, W24, W25, W31
 SLNH  short_volume    4 weeks: W26, W29, W30, W31
 IREN / GLXY / DGXX / BGDE / ABTC   short_volume   3 weeks each
 WYFI  volume          3 weeks
 ```
 
-ANY's threshold-list run is the worked example of the whole design:
+DRK's threshold-list run is the worked example of the whole design:
 
 ```
-ANY   W22 0/4  W23 0/5  W24 5/5  W25 4/4  W26 5/5  W27 4/4  W28 3/5  W29 0/5
+DRK   W22 0/4  W23 0/5  W24 5/5  W25 4/4  W26 5/5  W27 4/4  W28 3/5  W29 0/5
 ```
 
 Five consecutive weeks listed, from a component that posts only on a change.

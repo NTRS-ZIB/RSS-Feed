@@ -53,7 +53,7 @@ of its own date, so a 1-for-10 reverse split drops the reported figure by 90%.
 
 Untreated, that posts as a spectacular share reduction — the single most
 misleading output this component could produce, and on a watchlist where it is
-close to inevitable. ANY, BGDE, BKKT, SLNH and VIP have all done reverse
+close to inevitable. DRK, BGDE, BKKT, SLNH and VIP have all done reverse
 splits; the CUSIP issue numbers recorded in
 [the watchlist](watchlist.md#cusips-what-they-survive) show it.
 
@@ -101,7 +101,7 @@ a company that did.
 -------------------------
 NUAI   88.0M  +11%  +96%*
 MARA   12.0M   +0%    +0%
-ANY     4.1M split      -
+DRK     4.1M split      -
 WYFI    5.0M     -      -
 ```
 
@@ -131,7 +131,7 @@ reports `-~` instead, which is the honest answer.
 
 Both are also named in prose beneath the table. On the first live run these
 split cleanly: BKKT and IREN had three observations each and WYFI four —
-recent domestic filers — while ANY (30 observations) and BGDE (60) were
+recent domestic filers — while DRK (30 observations) and BGDE (60) were
 suppressed by splits. A single `-` for both would have made a young company
 look identical to one whose history is uncomparable.
 

@@ -9,7 +9,7 @@ WHY HYSTERESIS IS THE WHOLE DESIGN
 A naive rule — "close above the prior 252-day high" — fires every session while
 a stock grinds in one direction, and several of these do. Measured over 297
 sessions of real bars, a naive rule produced 253 alerts across eleven tickers;
-IREN alone accounted for 38 highs and ANY for 32 lows.
+IREN alone accounted for 38 highs and DRK for 32 lows.
 
 Alerting daily on the same move is not a signal, it is a stock ticker. So an
 alert ARMS only once the price has returned to the middle of its range
@@ -21,7 +21,7 @@ It is a closing price beyond the extreme of the prior 252 sessions. It is not
 an intraday touch, and it is not adjusted for anything except splits and
 dividends, which Alpaca handles via adjustment=all.
 
-Note what these companies actually do: single-session moves of +112% (ANY),
+Note what these companies actually do: single-session moves of +112% (DRK),
 +94% (SLNH) and +84% (NUAI) all occur inside the measured window, none of them
 at a split date. A 52-week high here is a lower bar than it would be for an
 ordinary equity, and the hysteresis is what keeps it meaningful.
@@ -59,7 +59,8 @@ import requests
 
 import watchlist
 from first_run import (backfill_note, backfilled, baseline_by_cik,
-                       held_by_cik, prune_unmeasured, summary)
+                       held_by_cik, migrate_tickers, prune_unmeasured,
+                       summary)
 
 # ------------------------------------------------------------------ CONFIG
 
@@ -369,6 +370,8 @@ def main():
         sys.exit("No data from Alpaca. Not posting.")
 
     state = load_state()
+    for old, new in migrate_tickers(state, watchlist.alt_by_ticker()):
+        print(f"  symbol migration: {old} state moved to {new}")
     first_run = not STATE_FILE.exists()
     # Consulted below when a ticker's armed flags are created for the first
     # time. `first_run` covers a cold start; this covers a company added to a

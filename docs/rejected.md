@@ -22,7 +22,7 @@ than the quarter does.
 
 **Coverage was better than expected** — seven of fourteen carry nine or more
 analysts (WULF 18, HUT 17, CIFR 17, IREN 15, CLSK 13, MARA 11, WYFI 9). Five are
-thin at one or two; ANY and BGDE have none. So depth was not what killed it.
+thin at one or two; DRK and BGDE have none. So depth was not what killed it.
 
 **It failed on discrimination.** Of **721 rating actions** across the roster:
 
@@ -42,7 +42,7 @@ Against real events, every one drew attention and none drew a rating change:
 | HUT — Anthropic/Fluidstack deal | 8 | **0** |
 | WULF — Anthropic lease | 10 | **0** |
 | CIFR — rebrand + 49% divestment | 8 | **0** |
-| ANY — activist 13D | **0** | 0 |
+| DRK — activist 13D | **0** | 0 |
 | SLNH — dilution | **0** | 0 |
 
 The reiterations land one to two days *after* the press monitor already had the
@@ -103,7 +103,7 @@ answer *"is this company selling"*.
 **MARA has stopped.** Its ten most recent releases are earnings calls, notes
 repurchases and land acquisitions — no monthly update.
 
-Everyone else stopped earlier: DGXX 2025-10, HUT 2025-03, ANY 2024-11, VIP
+Everyone else stopped earlier: DGXX 2025-10, HUT 2025-03, DRK 2024-11, VIP
 2024-10, WULF 2024-10, BGDE 2024-04, CIFR 2023-11, IREN 2022-05. BKKT, NUAI,
 SLNH and WYFI never did.
 
@@ -175,7 +175,7 @@ Alpaca's crypto bars need **no authentication at all** — same provider and
 clock as the equity bars `daily_recap.py` already fetches, so dates align by
 construction. 431 bars, of which 124 fall on weekends and are dropped by an
 inner join against the 295 equity trading days. Splits were confirmed rather
-than assumed by fetching `adjustment=raw` alongside `adjustment=all`: ANY is
+than assumed by fetching `adjustment=raw` alongside `adjustment=all`: DRK is
 adjusted on 174 of 295 days and BGDE on 121, matching the Feb 2026 and Nov
 2025 splits recorded in [crossings.md](crossings.md).
 
@@ -219,7 +219,7 @@ not itself changed.
 
 Fisher z across the two independent 90-day halves, critical |dz| = 0.30:
 
-- **4 of 14** real falls against bitcoin (MARA, CLSK, ANY, SLNH)
+- **4 of 14** real falls against bitcoin (MARA, CLSK, DRK, SLNH)
 - **2 of 14** real rises against the Nasdaq — **NUAI and BGDE, the roster's two
   biggest idiosyncratic stories**
 
@@ -239,7 +239,7 @@ separate finding rather than a restatement:
 | median change in correlation | **+0.09** |
 | the `sigma_qqq/sigma_ticker` term | **rose for 13 of 14** |
 
-MARA 0.18 → 0.30, WULF 0.16 → 0.28, BKKT 0.13 → 0.27. The one exception is ANY,
+MARA 0.18 → 0.30, WULF 0.16 → 0.28, BKKT 0.13 → 0.27. The one exception is DRK,
 whose own volatility rose 2.36x and so outran even the Nasdaq's.
 
 **Correlation to the Nasdaq rose while sensitivity to it fell 23%**, against a
@@ -476,7 +476,7 @@ Hut 8 Fully Commercializes 1 GW Beacon Point AI Data Center Campus with Second
 ```
 
 Nine companies have at least one capacity headline and **none** with MW+`$`:
-ANY, BGDE (3), BKKT, CLSK, IREN (4), NUAI, SLNH, WULF, WYFI.
+DRK, BGDE (3), BKKT, CLSK, IREN (4), NUAI, SLNH, WULF, WYFI.
 
 The hypothesis was that HUT writes unusually structured headlines. **It is not
 unusual, it is unique**, and n=3 is one company's house style rather than a
@@ -566,7 +566,7 @@ already work around. Enumerating first turns "does this exist" into a lookup.
 `LongTermDebtMaturitiesRepaymentsOfPrincipal*` is tagged by **8 of 19**: CIFR,
 HUT, MARA, NUAI, SLNH, SPCX, VIP, WULF.
 
-**Ten tag nothing** — ABTC, ANY, APLD, BGDE, BKKT, CLSK, DGXX, GLXY, IREN,
+**Ten tag nothing** — ABTC, DRK, APLD, BGDE, BKKT, CLSK, DGXX, GLXY, IREN,
 WYFI — including four of the largest issuers of the past year. BTDR is an
 eleventh by a different route: it files IFRS and has no `us-gaap` facts at all,
 not even `Assets`.

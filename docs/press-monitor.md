@@ -360,8 +360,7 @@ Everything lives in the CONFIG block at the top of `press_monitor.py`.
 
 **`EXTRA_CIKS`** — `watchlist.ciks()`. The roster, pinned by CIK rather than
 ticker. CIKs are permanent; tickers are not. This sector renames constantly
-(BGDE renamed Apr 2026, VIP Jul 2026, ANY has a pending change to
-DarkHorse/DRK), and SEC's ticker lookup file lags renames by weeks. Pinning by
+(BGDE renamed Apr 2026, VIP Jul 2026, DRK Sep 2026), and SEC's ticker lookup file lags renames by weeks. Pinning by
 CIK sidesteps that entirely. `TICKERS` is left empty as a result, but still
 works if you'd rather add a company by symbol. See
 [the watchlist](watchlist.md).
@@ -771,7 +770,7 @@ degraded.
 | New Era Energy & Digital | 0002028336 | Q4 Inc |
 | IREN Limited | 0001878848 | gcs-web |
 | Vulcan Infrastructure and Power | 0001844971 | gcs-web |
-| Sphere 3D | 0001591956 | **Newsfile** (the wire, not the newsroom) |
+| DarkHorse Technologies | 0001591956 | **Newsfile** (the wire, not the newsroom) |
 | Soluna Holdings | 0000064463 | WordPress (`/news/feed/`) |
 | Big Digital Energy | 0001218683 | **GlobeNewswire** (the wire, not the newsroom) |
 | WhiteFiber | 0002042022 | **investorroom** (separate IR host) |
@@ -804,7 +803,7 @@ Bitdeer is the counter-case to the conventions above. Its newsroom is
 `/news-events/news-releases/rss` **returns nothing** — the feed is the gcs-web
 one at the host root. **The newsroom path does not identify the platform.**
 
-Sphere 3D moved to a new site on 2026-09-10 and its feed moved to **the wire,
+DarkHorse (then Sphere 3D) moved to a new site on 2026-09-10 and its feed moved to **the wire,
 not the newsroom**. That is the same answer BGDE has, and it needs saying
 because the obvious answer is wrong.
 
@@ -839,10 +838,8 @@ channel. The other nine are 16 to 117 days old and the age floor drops them,
 which is the behaviour measured when three feeds were added at once in commit
 `20a42ac`: four posts out of sixty new.
 
-**The rename is approved but has not landed.** Shareholders approved the change
-to DarkHorse on 2026-08-24, and the company's own API still reports
-`"symbol": "ANY"`. When the ticker flips, this feed does not change: Newsfile
-keys by company id, not by ticker.
+**The ticker changed from `ANY` to `DRK` on 2026-09-17** and this feed did not
+have to: Newsfile keys by company id, not by ticker.
 
 
 Applied Digital's platform returns **byte-identical responses for `/rss`,
@@ -1024,7 +1021,7 @@ across the roster — measured, with same-day items collapsed:
 
 ```
 NUAI  5d   IREN  6d   WYFI  6d   SLNH  7d   MARA  8d   DGXX  8d   WULF  9d
-BKKT 13d   BGDE 13d   CIFR 14d   VIP  15d   ANY  15d   CLSK 15d   HUT  18d
+BKKT 13d   BGDE 13d   CIFR 14d   VIP  15d   DRK  15d   CLSK 15d   HUT  18d
 ```
 
 So every source is judged against **its own median gap** — the principle the
@@ -1036,7 +1033,7 @@ fire when age > max(6 x median_gap, 60 days, explicit override)
 ```
 
 **The multiple and the floor do different jobs.** The multiple makes slow feeds
-wait longer than 60 days — CLSK, VIP and ANY fire at 90d, HUT at 111d — because
+wait longer than 60 days — CLSK, VIP and DRK fire at 90d, HUT at 111d — because
 a flat floor would fire on them during an ordinary lull. The floor stops fast
 feeds firing during a normal quiet spell: at 6x alone NUAI would fire after
 **30 days**, which is an unremarkable month for a company that usually publishes

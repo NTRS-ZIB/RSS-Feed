@@ -1152,7 +1152,7 @@ def derive_dilution(c, ctx, week, sessions):
 
     XBRL share counts are NOT split-adjusted, so a decrease steeper than
     dilution.SPLIT_DROP_PCT is treated as a corporate action rather than a
-    buyback — ANY, BGDE, BKKT, SLNH and VIP have all reverse-split, and none of
+    buyback — DRK, BGDE, BKKT, SLNH and VIP have all reverse-split, and none of
     these companies has the cash for a buyback of that size.
     """
     data = ctx["dilution"].data or {}

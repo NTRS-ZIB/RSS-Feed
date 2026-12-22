@@ -173,6 +173,36 @@ def held_by_cik(keys, companies, aliases):
     return out
 
 
+def migrate_tickers(book, aliases, merge=None):
+    """Move a ticker-keyed dict's entries off former symbols, in place.
+
+    A rename edits the roster and leaves the state behind. The entry orphans
+    under the old symbol and the new one reads as never stored: `dilution`
+    posts an unchanged share count as a change, `ftd_monitor` restarts a
+    baseline it already holds, `crossings` re-arms a flag it had spent.
+    `holder_events.migrate_symbols` is the same repair for its compound keys.
+
+    An entry already under the current ticker is the more recent reading and
+    wins, unless the caller passes `merge(old, current)`.
+
+    `aliases` is `watchlist.alt_by_ticker()`. Keys that are not a former
+    symbol, the first-run namespaces included, are left alone. Returns
+    [(old, new)], and an empty list on every run after the first.
+    """
+    moved = []
+    for ticker, alts in aliases.items():
+        for old in alts:
+            if old not in book:
+                continue
+            was = book.pop(old)
+            if ticker not in book:
+                book[ticker] = was
+            elif merge:
+                book[ticker] = merge(was, book[ticker])
+            moved.append((old, ticker))
+    return moved
+
+
 def prune_unmeasured(state, measured, roster, has_state, namespace="companies"):
     """Drop recorded keys nothing has ever measured. Returns them, sorted.
 

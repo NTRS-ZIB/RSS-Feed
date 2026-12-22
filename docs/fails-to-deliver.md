@@ -214,7 +214,7 @@ Three defences, in order of durability. All three read from
 
 1. **CUSIPs** — `CUSIP_PINS = watchlist.cusip_pins()`. A CUSIP survives a
    *rename* but **not a reverse split**, which is why `cusips` is a list and
-   ANY carries two. See
+   DRK carries two. See
    [what CUSIPs survive](watchlist.md#cusips-what-they-survive).
 
    The script prints every CUSIP it finds in the data that is **not** in the
@@ -287,7 +287,7 @@ to be noticed.
 Every run calls `watchlist.validate()` and prints whatever it returns:
 
 ```
-WARNING: watchlist.py — ANY: CUSIP '84841L400' fails its check digit
+WARNING: watchlist.py — DRK: CUSIP '84841L400' fails its check digit
 ```
 
 It warns rather than exits, because a bad identifier degrades to symbol
@@ -383,7 +383,7 @@ exactly like a stock that has gone quiet. Nothing else in the output hints at
 it.
 
 Most of this watchlist is exposed. CUSIP characters 7-8 are the issue number,
-which increments on corporate actions, and as of the first live run ANY sits at
+which increments on corporate actions, and as of the first live run DRK sits at
 `50`, BGDE at `40`, and BKKT, SLNH and VIP at `30`. Only CLSK, DGXX, MARA and
 NUAI are still on their original issue.
 
@@ -428,7 +428,7 @@ as a fact about the company rather than a comparison against a specific span.
 **Six was kept deliberately**, for two reasons. A three-month window answers the
 more useful question for a twice-monthly signal — is this period out of line
 with the recent norm — and, more importantly, a longer window is more likely to
-span a corporate action. ANY's reverse split sits between the 6-period and
+span a corporate action. DRK's reverse split sits between the 6-period and
 12-period windows: at 6 its baseline is clean, at 12 it is contaminated and
 would need clearing. Length is not free.
 
