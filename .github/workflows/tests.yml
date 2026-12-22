@@ -146,6 +146,8 @@ jobs:
         run: python -u test_volume_spike.py
       - name: crossings
         run: python -u test_crossings.py
+      - name: daily_recap
+        run: python -u test_daily_recap.py
       # NOT A SUITE, and the reason is the same one the cadence branch check
       # below carries: on the only component that destroys, a green suite is
       # not evidence. This applies each of the fourteen named one-line changes

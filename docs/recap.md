@@ -33,8 +33,27 @@ width, and the ratio is what you act on. The raw figure appears in the footer
 for flagged tickers only, where it is worth reading.
 
 The header states the **actual date of the last bar** rather than assuming it
-is today. Tickers with no data are named, and tickers whose latest bar is older
-than the rest are flagged as `lagging`.
+is today. Tickers with no data are named.
+
+### A ticker with no new price
+
+A ticker whose newest bar is older than the rest of the roster's keeps its row,
+at the bottom, with a dash and the date of its last real close:
+
+```
+ANY       -  last 16 Sep
+```
+
+It is also named in the header as `no new price`, and left out of the volume
+flags and the chart. The old figures are never shown. Until 2026-12-22 they
+were: Alpaca went on returning `ANY`'s bars after it became `DRK`, so a frozen
+$2.89 printed as that night's close for three months, with only `lagging: ANY`
+in the header to say otherwise.
+
+This applies from the first missed session, so a halted stock gets the dash
+too. On the fallback providers, which can lag by a session for some tickers and
+not others, several rows may show it at once. The ops alert for a ticker that
+stays behind is in [crossings](crossings.md).
 
 If the newest bar is today's and the US close hasn't happened, the header reads
 `INTRADAY` instead of `Close`. Providers return the current, incomplete session

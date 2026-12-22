@@ -343,6 +343,20 @@ def summarise(label, rows):
     }
 
 
+def split_current(stats):
+    """(rows from the newest session, rows older than it).
+
+    A renamed ticker keeps returning its old bars, so an old close arrives
+    looking exactly like tonight's. ANY posted $2.89 every night for three
+    months after it became DRK. Only the date tells them apart, so an old row
+    is kept out of everything that presents a figure as current: the table's
+    numbers, the volume flags and the chart.
+    """
+    latest = max(s["date"] for s in stats)
+    return ([s for s in stats if s["date"] == latest],
+            [s for s in stats if s["date"] != latest])
+
+
 def session_in_progress(latest):
     """True if the newest bar is today's and the US close hasn't happened yet.
 
@@ -375,8 +389,12 @@ def flagged(stats, partial):
         key=lambda s: s["vol_x"], reverse=True)
 
 
-def build_table(stats, partial=False):
+def build_table(stats, partial=False, old=()):
     """Monospace table, sized for a phone.
+
+    `old` rows go last, with a dash for the close and the date of the last
+    real one. The date takes the other columns' space: none of them means
+    anything for a session the ticker has no bar for.
 
     Discord mobile wraps code blocks past ~28 characters. Absolute volume is
     dropped from the grid — the x30d ratio is the actual signal, and the raw
@@ -414,6 +432,8 @@ def build_table(stats, partial=False):
             f"{s['label']:<5}{close}{s['pct']:>6.1f}%{volx}{mark}"
             f"{pos:>3.0f}{short}"
         )
+    for s in sorted(old, key=lambda s: s["label"]):
+        lines.append(f"{s['label']:<5}{'-':>6}  last {s['date']:%d %b}")
     return "\n".join(lines)
 
 
@@ -562,8 +582,8 @@ def main():
 
     # Stooq publishes EOD bars with a lag. Report the date actually shown
     # rather than implying the numbers are from today.
-    latest = max(s["date"] for s in stats)
-    stale = [s["label"] for s in stats if s["date"] != latest]
+    current, old = split_current(stats)
+    latest = current[0]["date"]
 
     partial = session_in_progress(latest)
     if partial:
@@ -576,19 +596,20 @@ def main():
     if thin:
         header += ("\ntoo new to summarise: "
                    + ", ".join(f"{t} {n}bar" for t, n in sorted(thin)))
-    short = sorted(s["label"] for s in stats if s.get("short"))
+    short = sorted(s["label"] for s in current if s.get("short"))
     if short:
         # Named, not just marked. The `~` says which row is caveated; this
         # says what the caveat is, and both are needed — the same pairing
         # crossings.py uses for the identical condition.
         header += f"\n~ 52w over <{WINDOW_SESSIONS} sessions: {', '.join(short)}"
-    if stale:
-        header += f"\nlagging: {', '.join(stale)}"
+    if old:
+        header += ("\nno new price: "
+                   + ", ".join(sorted(s["label"] for s in old)))
 
     header += f"\nvia {source}"
-    text = header + "\n\n" + build_table(stats, partial)
+    text = header + "\n\n" + build_table(current, partial, old)
 
-    hot = flagged(stats, partial)
+    hot = flagged(current, partial)
     if hot:
         text += "\n\n* unusual volume"
         for s in hot:
@@ -599,22 +620,22 @@ def main():
     print(f"\n{text}\n")
 
     if CHART_MODE == "intraday" and alpaca:
-        bars = fetch_intraday([s["label"] for s in stats])
-        for s in stats:
+        bars = fetch_intraday([s["label"] for s in current])
+        for s in current:
             got = bars.get(s["label"]) or []
             if len(got) >= 3:          # too few points to be a meaningful line
                 s["intraday"] = got
-        have = sum(1 for s in stats if s["intraday"])
-        print(f"Intraday chart data: {have}/{len(stats)} ticker(s)")
+        have = sum(1 for s in current if s["intraday"])
+        print(f"Intraday chart data: {have}/{len(current)} ticker(s)")
 
-    png = build_chart(stats)
+    png = build_chart(current)
     with open(CHART_FILE, "wb") as fh:
         fh.write(png)
     print(f"Chart written to {CHART_FILE} ({len(png)/1024:.0f}KB).")
 
     if DRY_RUN:
         print(f"Dry run complete: {len(stats)} ticker(s) resolved, "
-              f"{len(missing)} failed, {len(thin)} too new. "
+              f"{len(old)} without a new price, {len(missing)} failed, {len(thin)} too new. "
               f"Download the artifact to see the chart.")
         return
 
