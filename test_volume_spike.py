@@ -23,8 +23,13 @@ EVERY CHECK HERE HAS BEEN WATCHED TO FAIL under a named one-line change to
 volume_spike.py. The sweep is in backup/local/reviews/.
 """
 
+import contextlib
+import io
+import json
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 # Refuses to load without them, and fetches nothing at import.
 os.environ.setdefault("ALPACA_KEY_ID", "offline-suite")
@@ -54,6 +59,37 @@ FULL = [130_000.0] * 12
 def metrics(series, hour, volume=None, close=100.0, prev=100.0):
     return {"volume": volume if volume is not None else series[-1][1],
             "hour": hour, "series": series, "close": close, "prev_close": prev}
+
+
+def run_main(series, dry, delivered=True):
+    """main() over one ticker, from yesterday's state. (state after, posts)."""
+    path = Path(tempfile.mkdtemp()) / "spike_state.json"
+    path.write_text(json.dumps(YESTERDAY))
+    posts = []
+    fakes = {
+        "KEY_ID": "k", "SECRET": "s", "WEBHOOK_URL": "hook",
+        "DRY_RUN": dry, "STATE_FILE": path,
+        "hourly_bars": lambda: {"ABTC": []},
+        "build_metrics": lambda bars: (
+            {"ABTC": dict(metrics(series, 12), base=130_000.0, sessions=12)},
+            {}),
+        "post": lambda embed: posts.append(embed) or delivered,
+    }
+    kept = {k: getattr(vs, k) for k in fakes}
+    for k, v in fakes.items():
+        setattr(vs, k, v)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            vs.main()
+    except SystemExit:
+        pass
+    finally:
+        for k, v in kept.items():
+            setattr(vs, k, v)
+    return json.loads(path.read_text()), len(posts)
+
+
+YESTERDAY = {"date": "2026-01-02", "alerted": {"MARA": 2.0}}
 
 
 def main():
@@ -234,6 +270,28 @@ def main():
           rows2[0] if rows2 else "")
     check("and its footer carries no recovery note",
           "peak read at" not in embed2["footer"]["text"])
+
+    print("\nWHAT A RUN SAVES")
+    quiet = vs.session_series({9: 40_000.0, 10: 30_000.0}, FLAT, FULL, 12)
+    # Mutation: `if DRY_RUN:` in the quiet branch -> `if False:`. This is the
+    # bug: the workflow commits the file, so a dry run published the reset.
+    check("A QUIET DRY RUN SAVES NOTHING",
+          run_main(quiet, dry=True) == (YESTERDAY, 0))
+    # Mutation: the same line -> `if True:`.
+    state, posts = run_main(quiet, dry=False)
+    check("a quiet live run saves the new day's reset",
+          state["date"] != YESTERDAY["date"] and state["alerted"] == {}
+          and posts == 0, f"got {state}")
+    # Mutation: the alert branch's `if DRY_RUN:` -> `if False:`.
+    check("a dry run with an alert neither saves nor posts",
+          run_main(s, dry=True) == (YESTERDAY, 0))
+    # Mutation: delete save_state(state) after a successful post.
+    state, posts = run_main(s, dry=False)
+    check("a live run with an alert posts and saves its tier",
+          state["alerted"] == {"ABTC": 3.0} and posts == 1, f"got {state}")
+    # Mutation: `if post(embed):` -> `if post(embed) or True:`.
+    check("a failed post saves nothing, so the next run retries",
+          run_main(s, dry=False, delivered=False) == (YESTERDAY, 1))
 
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")

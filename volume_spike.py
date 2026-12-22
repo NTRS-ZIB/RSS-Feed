@@ -682,7 +682,13 @@ def main():
 
     if not alerts:
         print("\nNothing above threshold.")
-        save_state(state)
+        # evaluate() resets the state on a new ET date, so a quiet run has
+        # something to save too, and the workflow commits whatever is on disk.
+        # Until 2026-12-22 a dry run saved here and committed that reset.
+        if DRY_RUN:
+            print("Dry run — state not saved.")
+        else:
+            save_state(state)
         return
 
     embed = build_embed(alerts)
