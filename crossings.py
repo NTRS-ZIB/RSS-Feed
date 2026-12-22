@@ -82,6 +82,13 @@ REARM_LOW, REARM_HIGH = 25.0, 75.0
 # rather than compared against a few weeks of history.
 MIN_BARS = 60
 
+# Sessions a ticker's newest bar may trail the rest of the roster before ops is
+# told. Measured over 95 saved states, 2026-08-05 to 2026-12-21: no live ticker
+# ever trailed by even one, and ANY trailed by 65 after it became DRK. Any
+# value from 1 up fires on exactly that one episode; 3 also rides out a short
+# trading halt.
+STALE_SESSIONS = 3
+
 STATE_FILE = Path(os.environ.get("CROSSINGS_STATE", "crossings_state.json"))
 
 # ----------------------------------------------------------------- RUNTIME
@@ -90,6 +97,7 @@ STATE_FILE = Path(os.environ.get("CROSSINGS_STATE", "crossings_state.json"))
 # why it does not ride along in the recap's daily table.
 WEBHOOK_URL = (os.environ.get("WEBHOOK_URL_ALERTS", "").strip()
                or os.environ.get("WEBHOOK_URL_MARKET", "").strip())
+OPS_WEBHOOK_URL = os.environ.get("WEBHOOK_URL_OPS", "").strip()
 ALPACA_KEY_ID = os.environ.get("ALPACA_KEY_ID", "").strip()
 ALPACA_SECRET = os.environ.get("ALPACA_SECRET_KEY", "").strip()
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
@@ -239,6 +247,95 @@ def classify(ticker, rows, state):
     return "young", bars
 
 
+def sessions_behind(ticker, series, state):
+    """(sessions its newest bar trails the roster by, date of that bar).
+
+    NOT "DID ANY BARS COME BACK". Alpaca went on returning ANY's history after
+    it became DRK, so a three-month-old close passed every check here and
+    printed as that night's. Only the DATE of the newest bar shows it.
+
+    The roster's own bars are the calendar, so a market holiday is not a lag.
+    The cost is that a feed frozen for every ticker at once is invisible here.
+
+    With no bars at all, the last date this component stored stands in. With
+    neither, every session counts and the date is None.
+    """
+    rows = series.get(ticker) or []
+    if rows:
+        last = rows[-1][0]
+    else:
+        seen = state.get(ticker, {}).get("last_seen")
+        last = date.fromisoformat(seen) if seen else None
+    calendar = {d for bars in series.values() for d, _ in bars}
+    return sum(1 for d in calendar if last is None or d > last), last
+
+
+def stale_changes(tickers, series, state):
+    """(newly stale, recovered) against the record in state["stale"].
+
+    [(ticker, sessions, last date)] and [ticker]. ONCE PER EPISODE: a ticker
+    already in the record is not raised again until it has recovered.
+    """
+    told = state.get("stale", {})
+    raised, recovered = [], []
+    for ticker in sorted(tickers):
+        behind, last = sessions_behind(ticker, series, state)
+        if behind >= STALE_SESSIONS:
+            if ticker not in told:
+                raised.append((ticker, behind, last))
+        elif ticker in told and behind == 0:
+            recovered.append(ticker)
+    return raised, recovered
+
+
+def stale_notice(raised, recovered, names):
+    """The ops message, or "" when nothing changed."""
+    lines = []
+    for ticker, behind, last in raised:
+        since = f"last {last.isoformat()}" if last else "none ever received"
+        lines.append(f"⚠️ **{ticker}** ({names[ticker]}): no new price for "
+                     f"{behind} sessions, {since}")
+    if raised:
+        lines.append("Usually a ticker change, a halt or a delisting. If the "
+                     "ticker changed, update `watchlist.py`. Until then the "
+                     "recap, crossings, volume spikes and digest have no "
+                     "current price for it.")
+    for ticker in recovered:
+        lines.append(f"✅ **{ticker}** ({names[ticker]}): prices are back")
+    return "\n".join(lines)
+
+
+def check_stale(tickers, series, state):
+    """Tell ops about a ticker whose prices stopped, and when they return.
+
+    Recorded only once the notice is delivered, so a failed webhook retries on
+    the next run rather than going quiet.
+    """
+    raised, recovered = stale_changes(tickers, series, state)
+    # ALWAYS a line: a check that prints only when it fires reads the same as
+    # one that never ran.
+    print(f"\n  price freshness: {len(tickers)} ticker(s) checked, "
+          f"{len(raised)} newly stale, {len(recovered)} recovered, "
+          f"{len(state.get('stale', {}))} already reported")
+    text = stale_notice(raised, recovered, watchlist.names())
+    if not text:
+        return
+    print(text)
+    if DRY_RUN:
+        print("  price freshness: dry run, not posted.")
+        return
+    if not OPS_WEBHOOK_URL:
+        print("  price freshness: WEBHOOK_URL_OPS is not set, not posted.")
+        return
+    if not post({"content": text[:2000]}, OPS_WEBHOOK_URL):
+        return
+    record = state.setdefault("stale", {})
+    for ticker, _, last in raised:
+        record[ticker] = last.isoformat() if last else None
+    for ticker in recovered:
+        record.pop(ticker)
+
+
 def assess(rows):
     """Where today's close sits against the prior WINDOW sessions.
 
@@ -337,9 +434,9 @@ def build_embed(rows, missing, young=()):
     }
 
 
-def post(embed):
+def post(payload, url):
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = requests.post(url, json=payload, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False
@@ -372,6 +469,7 @@ def main():
     state = load_state()
     for old, new in migrate_tickers(state, watchlist.alt_by_ticker()):
         print(f"  symbol migration: {old} state moved to {new}")
+    migrate_tickers(state.get("stale", {}), watchlist.alt_by_ticker())
     first_run = not STATE_FILE.exists()
     # Consulted below when a ticker's armed flags are created for the first
     # time. `first_run` covers a cold start; this covers a company added to a
@@ -486,6 +584,8 @@ def main():
         # named and the run continues.
         print(f"  no usable data: {', '.join(missing)}")
 
+    check_stale(tickers, series, state)
+
     crossed.sort(key=lambda r: (r["m"]["crossed"], -abs(r["m"]["margin"])))
 
     print()
@@ -506,14 +606,14 @@ def main():
               f"State not saved.")
         return 0
 
-    if not post(embed):
+    if not post({"embeds": [embed]}, WEBHOOK_URL):
         print("Post failed — state not saved, will retry next run.")
         return 1
 
     save_state(state)
-    # Not len(state): it also carries the first-run `companies` record.
+    # Not len(state): it also carries the `companies` and `stale` records.
     print(f"\nState written: {STATE_FILE.name} "
-          f"({sum(1 for k in state if k != 'companies')} tickers)")
+          f"({sum(1 for k in state if k not in ('companies', 'stale'))} tickers)")
     print(f"Posted {len(crossed)} crossing(s).")
     return 0
 

@@ -19,7 +19,7 @@ maintain.
 | [`threshold_list.py`](docs/threshold-list.md) | `threshold.yml` | `WEBHOOK_URL_ALERTS` | 05:15 UTC Tue–Sat, posts only on a change |
 | [`comment_letters.py`](docs/comment-letters.md) | `letters.yml` | `WEBHOOK_URL` | 13:30 UTC weekdays, posts only on a change |
 | [`dilution.py`](docs/dilution.md) | `dilution.yml` | `WEBHOOK_URL_MARKET` | 15:00 UTC weekdays, posts only on a change |
-| [`crossings.py`](docs/crossings.md) | `crossings.yml` | `WEBHOOK_URL_ALERTS` | 21:45 UTC weekdays, posts only on a crossing |
+| [`crossings.py`](docs/crossings.md) | `crossings.yml` | `WEBHOOK_URL_ALERTS`; `WEBHOOK_URL_OPS` when prices stop | 21:45 UTC weekdays, posts only on a crossing |
 | [`grid_context.py`](docs/grid-context.md) | `grid.yml` | `WEBHOOK_URL_MARKET` | 21:20 UTC, weekdays |
 | [`weekly_digest.py`](docs/weekly-digest.md) | `digest.yml` | `WEBHOOK_URL_DIGEST` | 17:00 UTC daily, posts once per ISO week |
 | [`holder_events.py`](docs/holder-events.md) | `holders-events.yml` | `WEBHOOK_URL_INSIDER` | 13:45 UTC weekdays, posts only on an event |

@@ -57,6 +57,8 @@ jobs:
           # Alerts channel; falls back to market data if unset.
           WEBHOOK_URL_ALERTS: ${{ secrets.WEBHOOK_URL_ALERTS }}
           WEBHOOK_URL_MARKET: ${{ secrets.WEBHOOK_URL_MARKET }}
+          # A ticker whose prices stop is infrastructure, not a market event.
+          WEBHOOK_URL_OPS: ${{ secrets.WEBHOOK_URL_OPS }}
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           DRY_RUN: ${{ inputs.dry_run }}

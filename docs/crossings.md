@@ -163,6 +163,25 @@ watchlist, so a silent omission inverts a row's meaning. This one asserts only
 "these tickers crossed", which stays true whatever is missing. The missing names
 are listed in the embed regardless.
 
+## When a ticker's prices stop
+
+Each run also checks that every ticker's newest bar is as recent as the rest of
+the roster's. At `STALE_SESSIONS` (3) behind, it posts one line to
+`WEBHOOK_URL_OPS`, then stays quiet until prices return and says so once.
+
+**It checks the date of the newest bar, not whether bars came back.** Sphere 3D
+became `DRK` on 2026-09-17 and the roster went on asking for `ANY`. Alpaca kept
+returning ANY's history, so this component printed a close of 2.89 every night
+for three months and the recap posted it, with `lagging: ANY` in the header as
+the only sign.
+
+**The threshold is not tuned.** Over 95 saved states from 2026-08-05 to
+2026-12-21, no live ticker trailed by even one session and ANY reached 65.
+Three also rides out a short trading halt.
+
+**What it cannot see:** a feed frozen for every ticker at once, because the
+roster's own bars are the calendar.
+
 ## Relationship to the recap
 
 The [recap](recap.md) shows `52w` as position in the range, every weekday, in a
