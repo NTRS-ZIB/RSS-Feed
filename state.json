@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-092110",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-003841",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-008453",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-008479",
@@ -999,7 +998,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001859392-26-000122",
   "https://whitefiber.investorroom.com/2026-12-22-WhiteFiber-Announces-Funding-of-200-Million-Initial-Term-Loan-from-Stonepeak-Credit-for-NC-1-Data-Center",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-012601",
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-131969"
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-131969",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-080983"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "BKKT": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "BTDR": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "CIFR": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "IREN": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 336,
+   "fails": 337,
    "alerted": true
   },
   "WULF": {
