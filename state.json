@@ -1,7 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001493152-26-039283",
-  "b7d4b612-d2a9-4157-a3e6-430a6d90388b",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-091969",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-092110",
   "urn:tag:sec.gov,2008:accession-number=0000905148-26-003841",
@@ -999,7 +997,9 @@
   "https://ir.applieddigital.com/news-events/press-releases/detail/169/applied-digital-sets-fiscal-second-quarter-2027-conference",
   "d1f5a5a0-aae8-4b65-ac5f-36eed42c39f3",
   "urn:tag:sec.gov,2008:accession-number=0001104659-26-139807",
-  "urn:tag:sec.gov,2008:accession-number=0001859392-26-000122"
+  "urn:tag:sec.gov,2008:accession-number=0001859392-26-000122",
+  "https://whitefiber.investorroom.com/2026-12-22-WhiteFiber-Announces-Funding-of-200-Million-Initial-Term-Loan-from-Stonepeak-Credit-for-NC-1-Data-Center",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012601"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "BKKT": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "BTDR": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "CIFR": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "IREN": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 330,
+   "fails": 331,
    "alerted": true
   },
   "WULF": {
