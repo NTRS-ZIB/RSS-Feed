@@ -47,7 +47,7 @@ Every one confirmed from data by `audit_identifiers.py`, not from a filing:
 
 | Was | Now | Ticker changed | Notes |
 |---|---|---|---|
-| `ANY` Sphere 3D | `DRK` DarkHorse Technologies | 2026-09-17 | Dated from FINRA's daily files. The roster was not updated until 2026-12-22 |
+| `ANY` Sphere 3D | `DRK` DarkHorse Technologies | 2026-09-17 | CUSIP changed the same day. The roster was not updated until 2026-12-22 |
 | `GREE` Greenidge Generation | `VIP` Vulcan Infrastructure and Power | 2026-07-24 | |
 | `MIGI` Mawson Infrastructure | `BGDE` Big Digital Energy | 2026-04-30 | CUSIP also changed 2025-11, separately |
 | `GRYP` Gryphon Digital Mining | `ABTC` American Bitcoin | 2025-09-03 | Third name on one registrant — `KERN` Akerna before it. New issuer prefix each time |
@@ -258,11 +258,14 @@ Soluna's series was inflated, and VIP reported a clean sheet in every period.
 
 ## CUSIPs: what they survive
 
-A CUSIP survives a **rename**. It does not survive a **reverse split**.
+A CUSIP usually survives a **rename**. It does not survive a **reverse split**,
+and sometimes a rename comes with a new one anyway.
 
-That is why `cusips` is a list. DRK carries three — `84841L506` current,
-`84841L407` and `84841L308` pre-split — sharing the issuer prefix `84841L`, so
-they are one company across two corporate actions rather than three issuers. The
+That is why `cusips` is a list. DRK carries four. `84841L506`,
+`84841L407` and `84841L308` share the issuer prefix `84841L`, so they are one
+company across two reverse splits rather than three issuers. `236918108`
+replaced them on 2026-09-17 with the change from Sphere 3D to DarkHorse, under an
+unrelated prefix and with no split. Run the audit after every rename. The
 retired ones are kept because historical files still carry them, and `FTD_REPLAY` reads
 those.
 

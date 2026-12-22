@@ -214,7 +214,7 @@ Three defences, in order of durability. All three read from
 
 1. **CUSIPs** — `CUSIP_PINS = watchlist.cusip_pins()`. A CUSIP survives a
    *rename* but **not a reverse split**, which is why `cusips` is a list and
-   DRK carries two. See
+   DRK carries four. See
    [what CUSIPs survive](watchlist.md#cusips-what-they-survive).
 
    The script prints every CUSIP it finds in the data that is **not** in the

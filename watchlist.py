@@ -28,7 +28,7 @@ IDENTIFIER NOTES
 - `cik` is permanent and is what EDGAR is keyed on. Ten digits, zero-padded.
 - `cusips[0]` is the CURRENT identifier. Later entries are retired ones, kept
   because historical files still carry them. A CUSIP survives a rename but NOT
-  a reverse split, which is why DRK has three.
+  a reverse split, which is why DRK has four.
 - `alt_symbols` covers former AND pending tickers. Consumers that query by
   symbol ask for all of them; consumers that filter a bulk file map all of them
   back to `ticker`. Both directions are derived below, so neither can be
@@ -102,13 +102,18 @@ WATCHLIST = [
         "ticker": "DRK",
         "name": "DarkHorse Technologies",
         "cik": "0001591956",
-        # [1] and [2] are both pre-reverse-split, and [2] was found only by a
+        # [0] arrived WITH the rename and shares nothing with the rest, so no
+        # prefix rule could adopt it. Settled on the SEC's description: it
+        # reads "DARKHORSE TECHNOLOGIES INC COM" from 2026-09-17, the day
+        # 84841L506 stops, with both quoted at 2.89, so no split came with it.
+        #
+        # [2] and [3] are both pre-reverse-split, and [3] was found only by a
         # 120-period sweep — a 72-period one reached 2023-08 and saw an
-        # unbroken pair. All three share the issuer prefix 84841L, so this is
+        # unbroken pair. All but [0] share the issuer prefix 84841L, so this is
         # one company across two corporate actions rather than two issuers.
         # Confirmed by description: 84841L308 reads "SPHERE 3D CORP NEW COM
         # SHS (CD", in use 2021-07-15 to 2023-06-29.
-        "cusips": ["84841L506", "84841L407", "84841L308"],
+        "cusips": ["236918108", "84841L506", "84841L407", "84841L308"],
         # ANYZZZZ is not a ticker — the NSCC placeholder for a symbol change in
         # progress, occupying the single settlement day of the 84841L308 ->
         # 84841L407 changeover, 2023-06-29. Same placeholder as DGXX's
