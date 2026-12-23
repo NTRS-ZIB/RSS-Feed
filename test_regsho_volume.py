@@ -136,6 +136,21 @@ def main():
     check("a full baseline is not thin",
           not rv.thin_baseline({"sessions": rv.MIN_BASELINE_SESSIONS}))
 
+    print("\nA THIN DAY IS NOT A MISSING ONE")
+    day = "2026-12-15"
+    by = {"VIP": {"2026-12-14": (20_000.0, 38_300.0), day: (9_000.0, 18_106.0)},
+          "HUT": {"2026-12-14": (20_000.0, 90_000.0)}}
+    unseen, dropped, below = rv.classify_absent(["VIP", "HUT", "SPCX"], by, day)
+    check("a ticker under the floor on the day is its own case",
+          below == [("VIP", 18_106.0)] and dropped == ["HUT"] and unseen == ["SPCX"],
+          f"below {below}, dropped {dropped}, unseen {unseen}")
+    desc = rv.build_embed(day, {}, ["VIP", "HUT", "SPCX"],
+                          unseen, dropped, below)["description"]
+    check("the post gives its volume against the floor",
+          "VIP 18,106/25,000 shares" in desc)
+    check("and does not say it was not reported",
+          f"not on {day}: HUT" in desc and desc.count("VIP") == 1)
+
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")
     return 1 if bad else 0

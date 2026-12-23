@@ -362,8 +362,8 @@ def build_table(data):
     return "\n".join(lines)
 
 
-def classify_absent(missing, by_ticker):
-    """Split absent tickers into ('unseen', 'dropped').
+def classify_absent(missing, by_ticker, latest):
+    """Split absent tickers into ('unseen', 'dropped', 'below').
 
     Same distinction short_interest.py draws, from the same kind of evidence.
     `by_ticker` holds every session in the LOOKBACK_DAYS window, not only the
@@ -373,12 +373,25 @@ def classify_absent(missing, by_ticker):
 
     Both used to print as "No data", which reads as a fault for a company that
     is simply new.
+
+    `below` is [(ticker, volume)] for one that DID report on the latest date,
+    under MIN_TOTAL_VOLUME. summarise() returns None for that too, so a thin
+    day was published as "not on this date", which reads as a missing or
+    renamed ticker. VIP was named that way most nights in late 2026.
     """
+    below = sorted((t, by_ticker[t][latest][1]) for t in missing
+                   if latest in by_ticker.get(t, {}))
+    thin = {t for t, _ in below}
     return (sorted(t for t in missing if not by_ticker.get(t)),
-            sorted(t for t in missing if by_ticker.get(t)))
+            sorted(t for t in missing if by_ticker.get(t) and t not in thin),
+            below)
 
 
-def build_embed(day, data, missing, unseen=(), dropped=()):
+def below_text(below):
+    return ", ".join(f"{t} {v:,.0f}/{MIN_TOTAL_VOLUME:,}" for t, v in below)
+
+
+def build_embed(day, data, missing, unseen=(), dropped=(), below=()):
     movers = [s for s, m in data.items()
               if m["delta"] is not None
               and abs(m["delta"]) >= NOTABLE_DELTA_POINTS]
@@ -399,10 +412,13 @@ def build_embed(day, data, missing, unseen=(), dropped=()):
                  f"{', '.join(unseen)} — nothing reported under these symbols "
                  f"rather than something missing. Expected for a recent "
                  f"listing.")
+    if below:
+        desc += (f"\n\nToo little volume on {day} for a ratio: "
+                 f"{below_text(below)} shares")
     if dropped:
         desc += f"\n\nReported earlier in the window but not on {day}: " \
                 f"{', '.join(dropped)}"
-    if missing and not (unseen or dropped):
+    if missing and not (unseen or dropped or below):
         desc += f"\n\nNo data: {', '.join(missing)}"
 
     return {
@@ -465,10 +481,12 @@ def main():
     missing = sorted(set(TICKERS) - set(data))
 
     print(f"Latest trade date: {latest} — {len(data)} of {len(TICKERS)} found")
-    unseen, dropped = classify_absent(missing, by_ticker)
+    unseen, dropped, below = classify_absent(missing, by_ticker, latest)
     if unseen:
         print(f"  no history in the {LOOKBACK_DAYS}-day window: "
               f"{', '.join(unseen)}  (recent listing, or not carried)")
+    if below:
+        print(f"  too little volume on {latest} for a ratio: {below_text(below)}")
     if dropped:
         print(f"  reported earlier but not on {latest}: {', '.join(dropped)}")
 
@@ -480,7 +498,7 @@ def main():
     if not data:
         sys.exit("Nothing to report.")
 
-    embed = build_embed(latest, data, missing, unseen, dropped)
+    embed = build_embed(latest, data, missing, unseen, dropped, below)
     print()
     print(embed["fields"][0]["value"])
     thin = sorted(s for s, m in data.items() if thin_baseline(m))

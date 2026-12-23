@@ -46,6 +46,31 @@ having no data.
 as-of date; the one with the latest `filed` timestamp wins, so a 10-K/A
 correcting a count replaces it rather than sitting beside it.
 
+### When a company changes tag
+
+The first concept with any rows wins, so the day a company starts using an
+earlier one its whole older series drops out. The new count then has nothing to
+compare with, and the largest move in the table shows as `-`.
+
+VIP did this with the 10-Q filed 2026-11-16, its first to tag the cover count:
+18.0M became 35.9M and the post gave no figure for it. It was issuance rather
+than the tag, because the balance-sheet tag it had used until then moved the
+same way in the same filing, 18,019,743 at 30 June to 35,646,778 at
+30 September. No reverse split is involved.
+
+When a company has a single count under its current tag, `tag_switch()` asks
+the later concepts for the last count filed before that tag first appeared, and
+the post gives both figures with their dates:
+
+> **VIP** is now read from a different SEC tag: 18.0M (30 Jun 2026) → 35.9M
+> (11 Nov 2026), +99%. That can be new shares, a stock split or the tag.
+
+The post claims no cause, because in general the two tags need not count the
+same thing. A fall steeper than `SPLIT_DROP_PCT` is worded as a reverse split
+or the tag. The line stays on every post until the new tag has a second count,
+at which point `Chg` works again. It is read from EDGAR rather than from the
+state file, so it does not trigger a post by itself.
+
 ## Critical: reverse splits read as buybacks
 
 **XBRL share counts are not split-adjusted.** Each filing reports the count as
@@ -112,14 +137,20 @@ WYFI    5.0M     -      -
 | `1yr` | Change against the closest observation at least a year older |
 
 `*` marks trailing growth at or above `NOTABLE_YEAR_PCT` (25%). A single step at
-or above `NOTABLE_STEP_PCT` (10%) gets a prose line naming both figures.
+or above `NOTABLE_STEP_PCT` (10%) gets a prose line naming both figures and the
+full as-of date.
+
+**A count older than `OLD_COUNT_DAYS` (183) is named with its date.** Rows carry
+no date, so BTDR's 2025-12-31 count, from its annual report, sat beside November
+2026 counts as though they were alike. The footer names the companies whose
+count changed in this run.
 
 **An absent `1yr` figure has two opposite causes, and they are shown
 differently:**
 
 | Shown | Cause | Means |
 |---|---|---|
-| `-~` | No observation between `YEAR_DAYS` (365) and `MAX_BASE_AGE_DAYS` (550) old | Nothing to compare against. Either the company is young, or it reports too sparsely. |
+| `-~` | No observation between `YEAR_DAYS` (365) and `MAX_BASE_AGE_DAYS` (550) old | Nothing to compare against. Either the company is young, or it reports too sparsely, or its tag changed. The post says which. |
 | `split` | A reverse split between that base and now | The comparison is invalid, not unavailable. Growth may be large and is unknown. |
 
 **The base is bounded at both ends, and the upper bound matters.** Taking the
@@ -129,7 +160,11 @@ Unbounded, its `1yr` figure would have spanned four and a half years in a
 column labelled one year. `MAX_BASE_AGE_DAYS` rejects a base that old and
 reports `-~` instead, which is the honest answer.
 
-Both are also named in prose beneath the table. On the first live run these
+Both are also named in prose beneath the table, and the two causes of `-~` get
+separate lines: a company whose counts began under a year ago gives its days
+against the 365, and one with older counts but none in the window is said to be
+exactly that. Until 2026-12-22 one line called them all "under a year of
+reported history", BKKT included, whose first count is from 2021. On the first live run these
 split cleanly: BKKT and IREN had three observations each and WYFI four —
 recent domestic filers — while DRK (30 observations) and BGDE (60) were
 suppressed by splits. A single `-` for both would have made a young company
@@ -215,8 +250,13 @@ read as "no dilution".
 
 ## A partial fetch is not a partial post
 
-If any company fails — a request error, or no share-count concept tagged at all
-— the run **exits without posting**.
+If any company fails with a request error, the run **exits without posting**. A
+company that tags no share-count concept is not a failure: it is shown as
+`n/a~`, with the reason beneath the table.
+
+If **no** company produces a count, the run fails and saves nothing. The API
+answers 404 for "not tagged", so a moved endpoint would otherwise read as a
+whole roster without data, and go green.
 
 A company missing from the table would read as "no dilution", which is the
 opposite of "unknown". The same reasoning as
@@ -287,7 +327,7 @@ already wrong are repaired by the delete on the next saving run.
 
 - **Silence is not stability.** A company that has not filed since its last
   report shows no change because there is no new data, not because the count
-  held. Read `Shares` with the as-of date in the log.
+  held. The log gives every as-of date; the post gives only the old ones.
 - **Cover-page counts lag the balance sheet.** The cover figure is dated near
   filing and is usually the most current number in the document, but shares
   issued between that date and publication are not in it.

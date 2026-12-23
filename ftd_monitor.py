@@ -101,6 +101,13 @@ MIN_FLAG_SHARES = 50_000
 MIN_BASELINE_PERIODS = 2
 MIN_FLAG_PERIODS = 4
 
+# What a file has to look like before a ticker's absence from it is believed.
+# Seven files from 2009 to 2026 held 54,101 to 67,346 data lines and exactly
+# three others: the header and two trailers. No quantity in six of them failed
+# to parse, so the same share bounds the roster rows whose quantity does not.
+MIN_FILE_LINES = 10_000
+MAX_REJECTED_SHARE = 0.01
+
 STATE_FILE = "ftd_state.json"
 REQUEST_GAP = 0.3          # seconds between SEC requests
 TIMEOUT = 60               # zips are 1-2 MB
@@ -133,6 +140,7 @@ def load_state():
     s.setdefault("last_period", "")
     s.setdefault("cusips", {})      # cusip -> canonical ticker
     s.setdefault("history", {})     # ticker -> {period: {peak, days}}
+    s.setdefault("last_cusip", {})  # ticker -> CUSIP on its newest row
     s["cusips"].update(CUSIP_PINS)
     # A learned CUSIP and a baseline both outlive a rename under the old
     # symbol. Periods are unioned: each is a separate measurement.
@@ -140,6 +148,7 @@ def load_state():
     for old, new in migrate_tickers(s["history"], watchlist.alt_by_ticker(),
                                     merge=lambda was, now: {**was, **now}):
         print(f"  symbol migration: {old} history moved to {new}")
+    migrate_tickers(s["last_cusip"], watchlist.alt_by_ticker())
     return s
 
 
@@ -235,6 +244,10 @@ def fetch_period(sess, url, cusips):
          already ours. Anything else is reported and left unlearned rather
          than written into ftd_state.json, where a wrong entry would outlive
          every run that followed it.
+
+    Raises ValueError when the file is clearly not a fails file. Absence is
+    stored as a zero, so a changed layout would otherwise read as a period in
+    which nobody failed, and be marked done.
     """
     r = sess.get(url, timeout=TIMEOUT)
     r.raise_for_status()
@@ -244,13 +257,17 @@ def fetch_period(sess, url, cusips):
 
     rows, learned, skipped, seen_syms = {}, {}, 0, {}
     refused_rows, pre_handover, unlearned = {}, {}, {}
+    parsed = rejected = 0
     for line in raw.splitlines():
         parts = line.split("|")
         if len(parts) < 5:
+            rejected += 1
             continue
         date, cusip, symbol, qty = (p.strip() for p in parts[:4])
         if not date.isdigit() or len(date) != 8:
+            rejected += 1
             continue          # header and any trailer line
+        parsed += 1
         sym = symbol.upper()
 
         # (1) Refused outright — checked before any matching, so no path
@@ -289,6 +306,13 @@ def fetch_period(sess, url, cusips):
                 learned[cusip] = ticker
             else:
                 unlearned.setdefault(ticker, {})[cusip] = sym
+
+    read = sum(len(entries) for entries in rows.values())
+    if (parsed < MIN_FILE_LINES or rejected > parsed * MAX_REJECTED_SHARE
+            or not rows or skipped > read * MAX_REJECTED_SHARE):
+        raise ValueError(f"not a usable fails file: {parsed:,} data lines, "
+                         f"{rejected:,} rejected, {len(rows)} roster tickers, "
+                         f"{skipped} roster quantities unparsable")
 
     if refused_rows:
         for cu, n in sorted(refused_rows.items()):
@@ -483,6 +507,36 @@ def summarise(rows):
     return out
 
 
+def track_cusips(last, rows):
+    """Tickers whose newest row carries a new CUSIP. Updates `last` in place.
+
+    A reverse split changes the CUSIP, and a scheduled run reads one file, so
+    a split between two files never shows two CUSIPs in one run. Hence `last`,
+    {ticker: CUSIP}, kept in the state file.
+
+    Nothing is reported for a ticker with no stored CUSIP, or whose stored one
+    has since been REFUSED: there is nothing of ours to compare with. A move
+    back to an older pin is the tail of fails draining off a retired CUSIP, so
+    it is neither reported nor stored. The roster lists the current one first,
+    and one not pinned yet counts as newer than every pin: that is what a
+    CUSIP is in the weeks after a split.
+    """
+    moved = {}
+    for ticker, entries in rows.items():
+        cusip = max(entries, key=lambda e: e[0])[2]
+        was = last.get(ticker)
+        if not cusip or cusip == was:
+            continue
+        if was and was not in REFUSED_CUSIPS:
+            pins = PINNED_BY_TICKER.get(ticker, [])
+            age = {c: i for i, c in enumerate(pins)}      # unpinned: -1, newest
+            if age.get(cusip, -1) > age.get(was, -1):
+                continue
+            moved[ticker] = (was, cusip)
+        last[ticker] = cusip
+    return moved
+
+
 def baseline(state, ticker, current_period):
     """Median of prior periods' peaks, and how many periods that rests on.
 
@@ -563,7 +617,7 @@ def build_table(rows):
     return "\n".join(out)
 
 
-def build_embed(period, rows, missing, span):
+def build_embed(period, rows, missing, span, moved=()):
     table = build_table(rows) if rows else "No fails recorded."
     lines = [f"```\n{table}\n```"]
 
@@ -580,6 +634,11 @@ def build_embed(period, rows, missing, span):
     if any(r["thin"] for r in rows):
         thin = ", ".join(r["ticker"] for r in rows if r["thin"])
         lines.append(f"`~` too little history for a baseline: {thin}")
+
+    if moved:
+        lines.append(
+            f"New CUSIP, usually a reverse split: {', '.join(sorted(moved))}. "
+            f"These counts are not split-adjusted, so `xMed` is unreliable.")
 
     lines.append(
         "_Cumulative balance outstanding, not a daily flow — days are not "
@@ -656,6 +715,7 @@ def main():
     if REPLAY:
         wanted = periods[:REPLAY]
         state["history"] = {}          # baselines rebuilt from the replayed span
+        state["last_cusip"] = {}       # newer than the periods being re-read
     elif cold:
         wanted = periods[:BASELINE_PERIODS]
     else:
@@ -664,10 +724,14 @@ def main():
     if cold and not REPLAY:
         print(f"Cold start: pulling {len(wanted)} periods to build a baseline.")
 
-    span, cusip_hist, overlapped = "", {}, set()
+    span, cusip_hist, overlapped, moved = "", {}, set(), {}
     for period, url in sorted(wanted):
         print(f"  {pretty(period)} ...", end=" ", flush=True)
-        rows, learned, skipped, seen_syms = fetch_period(sess, url, state["cusips"])
+        try:
+            rows, learned, skipped, seen_syms = fetch_period(sess, url, state["cusips"])
+        except ValueError as e:
+            print(f"\n{e}\nNot posting, state not saved.")
+            return 1
         state["cusips"].update(learned)
         summary = summarise(rows)
 
@@ -683,6 +747,9 @@ def main():
 
         for t, entries in rows.items():
             cusip_hist.setdefault(t, set()).update(c for _, _, c in entries if c)
+        for t, pair in track_cusips(state["last_cusip"], rows).items():
+            cusip_hist[t].update(pair)
+            moved[t] = pair
 
         absent = [t for t in TICKERS if t not in summary]
         print(f"{len(summary)}/{len(TICKERS)}"
@@ -717,7 +784,8 @@ def main():
     rows = build_rows(current, state, newest)
     missing = [t for t in TICKERS if t not in current]
 
-    embed = build_embed(newest, rows, missing, span)
+    embed = build_embed(newest, rows, missing, span,
+                        [t for t in moved if t not in overlapped])
     print()
     print(build_table(rows) if rows else "No fails recorded.")
     if missing:

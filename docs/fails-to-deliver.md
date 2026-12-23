@@ -148,6 +148,15 @@ appeared.
 trades a quiet wrong answer for a quietly wrong median, which is the failure
 this section opens with.
 
+**The case where every company fails to resolve is caught.** `fetch_period()`
+refuses a file with fewer than `MIN_FILE_LINES` (10,000) data lines, more than
+1% of lines rejected, no roster ticker at all, or more than 1% of roster rows
+with a quantity it cannot parse, and the run fails without posting or saving.
+Seven files from 2009 to 2026 held 54,101 to 67,346 data
+lines and exactly three others: a header and two trailers. The
+[weekly digest](weekly-digest.md) shares the function and reports such a file as
+a period it could not read.
+
 ### Eight of nineteen were an untested path until 2026-08-06
 
 Recorded because it was a real gap in coverage that nobody had counted, and
@@ -395,6 +404,22 @@ there is more than one:
 WARNING: MARA appears under 2 CUSIPs: 565788106, 565788205
 ```
 
+**A split between two files is caught by memory.** A scheduled run reads one
+file, so it would never see both CUSIPs. `ftd_state.json` therefore keeps
+`last_cusip`, the CUSIP on each ticker's newest row, and a change since the
+stored one gives the same warning and a line on the post:
+
+> New CUSIP, usually a reverse split: HUT. These counts are not split-adjusted,
+> so `xMed` is unreliable.
+
+It is said once, on the period where it changed. A ticker with nothing stored
+gives no notice, so the first run only fills the record. Nor does one whose
+stored CUSIP is now in `REFUSED`, or a move back to an older pinned CUSIP, which
+is the tail of fails draining off a retired one. A stored CUSIP not pinned yet
+counts as newer than every pinned one, so that holds in the weeks after a split
+too. A rename can also bring a new
+CUSIP without a split, as DRK's did, which is why the line says "usually".
+
 The fix is to delete that ticker's entries from `ftd_state.json` so the
 baseline restarts after the split rather than spanning it. The ticker will show
 `~` until it has rebuilt `MIN_FLAG_PERIODS` of history — correct, since it
@@ -458,8 +483,9 @@ here: one period is one post.
 - **The price column is ignored.** It is the previous day's close where
   available and a literal `.` where not, and nothing here needs it.
 - **Rows are parsed defensively.** Header, trailer and any malformed line are
-  skipped, and the count of unparsable rows prints when non-zero. The files
-  have historically contained scanning artefacts.
+  skipped, and a roster row with an unparsable quantity is counted in the log.
+  Too many of either fail the run, see
+  [above](#absence-is-a-zero-not-a-gap).
 - **The half-month boundary is approximate.** The SEC describes the files as
   first half and second half, but a `b` file has been observed carrying a
   settlement date of the 15th. Nothing depends on the boundary — dedupe is on

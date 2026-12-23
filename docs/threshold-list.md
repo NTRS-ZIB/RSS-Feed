@@ -78,9 +78,20 @@ documented under [the recap](recap.md#data-sources--and-why): a provider
 returning plausible content with a success status is more dangerous than one
 that fails outright.
 
-Weekends and holidays return a genuine 404, which is expected and silent.
-`MAX_DAYS_BACK` (6) walks back far enough to clear a long weekend plus a
-holiday.
+Weekends and holidays get the same placeholder, checked on 2026-12-23 against
+Thanksgiving and a weekend. `MAX_DAYS_BACK` (6) walks back far enough to clear a
+long weekend plus a holiday.
+
+### A fault is not a missing file, and an older list is never compared
+
+Because "no file" arrives as a 200, an HTTP error or a timeout on a past weekday
+is the host failing. The run then fails, rather than walking back to an older
+list as it did until 2026-12-22. A fault on a weekend or on today's date, whose
+file is not due until tonight, is passed over. A 404 still counts as "no file".
+
+A list older than `last_date` is never compared with the state. It would post a
+false REMOVED for a company still listed, then a second ADDED the next day. The
+run fails and saves nothing.
 
 ## Output
 
@@ -98,7 +109,7 @@ version appended the market category and reached 36 characters, which would
 have wrapped on mobile on the one day the component ever speaks.
 
 `day N` counts consecutive published files listing that security, ending at the
-current one. A missing file is a weekend or holiday, not a break in the run.
+current one. A missing or unreadable file is passed over, not a break in the run.
 Counting costs one request per prior file, so it runs only when something has
 changed, bounded by `RUN_LOOKBACK_FILES` (15).
 

@@ -82,6 +82,12 @@ YEAR_DAYS = 365
 # Unbounded, its "1yr" figure would span four and a half years. Anything older
 # than this is treated as no usable base, which is the honest answer.
 MAX_BASE_AGE_DAYS = 550
+
+# A count older than this, about two quarters, is named under the table with
+# its full date. A quarterly filer's longest ordinary gap is November to the
+# 10-K in March, under 150 days, so only an annual filer or a lapsed one is
+# named. BTDR's December count sat undated beside November ones for months.
+OLD_COUNT_DAYS = 183
 STATE_FILE = Path(os.environ.get("DILUTION_STATE", "dilution_state.json"))
 REQUEST_GAP = 0.2
 
@@ -161,6 +167,27 @@ def observations(cik):
             best[end] = (end, val, filed, form)
     return [(date.fromisoformat(e), v, f)
             for e, v, _, f in sorted(best.values())], concept
+
+
+def tag_switch(cik, concept):
+    """(as_of, shares) of the last count filed before `concept` first was.
+
+    None when there is no such count. CONCEPTS is probed in order and the first
+    hit wins, so the day a company first uses an earlier concept its whole
+    older series drops out and the new count compares with nothing. VIP went
+    from 18.0M to 35.9M that way in November 2026 and the post showed `-`.
+
+    Read from EDGAR rather than from the state file, so it still answers after
+    the run that saw the switch. "Filed before" is what keeps out a company
+    whose only filing tags both concepts: that is one report, not a change.
+    """
+    i = [f"{t}:{g}" for t, g in CONCEPTS].index(concept)
+    first = min(r[3] for r in filed_rows(cik, [CONCEPTS[i]])[0])
+    before = [r for r in filed_rows(cik, CONCEPTS[i + 1:])[0] if r[3] < first]
+    if not before:
+        return None
+    end, val, _, _ = max(before, key=lambda r: (r[0], r[3]))
+    return date.fromisoformat(end), val
 
 
 # A period average, NEVER used as a share count. It is fetched only as a
@@ -298,9 +325,9 @@ def summarise(series):
         floor = latest_date - timedelta(days=MAX_BASE_AGE_DAYS)
         older = [(d, v) for d, v, _ in series if floor <= d <= target]
         if not older:
-            # No observation a year back. Distinct from a split: this company
-            # has not been reporting long enough, which is information about
-            # the company rather than about the arithmetic.
+            # No observation a year back. Distinct from a split, and it has
+            # two causes the post keeps apart: counts that began less than a
+            # year ago, and a gap in an older series.
             year_reason = "thin"
         else:
             base_date, base = older[-1]
@@ -317,7 +344,8 @@ def summarise(series):
     return {"date": latest_date, "shares": latest, "form": form,
             "step": step, "prior": prior, "year": year, "split": split,
             "year_reason": year_reason, "obs": len(series), "drop": drop,
-            "year_base": year_base}
+            "year_base": year_base,
+            "history": (latest_date - series[0][0]).days}
 
 
 def measured_ciks(rows, roster):
@@ -437,11 +465,34 @@ UNAVAILABLE_REASONS = {
 }
 
 
+def switch_line(ticker, m):
+    """Both figures across a change of SEC tag, claiming no cause.
+
+    Not a step: the two tags need not count the same thing. A fall as steep as
+    a reverse split is said to look like one, as it is everywhere else here,
+    and a rise is never called dilution.
+    """
+    at, was = m["switch"]
+    p = pct(m["shares"], was)
+    cause = ("a reverse split or the tag, not a buyback"
+             if p is not None and p <= -SPLIT_DROP_PCT
+             else "new shares, a stock split or the tag"
+             if p is not None and p >= NOTABLE_STEP_PCT else "")
+    return (f"**{ticker}** is now read from a different SEC tag: "
+            f"{fmt_shares(was)} ({at:%d %b %Y}) → {fmt_shares(m['shares'])} "
+            f"({m['date']:%d %b %Y}), {fmt_pct(p)}."
+            + (f" That can be {cause}." if cause else "")
+            + " `Chg` and `1yr` restart under the new tag.")
+
+
 def build_embed(rows, changed, splits, unavailable=()):
+    """`changed` is the tickers whose count moved since the last run."""
     lines = [f"```\n{build_table(rows, unavailable)}\n```"]
 
     for r in rows:
         m = r["m"]
+        if m.get("switch"):
+            lines.append(switch_line(r["ticker"], m))
         if m["split"]:
             lines.append(
                 f"**{r['ticker']}** reported count fell "
@@ -451,7 +502,7 @@ def build_embed(rows, changed, splits, unavailable=()):
             lines.append(
                 f"**{r['ticker']}** +{m['step']:.0f}% in one filing, "
                 f"{fmt_shares(m['prior'])} → {fmt_shares(m['shares'])} "
-                f"(as of {m['date']:%d %b})")
+                f"(as of {m['date']:%d %b %Y})")
 
     # One line per reason, never one line for all of them. "Does not publish a
     # count" and "publishes one that is out of date" are different findings
@@ -464,9 +515,24 @@ def build_embed(rows, changed, splits, unavailable=()):
         lines.append(f"`n/a~` {UNAVAILABLE_REASONS.get(reason, reason)}: "
                      f"{', '.join(sorted(tks))}")
 
-    thin = [r["ticker"] for r in rows if r["m"]["year_reason"] == "thin"]
-    if thin:
-        lines.append(f"`~` under a year of reported history: {', '.join(thin)}")
+    old = [f"{r['ticker']} {r['m']['date']:%d %b %Y}" for r in rows
+           if (date.today() - r["m"]["date"]).days > OLD_COUNT_DAYS]
+    if old:
+        lines.append(f"Count more than two quarters old: {', '.join(old)}")
+
+    # A switched company has its own line above. Neither of these is true of
+    # it: its counts go back further, under the tag it left.
+    thin = [r for r in rows if r["m"]["year_reason"] == "thin"
+            and not r["m"].get("switch")]
+    young = [f"{r['ticker']} {r['m']['history']}/{YEAR_DAYS} days"
+             for r in thin if r["m"]["history"] < YEAR_DAYS]
+    if young:
+        lines.append(f"`~` under a year of reported counts: {', '.join(young)}")
+    gap = [r["ticker"] for r in thin if r["m"]["history"] >= YEAR_DAYS]
+    if gap:
+        lines.append(f"`~` older counts exist, but none {YEAR_DAYS} to "
+                     f"{MAX_BASE_AGE_DAYS} days before the latest: "
+                     f"{', '.join(gap)}")
     suppressed = [r["ticker"] for r in rows
                   if r["m"]["year_reason"] == "split" and not r["m"]["split"]]
     if suppressed:
@@ -500,7 +566,8 @@ def build_embed(rows, changed, splits, unavailable=()):
         "title": "Shares outstanding",
         "description": "\n".join(lines),
         "color": colour,
-        "footer": {"text": f"SEC XBRL · {changed} company/companies changed"},
+        "footer": {"text": "SEC XBRL · changed: "
+                           + (", ".join(changed) or "none")},
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -535,7 +602,7 @@ def main():
     for old, new in migrate_tickers(state, watchlist.alt_by_ticker()):
         print(f"  symbol migration: {old} state moved to {new}")
     first_run = not STATE_FILE.exists()
-    rows, failed, unavailable, changed, splits = [], [], [], 0, 0
+    rows, failed, unavailable, changed, splits = [], [], [], [], 0
     backfill = backfilled(state)
     newly_watched = set(baseline_by_cik(state, watchlist.ciks()))
     if backfill:
@@ -547,6 +614,10 @@ def main():
     for ticker, (cik, name) in sorted(watchlist.ciks().items()):
         try:
             series, concept = observations(cik)
+            # One observation means nothing to compare with under this tag, so
+            # ask whether an earlier tag has something. In this `try` because
+            # a post that dropped the change would then never be corrected.
+            switch = tag_switch(cik, concept) if len(series) == 1 else None
         except Exception as e:
             # A FAULT, not a measurement. The company may well publish a count;
             # this run could not find out. Distinct from every case below, and
@@ -576,14 +647,17 @@ def main():
             continue
 
         m = summarise(series)
+        m["switch"] = switch
         rows.append({"ticker": ticker, "name": name, "m": m, "concept": concept})
         prev = state.get(ticker, {})
         if is_change(ticker, prev, m, newly_watched):
-            changed += 1
+            changed.append(ticker)
         if m["split"]:
             splits += 1
         print(f"  {ticker}: {fmt_shares(m['shares'])} as of {m['date']} "
               f"({m['form'] or '?'}, {len(series)} obs, {concept})")
+        if switch:
+            print(f"      earlier tag: {switch[1]:,} as of {switch[0]}")
         if m["year_base"] and m["year"] is not None and m["year"] >= NOTABLE_YEAR_PCT:
             bd, bv = m["year_base"]
             print(f"      1yr base {bd} {bv:,}  ->  {m['shares']:,}  "
@@ -621,6 +695,14 @@ def main():
         print(f"\n{len(failed)} could not be fetched: {', '.join(failed)}")
         print("Not posting — this is a fault, not a measurement, and a company")
         print("shown as n/a for a network error asserts the wrong thing.")
+        return 1
+
+    if not rows:
+        # A 404 means "this company does not tag it", so a moved endpoint or a
+        # retired tag reads as the whole roster having no data. Counts have
+        # been published for most of it since the first run: this is a fault.
+        print("\nNo company produced a count. The SEC endpoint or its tags have "
+              "probably changed. Not posting, state not saved.")
         return 1
 
     # A COMPANY THIS RUN DID NOT MEASURE IS NOT ESTABLISHED. Placed after the
@@ -662,7 +744,8 @@ def main():
     print()
     print(build_table(rows, unavailable))
     print()
-    print(f"{changed} of {len(rows)} changed since last run"
+    print(f"{len(changed)} of {len(rows)} changed since last run"
+          + (f": {', '.join(changed)}" if changed else "")
           + ("  (no state file — first run)" if first_run else ""))
 
     if not changed:
@@ -673,7 +756,7 @@ def main():
         if DRY_RUN:
             print("\nDry run: nothing changed, but this is what a post would "
                   "look like.\n")
-            print(build_embed(rows, 0, splits, unavailable)["description"])
+            print(build_embed(rows, [], splits, unavailable)["description"])
             return 0
         # STATE IS WRITTEN ON THE QUIET PATH TOO. Before this it was written
         # only after a successful post, which for this component can be weeks
@@ -685,7 +768,7 @@ def main():
         # a share-count alert dated to the day it joined the roster.
         #
         # Recording every row here is a no-op for established companies,
-        # since `changed` is zero, and records the newly watched ones, which
+        # since `changed` is empty, and records the newly watched ones, which
         # is what the suppression above promised.
         record(state, rows)
         save_state(state)

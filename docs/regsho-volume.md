@@ -102,7 +102,7 @@ hand, and `MIGI` was missing from both.
 
 | Constant | Purpose |
 |---|---|
-| `MIN_TOTAL_VOLUME` (25,000) | Below this a ratio is noise. BGDE sits just above it on a normal day and will drop out on quiet ones. |
+| `MIN_TOTAL_VOLUME` (25,000) | Below this a ratio is noise. BGDE sits just above it on a normal day and will drop out on quiet ones. A ticker below it is named under the table with its volume against the floor, `VIP 18,106/25,000`, and not as missing. |
 | `STALE_WARN_DAYS` (10) | This dataset publishes daily; a much older newest date means the wrong dataset. Exits rather than posting stale figures as current. |
 | `BASELINE_DAYS` (20) | Sessions in the trailing average. Tickers with fewer than half that are noted in the log as a thin baseline. |
 
