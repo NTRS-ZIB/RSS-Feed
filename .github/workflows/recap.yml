@@ -6,6 +6,8 @@ on:
     # single time lands after the US close in both halves of the year:
     #   EDT (summer, UTC-4): 5:30pm ET
     #   EST (winter, UTC-5): 4:30pm ET
+    # Runs start hours late, sometimes in the next session. That is handled in
+    # daily_recap.py: a scheduled run posts the last completed close, once.
     - cron: "30 21 * * 1-5"
   workflow_dispatch:
     inputs:
@@ -13,6 +15,9 @@ on:
         description: "Build and log the recap without posting to Discord"
         type: boolean
         default: true
+
+permissions:
+  contents: write   # commits recap_state.json
 
 concurrency:
   group: daily-recap
@@ -31,6 +36,34 @@ jobs:
       - name: Install dependencies
         run: pip install requests matplotlib
 
+      - name: Refresh state from origin
+        # A run queued behind another run of this workflow checks out the SHA
+        # fixed when the run was CREATED, so recap_state.json on disk can be a
+        # push behind, and a stale record reposts a close. See the trap table
+        # in CLAUDE.md. Only the state file is refreshed; the code stays at the
+        # checked-out ref.
+        run: |
+          # A failed fetch falls back to the checkout's copy. The worst that
+          # does is repeat a close; stopping here would lose one.
+          if ! git fetch -q origin "$GITHUB_REF_NAME"; then
+            echo "Fetch failed; using the state from the checkout."
+            exit 0
+          fi
+          # The file does not exist until the first live run creates it, and
+          # absent means "post". Via a temp file, because a redirect truncates
+          # first and a failed show would leave an empty state file.
+          if git show "origin/$GITHUB_REF_NAME:recap_state.json" \
+               > "$RUNNER_TEMP/origin_state.json" 2>/dev/null; then
+            mv "$RUNNER_TEMP/origin_state.json" recap_state.json
+            if git diff --quiet HEAD -- recap_state.json; then
+              echo "State was already current."
+            else
+              echo "Refreshed recap_state.json from origin; the checkout was behind."
+            fi
+          else
+            echo "No recap_state.json on origin yet; first live run will create it."
+          fi
+
       - name: Build and post recap
         timeout-minutes: 15
         env:
@@ -38,12 +71,57 @@ jobs:
           ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
-          # Empty on scheduled runs, so those always post.
+          # Empty on scheduled runs, so those are always live.
           DRY_RUN: ${{ inputs.dry_run }}
+          # A scheduled run posts completed closes only, each one once.
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
           PYTHONUNBUFFERED: "1"
         run: python -u daily_recap.py
 
+      - name: Persist state
+        # Never on a dry run. `inputs` is empty on a schedule event, so the
+        # cron always gets here. A failed post fails the step above, which
+        # skips this one.
+        if: ${{ !inputs.dry_run }}
+        # Re-fetch before pushing: other workflows commit to main all day. The
+        # concurrency group and the refresh above mean no other run of this one
+        # can have moved the record in between.
+        run: |
+          if [[ -z "$(git status --porcelain recap_state.json)" ]]; then
+            echo "No state change."
+            exit 0
+          fi
+          git config user.name "daily-recap"
+          git config user.email "actions@github.com"
+          cp recap_state.json "$RUNNER_TEMP/recap_state.json"
+          for attempt in 1 2 3 4 5; do
+            # Guarded, because the step runs under `bash -e`: a bare fetch that
+            # fails once would end it here with the post already sent.
+            if ! git fetch -q origin "$GITHUB_REF_NAME"; then
+              echo "Fetch failed (attempt $attempt). Retrying."
+              sleep $((attempt * 3))
+              continue
+            fi
+            git reset -q --hard "origin/$GITHUB_REF_NAME"
+            cp "$RUNNER_TEMP/recap_state.json" recap_state.json
+            if [[ -z "$(git status --porcelain recap_state.json)" ]]; then
+              echo "State already current on origin; nothing to push."
+              exit 0
+            fi
+            git add recap_state.json
+            git commit -q -m "Update recap state [skip ci]"
+            if git push -q origin "HEAD:$GITHUB_REF_NAME"; then
+              echo "State pushed on attempt $attempt."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt); another run pushed first. Retrying."
+            sleep $((attempt * 3))
+          done
+          echo "Could not persist recap_state.json after 5 attempts." >&2
+          exit 1
+
       - name: Upload chart
+        # Runs that post nothing chart nothing, which is not an error.
         if: always()
         uses: actions/upload-artifact@v7
         with:

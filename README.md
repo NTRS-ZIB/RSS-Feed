@@ -164,6 +164,7 @@ threshold_state.json              auto-generated; companies currently listed
 letters_state.json                auto-generated; accessions seen in the window
 dilution_state.json               auto-generated; last reported share count
 crossings_state.json              auto-generated; armed flags per ticker
+recap_state.json                  auto-generated; last close the recap posted
 holder_state.json                 auto-generated; accessions seen, last percent per filer group
 state.json                        auto-generated; do not hand-edit except to reset
 earnings_dates.json               auto-generated; announced reporting dates by CIK

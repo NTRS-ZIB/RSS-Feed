@@ -21,7 +21,8 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, time as dtime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
+from pathlib import Path
 try:
     from zoneinfo import ZoneInfo
     EASTERN = ZoneInfo("America/New_York")
@@ -54,9 +55,9 @@ VOLUME_FLAG_TIER = 1.5
 # Below this, a consolidated session is too thin for the ratio to mean much.
 MIN_FLAG_VOLUME = 50_000
 
-# Chart mode: "intraday" plots today's session; "daily" plots CHART_DAYS of
-# closes. Intraday requires Alpaca — the fallback providers have no usable
-# intraday data, so the chart silently reverts to daily on that path.
+# Chart mode: "intraday" plots the session in the table; "daily" plots
+# CHART_DAYS of closes. Intraday requires Alpaca: the fallback providers have
+# no usable intraday data, so the chart silently reverts to daily on that path.
 CHART_MODE = "intraday"
 CHART_INTERVAL = "5Min"
 CHART_EXTENDED = False   # True to include 04:00-20:00 ET rather than 09:30-16:00
@@ -69,6 +70,10 @@ VOL_AVG_DAYS = 30      # baseline for the volume comparison
 # change, and a reader can see the two are the same figure.
 WINDOW_SESSIONS = 252
 GRID_COLS = 2
+
+# Discord mobile wraps a code block past this. A ceiling for every line of the
+# message, the header notes included.
+LINE_WIDTH = 28
 
 # Panel size in inches, and a ceiling on the overall shape.
 #
@@ -86,7 +91,11 @@ WEBHOOK_URL = os.environ.get("WEBHOOK_URL_MARKET", "").strip()
 # Dry run: build everything, print the table, save the chart, post nothing.
 # Lets you validate ticker symbols before creating the webhook.
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
+# True on a cron run. Those post completed closes only, each one once. A person
+# dispatching the workflow still gets the session in progress, and may repost.
+SCHEDULED = os.environ.get("SCHEDULED", "").strip().lower() == "true"
 CHART_FILE = "recap.png"
+STATE_FILE = Path("recap_state.json")
 ALPACA_KEY_ID = os.environ.get("ALPACA_KEY_ID", "").strip()
 ALPACA_SECRET = os.environ.get("ALPACA_SECRET_KEY", "").strip()
 # Consolidated (all-exchange) data. IEX alone would give a wrong close — it
@@ -95,8 +104,9 @@ ALPACA_SECRET = os.environ.get("ALPACA_SECRET_KEY", "").strip()
 # NOTE: "delayed_sip" is a STREAMING/latest-quote feed name and is rejected by
 # the historical bars endpoint with HTTP 400. Historical bars use "sip". Free
 # plans are restricted on RECENCY rather than on the feed, so requests ending
-# outside the last 15 minutes are generally permitted. The recap runs ~90 min
-# after the close, so this costs nothing.
+# outside the last 15 minutes are generally permitted. Until this long after
+# the close the data is still missing the end of the session, so open_session()
+# counts the session as open until then.
 ALPACA_FEED = "sip"
 ALPACA_DELAY_MINUTES = 20
 ALPACA_BARS = "https://data.alpaca.markets/v2/stocks/bars"
@@ -115,6 +125,28 @@ HEADERS = {
 }
 
 UP, DOWN, FLAT = "#3FB950", "#F85149", "#8B949E"
+
+
+def last_posted():
+    """The newest close already posted, or None if there is no usable record.
+
+    None means "post": a repeated table costs less than a missing one.
+    """
+    try:
+        return date.fromisoformat(
+            json.loads(STATE_FILE.read_text())["last_close"])
+    except FileNotFoundError:
+        return None
+    except (ValueError, KeyError, TypeError) as e:
+        print(f"{STATE_FILE} is unreadable ({type(e).__name__}); ignoring it.")
+        return None
+
+
+def record_posted(day):
+    """Record `day` as posted. Never moves the record back to an older close."""
+    newest = max(day, last_posted() or day)
+    STATE_FILE.write_text(json.dumps({"last_close": newest.isoformat()},
+                                     indent=1))
 
 
 def fetch_alpaca_all(symbols):
@@ -256,13 +288,20 @@ def fetch_series(symbol):
     return fetch_stooq(stooq_symbol(symbol))
 
 
-def fetch_intraday(symbols):
-    """Today's bars per symbol, for the day chart. {symbol: [closes]}."""
+def fetch_intraday(symbols, session):
+    """Bars of one session per symbol, for the day chart. {symbol: [closes]}.
+
+    `session` is the date the table reports, which on a late run is not today.
+    """
     now = datetime.now(timezone.utc)
-    today_et = now.astimezone(EASTERN).date()
     open_hour = dtime(4, 0) if CHART_EXTENDED else dtime(9, 30)
-    start = datetime.combine(today_et, open_hour, tzinfo=EASTERN)
-    end = now - timedelta(minutes=ALPACA_DELAY_MINUTES)
+    close_hour = dtime(20, 0) if CHART_EXTENDED else dtime(16, 0)
+    start = datetime.combine(session, open_hour, tzinfo=EASTERN)
+    # Bars are stamped with their start and `end` is inclusive, so stop a
+    # second short of the close or the first after-hours bar comes too.
+    end = min(datetime.combine(session, close_hour, tzinfo=EASTERN)
+              - timedelta(seconds=1),
+              now - timedelta(minutes=ALPACA_DELAY_MINUTES))
     if end <= start:
         return {}
 
@@ -273,7 +312,8 @@ def fetch_intraday(symbols):
             "timeframe": CHART_INTERVAL,
             "start": start.astimezone(timezone.utc).isoformat(
                 timespec="seconds").replace("+00:00", "Z"),
-            "end": end.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "end": end.astimezone(timezone.utc).isoformat(
+                timespec="seconds").replace("+00:00", "Z"),
             "limit": 10000,
             "feed": ALPACA_FEED,
         }
@@ -357,15 +397,32 @@ def split_current(stats):
             [s for s in stats if s["date"] != latest])
 
 
-def session_in_progress(latest):
-    """True if the newest bar is today's and the US close hasn't happened yet.
+def open_session():
+    """Today's date if a bar for today would be incomplete, else None.
 
-    Twelve Data's 1day interval includes the current, incomplete session. A
-    partial bar looks like a real one except the volume is a fraction of
-    normal — which silently corrupts both the % change and the volume ratio.
+    The providers return the current, incomplete session. A partial bar looks
+    like a real one except the volume is a fraction of normal, which silently
+    corrupts both the % change and the volume ratio.
+
+    ALPACA_DELAY_MINUTES past the close, because the request ends that long
+    before now: a run at 16:04 ET headed "Close" was missing the final minutes.
     """
     now = datetime.now(EASTERN)
-    return latest == now.date() and now.time() < dtime(16, 0)
+    complete = datetime.combine(now.date(), dtime(16, 0), tzinfo=EASTERN) \
+        + timedelta(minutes=ALPACA_DELAY_MINUTES)
+    return now.date() if now < complete else None
+
+
+def note(head, items):
+    """`head` and a comma-separated list, broken between items to fit a phone."""
+    lines = [head]
+    for i, item in enumerate(items):
+        item += "," if i < len(items) - 1 else ""
+        if len(lines[-1]) + 1 + len(item) > LINE_WIDTH:
+            lines.append(f"  {item}")
+        else:
+            lines[-1] += f" {item}"
+    return "\n".join(lines)
 
 
 def human_vol(v):
@@ -440,7 +497,7 @@ def build_table(stats, partial=False, old=()):
 def build_chart(stats):
     """Grid of sparklines. Returns PNG bytes.
 
-    In intraday mode each panel is today's session with a dashed line at the
+    In intraday mode each panel is one session with a dashed line at the
     previous close, and the fill sits between the two — so the shaded area
     reads directly as gain or loss on the day. Colour is driven by the same
     figure shown in the title, unlike daily mode where a 60-day direction and
@@ -492,11 +549,13 @@ def build_chart(stats):
     for ax in axes[n:]:
         ax.set_visible(False)
 
+    # Dated, not "today's": a late run charts an earlier session.
+    session = f"{stats[0]['date']:%a %d %b} session"
     if intraday_used == n and n:
         window = "04:00-20:00 ET" if CHART_EXTENDED else "09:30-16:00 ET"
-        caption = f"today's session  {window}   - - -  previous close"
+        caption = f"{session}  {window}   - - -  previous close"
     elif intraday_used:
-        caption = f"today's session ({intraday_used}/{n}); rest {CHART_DAYS}-day close"
+        caption = f"{session} ({intraday_used}/{n}); rest {CHART_DAYS}-day close"
     else:
         caption = f"{CHART_DAYS}-day close"
     fig.suptitle(caption, color=FLAT, fontsize=10, y=0.995)
@@ -539,14 +598,19 @@ def main():
     # below two bars either way, so the bar count is what separates them.
     stats, missing, thin = [], [], []
     alpaca, source = None, "unknown"
+    # Read once, before the fetch, so every ticker gets the same answer.
+    in_progress = open_session()
 
     def record(label, rows):
         """Bank a summary, or file the failure under why it failed."""
-        summary = summarise(label, rows)
+        # A cron run delayed into the next session would otherwise post that
+        # day's partial figures, and the close it was for would never appear.
+        done = [r for r in rows if not (SCHEDULED and r[0] == in_progress)]
+        summary = summarise(label, done)
         if summary:
             stats.append(summary)
         elif rows:
-            thin.append((label, len(rows)))
+            thin.append((label, len(done)))
         else:
             missing.append(label)
 
@@ -585,26 +649,34 @@ def main():
     current, old = split_current(stats)
     latest = current[0]["date"]
 
-    partial = session_in_progress(latest)
+    if SCHEDULED:
+        posted = last_posted()
+        if posted and latest <= posted:
+            print(f"Newest completed close is {latest}; {posted} is already "
+                  f"posted. Nothing to post.")
+            return
+
+    partial = latest == in_progress
     if partial:
         header = (f"INTRADAY {latest:%a %d %b}\n"
-                  f"session open — figures partial")
+                  f"open, figures are partial")
     else:
         header = f"Close {latest:%a %d %b}"
     if missing:
-        header += f"\nno data: {', '.join(missing)}"
+        header += "\n" + note("no data:", missing)
     if thin:
-        header += ("\ntoo new to summarise: "
-                   + ", ".join(f"{t} {n}bar" for t, n in sorted(thin)))
+        header += "\n" + note("too new to summarise:",
+                              [f"{t} {n}bar" for t, n in sorted(thin)])
     short = sorted(s["label"] for s in current if s.get("short"))
     if short:
         # Named, not just marked. The `~` says which row is caveated; this
         # says what the caveat is, and both are needed — the same pairing
         # crossings.py uses for the identical condition.
-        header += f"\n~ 52w over <{WINDOW_SESSIONS} sessions: {', '.join(short)}"
+        header += "\n" + note(f"~ 52w over <{WINDOW_SESSIONS} sessions:",
+                              short)
     if old:
-        header += ("\nno new price: "
-                   + ", ".join(sorted(s["label"] for s in old)))
+        header += "\n" + note("no new price:",
+                              sorted(s["label"] for s in old))
 
     header += f"\nvia {source}"
     text = header + "\n\n" + build_table(current, partial, old)
@@ -620,7 +692,7 @@ def main():
     print(f"\n{text}\n")
 
     if CHART_MODE == "intraday" and alpaca:
-        bars = fetch_intraday([s["label"] for s in current])
+        bars = fetch_intraday([s["label"] for s in current], latest)
         for s in current:
             got = bars.get(s["label"]) or []
             if len(got) >= 3:          # too few points to be a meaningful line
@@ -641,6 +713,8 @@ def main():
 
     if post(text, png):
         print(f"Posted recap for {len(stats)} ticker(s).")
+        if not partial:
+            record_posted(latest)
     else:
         sys.exit("Post failed.")
 

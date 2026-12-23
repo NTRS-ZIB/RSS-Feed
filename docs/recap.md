@@ -9,6 +9,32 @@ Posts a post-close performance table and a chart grid for the same watchlist.
 `30 21 * * 1-5` — 21:30 UTC, weekdays. That lands after the US close in both
 DST states (5:30pm ET in summer, 4:30pm in winter), so no seasonal edits.
 
+Runs start late, sometimes by enough to land in the next session, so the cron
+time does not decide what is posted:
+
+| Run | During a session | After it |
+|---|---|---|
+| Scheduled | Drops today's bar and posts the last completed close | Posts today's close |
+| Dispatched by hand | Posts today so far, headed `INTRADAY` | Posts today's close |
+
+A session counts as in progress until **16:20 ET**, which is the close plus
+`ALPACA_DELAY_MINUTES`: every request ends 20 minutes before now, so at 16:04
+the data is still missing the end of the day.
+
+`recap_state.json` holds the last close posted. A scheduled run whose newest
+completed close is that one, or an older one, posts nothing and logs why. A
+weekday holiday is the ordinary case. The record is written only after a live
+post of a completed close, so neither a dry run nor an `INTRADAY` post counts,
+and a live dispatch may repost a close that is already recorded. With no file,
+or an unreadable one, the run posts.
+
+Until 2026-12-22 the recap posted whatever bar was newest. The closes of 1, 2
+and 14 December were never posted, two of them replaced by a half-day
+`INTRADAY` table, and those of 25 November and 3 December were posted twice.
+
+**Still possible:** if no run at all lands between one close and the next, the
+earlier close is not posted. Each run posts one session, the newest.
+
 ## Output
 
 A monospace table sorted by daily move, plus a PNG grid of intraday charts.
@@ -55,18 +81,22 @@ too. On the fallback providers, which can lag by a session for some tickers and
 not others, several rows may show it at once. The ops alert for a ticker that
 stays behind is in [crossings](crossings.md).
 
-If the newest bar is today's and the US close hasn't happened, the header reads
-`INTRADAY` instead of `Close`. Providers return the current, incomplete session
+On a run dispatched by hand during a session the header reads `INTRADAY` instead
+of `Close`. Providers return the current, incomplete session
 as a normal-looking bar; the tell is `x30d` collapsing across every ticker at
 once, because partial volume is being compared to full-day averages.
 
 The header also always names the data source (`via Alpaca sip`), so a silent
 fallback to a lagging provider is impossible.
 
+A header line that names tickers breaks between them to stay within 28
+characters, like the table, with the continuation indented.
+
 ## The chart
 
-A grid of **intraday** charts, two per row, one per ticker: today's regular
-session in 5-minute bars, 09:30–16:00 ET.
+A grid of **intraday** charts, two per row, one per ticker: the regular session
+the table reports, in 5-minute bars, 09:30–16:00 ET. The caption carries that
+session's date, because on a late run it is not today's.
 
 - A dashed line marks the **previous close**, and the shaded fill sits between
   the line and that reference — so the shaded area reads directly as the day's
@@ -142,7 +172,9 @@ by default: it fetches, prints the table to the log, and uploads the chart as a
 downloadable artifact, but posts nothing. Untick to post for real.
 
 Scheduled runs pass no input, which reads as empty and therefore false, so the
-cron always posts.
+cron is always live. It posts unless that close is already recorded; see
+[Schedule](#schedule). A dispatch is not marked `SCHEDULED`, so it shows the
+manual view and cannot preview the skip.
 
 ## Data sources — and why
 
@@ -156,8 +188,8 @@ Two non-obvious details:
   `sip`.
 - Free plans are restricted on **recency**, not on the feed. Requests are sent
   with `end` set 20 minutes in the past (`ALPACA_DELAY_MINUTES`) to stay
-  outside the real-time window. The recap runs ~90 minutes after the close, so
-  this costs nothing.
+  outside the real-time window. That is why a session counts as in progress
+  until 16:20 ET.
 
 **Not Alpaca `feed=iex` here**, even though the spike alerts use it. IEX sits
 out the closing auction, so its last print is not the official close, and its
