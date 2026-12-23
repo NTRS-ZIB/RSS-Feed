@@ -63,15 +63,11 @@ FIELD_LIMIT = 1024
 EMBED_LIMIT = 6000
 MONO_WIDTH = 28          # Discord mobile wraps a code block past roughly this
 
-# Reserved so the footer note about dropped names always fits.
-DESC_BUDGET = DESC_LIMIT - 200
-
 FAMILY_LABEL = {
     "market": "price, volume and 52-week crossings — one bar series",
     "short_volume": "short volume",
     "short_interest": "short interest",
     "filings": "filings",
-    "comment_letters": "comment letters",
     "threshold_list": "Reg SHO threshold list",
     "dilution": "shares outstanding",
     "ftd": "fails to deliver",
@@ -85,7 +81,6 @@ FAMILY_COLUMN = {
     "short_interest": "sh int",
     "market": "market",
     "filings": "filings",
-    "comment_letters": "letters",
     "threshold_list": "thresh",
     "dilution": "shares",
     "ftd": "FTD",
@@ -153,6 +148,24 @@ def persistent(records):
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
+def run_text(run, records):
+    """A run length, with `+` when it reaches back as far as the records do.
+    The live path supplies four weeks, so a five-week run also counts four."""
+    return f"{run}+" if run == len(records) else str(run)
+
+
+def stale(record):
+    """{ticker: ...} for companies whose prices stopped. Empty on a record
+    that predates the section."""
+    return record.get("stale_prices") or {}
+
+
+def gap_text(record):
+    return "; ".join(f"{k.replace('_', ' ')}: {', '.join(texts)}"
+                     for k, texts in sorted((record.get("gaps") or {}).items())
+                     if record["sources"][k]["status"] == "partial")
+
+
 def silent(record):
     """(companies, unmeasured) — produced nothing at all, and what was not looked at.
 
@@ -177,6 +190,10 @@ def silent(record):
         cv = record["convergence"][t]
         if cv["count"] or cv["source_failed"]:
             continue
+        # Prices that stopped were not measured, and quiet is the last thing a
+        # halted or renamed company is.
+        if t in stale(record):
+            continue
         # Level first, for the reason in bar_figure(): a NOT_TESTABLE filings
         # verdict carries no detail, so `filings_in_week` is absent and the
         # company would be reported as having filed NOTHING when the truth is
@@ -195,10 +212,16 @@ def silent(record):
 def not_testable(record):
     """(ticker, contributor, basis) for every cell the rule could not be
     applied to. Carried into both renderings because "we could not tell" and
-    "we looked and there was nothing" are different measurements."""
+    "we looked and there was nothing" are different measurements.
+
+    A company with no price at all this week has its own line, so its three
+    market cells are not repeated here."""
     out = []
     for t in record["roster"]:
+        unpriced = t in stale(record) and not stale(record)[t]["sessions"]
         for key, v in sorted(record["verdicts"].get(t, {}).items()):
+            if unpriced and wd.SOURCE_FAMILY.get(key) == "market":
+                continue
             if v["level"] == wd.NOT_TESTABLE and v.get("basis"):
                 out.append((t, key, v["basis"]))
     return out
@@ -243,6 +266,7 @@ def bar_figure(record, ticker):
         "ret": price.get("week_return_pct"),
         "volx": vol.get("peak_multiple"),
         "close": price.get("close"),
+        "part_week": ticker in stale(record),
         "cross_untestable": cross_v.get("level") == wd.NOT_TESTABLE,
         "short_window": bool(cross.get("short_window")),
         "high": bool(cross.get("new_highs")),
@@ -263,7 +287,7 @@ def week_title(record):
 
 def mono_table(record):
     """The week's moves. <=28 characters, checked rather than trusted."""
-    head = f"{'':5}{'Wk%':>7}{'Vol':>6}{'52w':>4}"
+    head = f"{'':5}{'Wk%':>7} {'Vol':>6}{'52w':>4}"
     lines = [head, "-" * 26]
     rows = []
     for t in record["roster"]:
@@ -280,7 +304,8 @@ def mono_table(record):
         # them; the file does, and "Not measurable this week" names which.
         mark = "hi" if f["high"] else ("lo" if f["low"] else "")
         tilde = "~" if (f["cross_untestable"] or f["short_window"]) else ""
-        lines.append(f"{t:<5}{f['ret']:>+6.1f}%{volx:>6}{mark:>3}{tilde}")
+        part = "~" if f["part_week"] else " "
+        lines.append(f"{t:<5}{f['ret']:>+6.1f}%{part}{volx:>6}{mark:>3}{tilde}")
     return lines
 
 
@@ -309,6 +334,27 @@ def render_post(records):
     def para(text):
         return text + "\n\n"
 
+    # --- WHAT THE OUTPUT CANNOT VOUCH FOR ---------------------------------
+    # Printed last and written first, so the findings are cut to leave room
+    # for it and never the other way round.
+    caveats = ""
+    bad = failed_sources(rec)
+    if bad:
+        caveats += para(f"⚠ Source did not answer: {', '.join(bad)}. Every "
+                        f"contributor resting on it is absent from this "
+                        f"week's count, so a company missing above may be "
+                        f"unmeasured rather than quiet.")
+    if gap_text(rec):
+        caveats += para(f"⚠ Read only in part: {gap_text(rec)}.")
+    if rec.get("never_fired"):
+        caveats += para(f"⚠ No finding on record yet from: "
+                        f"{', '.join(rec['never_fired']).replace('_', ' ')}. "
+                        f"Silence from "
+                        f"{'it' if len(rec['never_fired']) == 1 else 'them'} "
+                        f"is not evidence of a working check.")
+    # 700 covers the silence section, the dropped-names note and the link.
+    budget = DESC_LIMIT - 700 - len(caveats)
+
     body = ""
     # --- LARGE MOVES ------------------------------------------------------
     # ABOVE convergence, and the reason is the empty rate rather than
@@ -327,7 +373,8 @@ def render_post(records):
         for m in mv:
             close = (f" to ${m['close']:,.2f}" if m.get("close") is not None
                      else "")
-            body += (f"**{m['ticker']}** {m['return_pct']:+.1f}%{close} — "
+            body += (f"**{m['ticker']}** {m['return_pct']:+.1f}%"
+                     f"{m.get('part_week', '')}{close} — "
                      f"{m['roster_multiple']:.1f}x the roster"
                      + (f", {m['peak_volume_multiple']}x peak volume"
                         if m.get("peak_volume_multiple") else "") + "\n")
@@ -345,7 +392,7 @@ def render_post(records):
                    f"{', '.join(cv['families'])}\n"
             for key, v in hits:
                 line += f"· {key.replace('_', ' ')} — {v['figure']}\n"
-            if len(body) + len(line) > DESC_BUDGET:
+            if len(body) + len(line) > budget:
                 dropped.append(t)
                 continue
             body += line
@@ -366,10 +413,11 @@ def render_post(records):
                  "spiking once")
     if runs:
         for t, key, v, run in runs:
-            tail = f" — **{run} weeks running**" if run > 1 else ""
+            tail = (f" — **{run_text(run, records)} weeks running**"
+                    if run > 1 else "")
             line = f"**{t}** {key.replace('_', ' ')} — {v['figure']}. " \
                    f"{v['basis']}{tail}\n"
-            if len(body) + len(line) > DESC_BUDGET:
+            if len(body) + len(line) > budget:
                 dropped.append(f"{t}/{key}")
                 continue
             body += line
@@ -393,33 +441,40 @@ def render_post(records):
         body += para(", ".join(quiet) if quiet
                      else "Every company on the roster produced something.")
 
+    # --- PRICES THAT STOPPED ----------------------------------------------
+    room = DESC_LIMIT - 200 - len(caveats)
+    if stale(rec):
+        lines = []
+        for t, s in sorted(stale(rec).items()):
+            lines.append(f"**{t}** {wd.stale_text(s)}"
+                         + (f", {s['sessions']} of {s['of']} sessions, `~` in "
+                            f"the table" if s["sessions"] else ""))
+        text = ("__**No new price**__ · a halt, a delisting or a ticker "
+                "change, not a quiet week\n" + "\n".join(lines[:6]))
+        if len(lines) > 6:
+            text += f"\n{len(lines) - 6} more, in the file"
+        body += para(text)
+
     # --- WHAT COULD NOT BE MEASURED ---------------------------------------
     # Its own section, never folded into silence. A count, not a name in a
     # list: the count says both that nothing is wrong and roughly when it
-    # resolves.
+    # resolves. Companies with the same reason share a line, or the ones that
+    # never publish a share count would take all six every week.
     if untestable:
-        lines = [f"{t} {key.replace('_', ' ')}: {basis}"
-                 for t, key, basis in untestable]
+        reasons = {}
+        for t, key, basis in untestable:
+            reasons.setdefault((key, basis), []).append(t)
+        lines = [f"{', '.join(ts)} {key.replace('_', ' ')}: {basis}"
+                 for (key, basis), ts in reasons.items()]
         text = "__**Not measurable this week**__\n" + "\n".join(lines[:6])
         if len(lines) > 6:
             text += f"\n…and {len(lines) - 6} more, in the file"
-        if len(body) + len(text) < DESC_BUDGET:
+        if len(body) + len(text) < room:
             body += para(text)
+        else:
+            dropped.extend(lines)
 
-    # --- WHAT THE OUTPUT CANNOT VOUCH FOR ---------------------------------
-    bad = failed_sources(rec)
-    if bad:
-        body += para(f"⚠ Source did not answer: {', '.join(bad)}. Every "
-                     f"contributor resting on it is absent from this week's "
-                     f"count, so a company missing above may be unmeasured "
-                     f"rather than quiet.")
-    unexercised = [k for k in wd.UNEXERCISED
-                   if rec["contributors"].get(k, {}).get("counted_in_denominator")]
-    if unexercised:
-        body += para(f"⚠ Never yet fired against a real occurrence: "
-                     f"{', '.join(sorted(unexercised))}. Silence from "
-                     f"{'it' if len(unexercised) == 1 else 'them'} is not "
-                     f"evidence of a working check.")
+    body += caveats
 
     if dropped:
         body += para(f"{len(dropped)} more did not fit this post — see the "
@@ -447,7 +502,7 @@ def render_post(records):
     # carried the bare path `digest/<week>.md`, which was unreachable from the
     # channel and read as though it were one. An embed DESCRIPTION does render
     # markdown links, so that is where it belongs. Added last so it survives
-    # the DESC_BUDGET truncation above rather than competing with findings.
+    # the budget above rather than competing with findings.
     link = f"[Full derivation → {rec['week']}.md]({week_url(rec)})"
     if len(body) + len(link) <= DESC_LIMIT:
         body = body.rstrip() + "\n\n" + link
@@ -461,7 +516,8 @@ def render_post(records):
         "fields": fields,
         "footer": {"text": (
             f"Re-derived from source, not from posts · "
-            f"{den['families']} source families counted · "
+            f"{den['families']} source families counted, SEC comment "
+            f"letters not covered · "
             f"filings <1d, short volume T+1, short interest ~2wk, "
             f"FTD 2-6wk")},
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -572,9 +628,10 @@ def md_detail(record, ticker):
                        f"period {d.get('period')}, "
                        f"{d.get('days')} settlement dates with a fail")
         if d.get("step_pct") is not None:
-            out.append(f"  - {d['from'][1]:,} on {d['from'][0]} "
-                       f"({d['from'][2]}) to {d['to'][1]:,} on {d['to'][0]} "
-                       f"({d['to'][2]}), concept {d.get('concept')}")
+            out.append("  - " + " to ".join(
+                f"{n:,} as of {as_of} ({form} filed {filed})"
+                for as_of, n, form, filed in (d["from"], d["to"]))
+                + f", concept {d.get('concept')}")
         if d.get("prior_high") is not None and (d.get("new_highs")
                                                 or d.get("new_lows")):
             out.append(f"  - prior range {d['prior_low']}–{d['prior_high']} "
@@ -587,7 +644,9 @@ def md_detail(record, ticker):
                           if prev else ""))
         if d.get("dates"):
             out.append(f"  - listed on {', '.join(d['dates'])} of "
-                       f"{d.get('files_read')} files published")
+                       f"{d.get('files_read')} files read"
+                       + (f"; NOT READ {', '.join(d['days_not_read'])}"
+                          if d.get("days_not_read") else ""))
         # LATENCY PER FIGURE, not per section. An FTD number and a short-volume
         # number in the same table are six weeks apart.
         out.append(f"  - latency: {c['latency']} · cadence {c['cadence']}"
@@ -642,7 +701,8 @@ def render_markdown(records):
                      else "—")
             pv = (f"{m['peak_volume_multiple']}x"
                   if m.get("peak_volume_multiple") else "—")
-            A(f"| **{m['ticker']}** | {m['return_pct']:+.1f}% | {close} | "
+            A(f"| **{m['ticker']}** | {m['return_pct']:+.1f}%"
+              f"{m.get('part_week', '')} | {close} | "
               f"{m['roster_multiple']:.2f}x | {pv} |")
     else:
         A("**No move cleared both tests this week.**")
@@ -715,8 +775,10 @@ def render_markdown(records):
             c = rec["contributors"][key]
             A(f"- **{t}** {key.replace('_', ' ')} — {v['figure']}. "
               f"{v['basis']}."
-              + (f" **{run} weeks running** "
-                 f"({', '.join(r['week'] for r in records[-run:])})."
+              + (f" **{run_text(run, records)} weeks running** "
+                 f"({', '.join(r['week'] for r in records[-run:])}"
+                 + (", as far back as this run read"
+                    if run == len(records) else "") + ")."
                  if run > 1 else "")
               + f" Cadence {c['cadence']}, latency {c['latency']}.")
         A("")
@@ -762,6 +824,21 @@ def render_markdown(records):
             A(f"- **{t}** — " + "; ".join(parts))
         A("")
 
+    if stale(rec):
+        A("### No new price")
+        A("")
+        A("The newest bar is behind the roster's newest session: a halt, a "
+          "delisting or a ticker change. Not a quiet week, and not in the "
+          "Silence list above.")
+        A("")
+        for t, s in sorted(stale(rec).items()):
+            A(f"- **{t}**: {wd.stale_text(s)}, {s['sessions']} of {s['of']} "
+              f"sessions this week"
+              + (", so its week figures are partial and marked `~`"
+                 if s["sessions"] else ", so nothing from its price was "
+                 "measured"))
+        A("")
+
     A("### Not measurable this week")
     A("")
     if untestable:
@@ -770,7 +847,10 @@ def render_markdown(records):
           "it resolves.")
         A("")
         for t, key, basis in untestable:
-            A(f"- **{t}** {key.replace('_', ' ')} — {basis}")
+            why = ((rec["verdicts"][t][key].get("detail") or {})
+                   .get("withheld"))
+            A(f"- **{t}** {key.replace('_', ' ')} — {basis}"
+              + (f" ({why})" if why else ""))
     else:
         A("Every rule could be applied to every company this week.")
     A("")
@@ -800,8 +880,8 @@ def render_markdown(records):
             if f["short_window"]:
                 pos = (pos + " ~ short window").strip()
         close = f"${f['close']:,.2f}" if f["close"] is not None else "—"
-        A(f"| **{t}** | {f['ret']:+.1f}% | {close} | "
-          f"{f['volx']}x | {pos or '·'} |")
+        A(f"| **{t}** | {f['ret']:+.1f}%{' ~' if f['part_week'] else ''} | "
+          f"{close} | {f['volx']}x | {pos or '·'} |")
     A("")
 
     A("### Material filings")
@@ -869,6 +949,11 @@ def render_markdown(records):
           f"quote an absence from this week without checking here first.")
         A("")
 
+    if gap_text(rec):
+        A(f"**Read only in part: {gap_text(rec)}.** What those rows would have "
+          f"shown is unknown, not zero.")
+        A("")
+
     A("### Contributors")
     A("")
     A("| contributor | family | cadence | may claim persistence | counted |")
@@ -876,7 +961,7 @@ def render_markdown(records):
     for k, c in sorted(rec["contributors"].items()):
         A(f"| {k} | {wd.SOURCE_FAMILY.get(k, k)} | {c['cadence']} | "
           f"{'yes' if c['may_claim_persistence'] else 'no'} | "
-          f"{'yes' if c['counted_in_denominator'] else 'no — nothing published'} |")
+          f"{'yes' if c['counted_in_denominator'] else 'no, nothing published' if c['fetched'] else 'no, source failed'} |")
     A("")
     if den["not_published"]:
         A(f"Not counted this week, and behaving normally: "
@@ -886,18 +971,27 @@ def render_markdown(records):
           f"it is.")
         A("")
 
-    unexercised = {k: why for k, why in wd.UNEXERCISED.items()
-                   if k in rec["contributors"]}
+    if rec.get("not_covered"):
+        A("### Not covered by this digest")
+        A("")
+        for k, why in sorted(rec["not_covered"].items()):
+            A(f"- **{k.replace('_', ' ')}**: {why}. An absence of one here "
+              f"says nothing.")
+        A("")
+
     A("### Contributors whose rule has never fired")
     A("")
-    if unexercised:
-        for k, why in sorted(unexercised.items()):
-            A(f"- **{k}** — {why}")
+    if rec.get("never_fired"):
+        for k in rec["never_fired"]:
+            A(f"- **{k.replace('_', ' ')}**: no finding in this record or in "
+              f"any committed week")
         A("")
         A("An empty section from one of these cannot yet be read as a working "
           "one. It is the same standing trap as an EDGAR form type that has "
           "never matched: a rule matching nothing looks exactly like one whose "
           "occurrences have not happened.")
+    elif rec.get("never_fired") is None:
+        A("Not known: no committed week was available to check against.")
     else:
         A("Every registered contributor has fired against a real occurrence.")
     A("")

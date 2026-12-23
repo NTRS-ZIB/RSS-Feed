@@ -24,6 +24,7 @@ window test would have claimed two.
 """
 
 import inspect
+import json
 import os
 import re
 import sys
@@ -35,7 +36,7 @@ sys.modules.setdefault("feedparser", types.ModuleType("feedparser"))
 import filing_subject as fs
 import weekly_digest as wd
 import digest_render as dr
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 PASS, FAIL = "PASS", "FAIL"
 results = []
@@ -235,15 +236,13 @@ def main():
           f"not exactly once: {[p for p, n in counts if n != 1]}")
 
     # THE SAME SHAPE, SWEPT AND LEFT ALONE, PINNED SO A CHANGE IS DELIBERATE.
-    # derive_filings, derive_letters, derive_dilution and derive_holders all
-    # filter by sessions[0] <= d <= sessions[-1], which is Monday to Friday,
-    # so a WEEKEND-dated row belongs to no week either. It was not changed:
-    # those dates are supplied by EDGAR and XBRL rather than computed here,
-    # EDGAR credits filings to business days, and measured against what is on
-    # disk 0 of 235 filing dates and 0 of 16 dilution as-of dates fall on a
-    # weekend. The one to watch is derive_dilution -- month-end as-of dates
-    # are an ordinary XBRL convention and 7 of 24 month ends in 2025-26 fall
-    # on a weekend. See docs/weekly-digest.md.
+    # derive_filings and derive_holders filter by
+    # sessions[0] <= d <= sessions[-1], which is Monday to Friday, so a
+    # WEEKEND-dated row belongs to no week either. It was not changed: EDGAR
+    # supplies those dates and credits filings to business days, and 0 of 235
+    # measured fall on a weekend. derive_dilution was the one to watch, on
+    # as-of dates; it goes by filing date since 2026-12-22. See
+    # docs/weekly-digest.md.
     #
     # Widening these to a full seven-day week is safe and would close it. This
     # check exists so that doing so is a decision someone made rather than a
@@ -255,8 +254,8 @@ def main():
           "it -- a KNOWN LIMIT, not an accident",
           week[0] <= saturday and not (week[0] <= saturday <= week[-1])
           and not (week[0] <= sunday <= week[-1]),
-          "derive_filings, letters, dilution and holders all filter on this "
-          "span; see docs/weekly-digest.md")
+          "derive_filings and holders filter on this span; see "
+          "docs/weekly-digest.md")
 
     # Load-bearing beyond formatting: digest filenames sort lexically and the
     # renderer compares week keys as strings, so an unpadded week 9 would sort
@@ -624,7 +623,8 @@ def main():
     older_deep = ["202603a", "202602b", "202602a", "202601b"]  # +4 -> 11 total
 
     def ftd_fixture(older):
-        d = {ftd_target: {"ABTC": {"peak": 200000.0, "days": 6}}}
+        d = {ftd_target: {"ABTC": {"peak": 200000.0, "peak_date": "20260622",
+                                   "days": 6}}}
         for p in common_prior:
             d[p] = {"ABTC": {"peak": 50000.0, "days": 3}}
         for p in older:
@@ -712,7 +712,7 @@ def main():
     # the function actually emits, not what a comment claims it emits.
     #
     # NOTE ON SCOPE: several detail keys ARE shared across contributors
-    # today (e.g. "count" between comment_letters and holders, or
+    # today (e.g. "sd_multiple" between price and short_volume, or
     # "baseline_sessions" between short_volume and volume) and the module's
     # own backfill diagnostic says so is fine -- "shared is fine where the
     # quantity is the same". Those keys are never read back out of a detail
@@ -753,7 +753,7 @@ def main():
           "renderer-scanned detail key",
           key_collisions == {}, str(key_collisions))
 
-    print("\nCONTRIBUTOR RULES -- PRICE, VOLUME, CROSSINGS, FILINGS, LETTERS")
+    print("\nCONTRIBUTOR RULES -- PRICE, VOLUME, CROSSINGS, FILINGS")
     # Three arms each: firing, not-firing, no-data. Not five -- ten similar
     # functions tested five ways each is padding, and padding is where checks
     # that cannot fail come from (this repo's press_monitor suite the same
@@ -767,15 +767,13 @@ def main():
     # the rule looked and declined to fire. Collapsing them into one empty
     # fixture would prove nothing about a rule that runs and stays quiet.
     #
-    # These five derive_* functions loop over the real wd.TICKERS (the
+    # These derive_* functions loop over the real wd.TICKERS (the
     # roster), not over a roster passed by the caller, so the fixtures below
     # key their data by an actual roster ticker rather than an invented one.
     price_c = next(c for c in wd.CONTRIBUTORS if c["key"] == "price")
     volume_c = next(c for c in wd.CONTRIBUTORS if c["key"] == "volume")
     crossings_c = next(c for c in wd.CONTRIBUTORS if c["key"] == "crossings")
     filings_c = next(c for c in wd.CONTRIBUTORS if c["key"] == "filings")
-    letters_c = next(c for c in wd.CONTRIBUTORS
-                     if c["key"] == "comment_letters")
 
     cr_monday = date(2026, 7, 27)
     cr_sessions = wd.week_sessions(cr_monday)
@@ -953,38 +951,6 @@ def main():
           and nodata_fl["basis"] == "EDGAR submissions fetch did not return",
           nodata_fl)
 
-    print("\nDERIVE_LETTERS")
-    # SEC review correspondence (LETTER_FORMS: UPLOAD, CORRESP) released
-    # inside the week.
-    firing_lt_src = wd.Source("filings")
-    firing_lt_src.data = {T: [mkfiling("UPLOAD", fl_in_week)]}
-    firing_lt = wd.derive_letters(letters_c, {"filings": firing_lt_src},
-                                  cr_monday, cr_sessions)[T]
-    check("an UPLOAD (SEC staff letter) released in the week is NOTABLE",
-          firing_lt["level"] == wd.NOTABLE
-          and firing_lt["figure"] == f"SEC staff letter {fl_in_week}",
-          firing_lt)
-
-    routine_lt_src = wd.Source("filings")
-    routine_lt_src.data = {T: []}
-    routine_lt = wd.derive_letters(letters_c, {"filings": routine_lt_src},
-                                   cr_monday, cr_sessions)[T]
-    check("a ticker that was fetched and had no correspondence this week "
-          "is ROUTINE with count 0",
-          routine_lt["level"] == wd.ROUTINE
-          and routine_lt["detail"]["count"] == 0,
-          routine_lt)
-
-    nodata_lt_src = wd.Source("filings")
-    nodata_lt_src.data = {}
-    nodata_lt = wd.derive_letters(letters_c, {"filings": nodata_lt_src},
-                                  cr_monday, cr_sessions)[T]
-    check("a ticker absent from the filings source entirely is "
-          "SOURCE_FAILED, not ROUTINE",
-          nodata_lt["level"] == wd.SOURCE_FAILED
-          and nodata_lt["basis"] == "EDGAR submissions fetch failed",
-          nodata_lt)
-
     print("\nCONTRIBUTOR RULES -- THRESHOLD, DILUTION, HOLDERS, SHORT INTEREST")
     # Same three arms as the block above: firing, not-firing, no-data -- ten
     # similar functions tested five ways each is padding, and padding is
@@ -1031,7 +997,8 @@ def main():
           "state as no files parsed at all",
           routine_th["level"] == wd.ROUTINE
           and routine_th["detail"]
-          == {"files_read": 5, "days_listed": 0, "dates": []},
+          == {"files_read": 5, "days_listed": 0, "dates": [],
+              "days_not_read": []},
           routine_th)
 
     nodata_th_src = wd.Source("threshold")
@@ -1045,41 +1012,97 @@ def main():
           nodata_th)
 
     print("\nDERIVE_DILUTION")
-    # THIS FIRING ARM HAS NEVER EXECUTED AGAINST REAL DATA. Measured across
-    # the ten-week backfill (190 ticker-weeks), only 3 ticker-weeks had a
-    # new XBRL share-count observation in the week at all, and the largest
-    # step among those three was HUT at +9.50% -- half a point under
-    # NOTABLE_STEP_PCT (10.0%). A fixture is the only way this branch has
-    # ever run, which is the argument for testing it at all, not a reason to
-    # skip it -- the same argument press_monitor.py records above
-    # carries_press_release's untested no-items branch.
-    dl_prior_date = (cr_monday - timedelta(days=30)).isoformat()
+    # Every row carries an AS-OF date and a FILED date, and the two sit in
+    # different weeks here, as they do on a real 10-Q cover: DRK's count as of
+    # 2026-10-30 was filed 2026-11-06. A fixture with both in one week cannot
+    # tell the two rules apart.
+    def dl_week(rows, reference=(), monday=cr_monday):
+        src = wd.Source("dilution")
+        src.data = {T: {"rows": rows, "reference": list(reference),
+                        "concept": "dei:Shares"}}
+        return wd.derive_dilution(dilution_c, {"dilution": src}, monday,
+                                  wd.week_sessions(monday))[T]
 
-    firing_dl_src = wd.Source("dilution")
-    firing_dl_src.data = {T: {"series": [
-        (dl_prior_date, 1000000, "10-Q"),
-        (cr_sessions[2].isoformat(), 1250000, "10-Q")],
-        "concept": "CommonStockSharesOutstanding"}}
-    firing_dl = wd.derive_dilution(dilution_c, {"dilution": firing_dl_src},
-                                   cr_monday, cr_sessions)[T]
-    check("a new share count stepping +25% against the 10% threshold is "
-          "NOTABLE (fabricated -- see the comment above; real data has "
-          "never crossed this line)",
+    dl_old = ("2026-05-08", 4243822, "10-Q", "2026-05-15")
+    dl_new = ("2026-07-24", 5160000, "10-Q", cr_sessions[2].isoformat())
+    firing_dl = dl_week([dl_old, dl_new])
+    check("A COUNT IS REPORTED IN THE WEEK IT WAS FILED, though its as-of "
+          "date is in the week before",
           firing_dl["level"] == wd.NOTABLE
-          and firing_dl["figure"] == "+25.0% to 1,250,000 shares",
-          firing_dl)
+          and firing_dl["figure"] == "+21.6% to 5,160,000 shares", firing_dl)
+    v = dl_week([dl_old, dl_new], monday=cr_monday - timedelta(days=7))
+    check("and not in the week its as-of date falls in, when it was not "
+          "public",
+          v["level"] == wd.ROUTINE and v["detail"].get("latest_before") == dl_old, v)
+    v = dl_week([dl_old, dl_new], monday=cr_monday + timedelta(days=7))
+    check("nor again the week after, as a new count of the same number",
+          v["level"] == wd.ROUTINE and v["figure"] is None, v)
+    v = dl_week([dl_old, ("2025-12-31", 3000000, "10-Q",
+                          cr_sessions[2].isoformat())])
+    check("LAST YEAR'S BALANCE REPEATED IN A NEW FILING IS NOT A NEW COUNT",
+          v["level"] == wd.ROUTINE and v["figure"] is None, v)
 
-    routine_dl_src = wd.Source("dilution")
-    routine_dl_src.data = {T: {"series": [
-        (dl_prior_date, 1000000, "10-Q"),
-        (cr_sessions[2].isoformat(), 1020000, "10-Q")],
-        "concept": "CommonStockSharesOutstanding"}}
-    routine_dl = wd.derive_dilution(dilution_c, {"dilution": routine_dl_src},
-                                    cr_monday, cr_sessions)[T]
+    routine_dl = dl_week([dl_old, ("2026-07-24", 4328698, "10-Q",
+                                   cr_sessions[2].isoformat())])
     check("the identical baseline with a +2% step is ROUTINE -- fetched, "
           "computed, did not cross the threshold",
           routine_dl["level"] == wd.ROUTINE and routine_dl["figure"] == "+2.0%",
           routine_dl)
+
+    # GLXY's real rows: a shell's nominal count, never superseded, beside a
+    # period average filed every quarter.
+    shell = ("2025-03-31", 100, "10-Q", "2025-05-13")
+    average = [(e, 390_000_000, "10-Q", f) for e, f in
+               [("2025-12-31", "2026-03-01"), ("2026-03-31", "2026-05-13")]]
+    v = dl_week([shell], average)
+    check("A COUNT dilution.py WITHHOLDS IS NOT TESTABLE, NOT ROUTINE",
+          v["level"] == wd.NOT_TESTABLE
+          and v["basis"] == wd.dilution.UNAVAILABLE_REASONS["stale"], v)
+    v = dl_week([shell, ("2026-07-24", 391_000_000, "10-Q",
+                         cr_sessions[2].isoformat())], average)
+    check("A STEP FROM AN IMPLAUSIBLE COUNT IS NEVER PUBLISHED",
+          v["level"] == wd.NOT_TESTABLE and "not plausible" in v["basis"],
+          f"{v['level']} {v['figure']}; 100 to 391,000,000 is +390999900%")
+    # Withheld judged on what was public THAT week: a later average must not
+    # make an old week's count look stale.
+    v = dl_week([dl_old, dl_new],
+                [("2026-03-31", 4100000, "10-Q", "2026-05-15"),
+                 ("2026-06-30", 5000000, "10-Q", "2026-08-14"),
+                 ("2026-09-30", 5200000, "10-Q", "2026-11-14"),
+                 ("2026-12-31", 5200000, "10-K", "2027-03-01"),
+                 ("2027-03-31", 5200000, "10-Q", "2027-05-14")])
+    check("the currency test uses only the averages filed by that week",
+          v["level"] == wd.NOTABLE, v)
+    v = dl_week([], [])
+    check("a company that tags no share count is NOT_TESTABLE, not measured "
+          "and routine",
+          v["level"] == wd.NOT_TESTABLE
+          and v["basis"] == wd.dilution.UNAVAILABLE_REASONS["untagged"], v)
+
+    # observations() now reduces filed_rows(); its answer must not move.
+    saved_get = wd.dilution.sec_get
+    wd.dilution.sec_get = lambda url: None if "/dei/" in url else {"units": {
+        "shares": [
+            {"end": "2026-03-31", "val": 10, "filed": "2026-05-15",
+             "form": "10-Q"},
+            {"end": "2025-12-31", "val": 7, "filed": "2026-03-01",
+             "form": "10-K"},
+            {"end": "2026-03-31", "val": 12, "filed": "2026-08-14",
+             "form": "10-Q/A"},
+            {"end": "", "val": 1, "filed": "2026-08-14"},
+            {"end": "2026-06-30", "val": None, "filed": "2026-08-14"}]}}
+    try:
+        obs = wd.dilution.observations("1")
+        raw = wd.dilution.filed_rows("1")
+    finally:
+        wd.dilution.sec_get = saved_get
+    check("dilution.observations() keeps one row per as-of date, newest filed",
+          obs == ([(date(2025, 12, 31), 7, "10-K"),
+                   (date(2026, 3, 31), 12, "10-Q/A")],
+                  "us-gaap:CommonStockSharesOutstanding"), obs)
+    check("dilution.filed_rows() keeps both, with their filing dates",
+          [r[3] for r in raw[0]] == ["2026-05-15", "2026-03-01",
+                                     "2026-08-14"], raw)
 
     nodata_dl_src = wd.Source("dilution")
     nodata_dl_src.data = {}
@@ -1309,6 +1332,422 @@ def main():
     check("A WEEK OF EXEMPT VOLUME ALONE IS NOT A SHORT-VOLUME MOVE",
           v["level"] == wd.ROUTINE and v["detail"]["week_median_dev"] == 0,
           f"got {v['level']} at {v['figure']}; adding exempt makes it +12pts")
+
+    print("\nTHE WEEK ENDS IN NEW YORK, NOT ON THE RUNNER'S CLOCK")
+    def at(*a):
+        return wd.eastern_today(datetime(*a, tzinfo=timezone.utc))
+
+    check("the W35 run, 2026-08-29 00:48 UTC, is still Friday",
+          wd.recent_weeks(1, at(2026, 8, 29, 0, 48)) == [date(2026, 8, 17)],
+          "it posted W35 without Friday's threshold file")
+    check("the W48 run, 2026-11-28 00:18 UTC, is still Friday",
+          wd.recent_weeks(1, at(2026, 11, 28, 0, 18)) == [date(2026, 11, 16)])
+    check("Saturday's own 17:00 UTC run takes the week that just ended",
+          wd.recent_weeks(1, at(2026, 8, 29, 17, 51)) == [date(2026, 8, 24)])
+    check("and so does a Sunday-night run that starts after midnight UTC",
+          wd.recent_weeks(1, at(2026, 8, 31, 0, 30)) == [date(2026, 8, 24)])
+    saved_today = wd.eastern_today
+    wd.eastern_today = lambda now=None: date(2026, 8, 28)
+    try:
+        default = wd.recent_weeks(1)
+    finally:
+        wd.eastern_today = saved_today
+    check("recent_weeks() with no date asks for New York's",
+          default == [date(2026, 8, 17)], default)
+
+    print("\nA SYNTHETIC WEEK THROUGH THE REAL PIPELINE")
+    # One context every section below varies. Monday 2026-12-14; Thursday the
+    # 17th is an ordinary session throughout.
+    wk = date(2026, 12, 14)
+    wk_days = wd.week_sessions(wk)
+    trading = [wk + timedelta(days=i) for i in range(-420, 5)
+               if (wk + timedelta(days=i)).weekday() < 5]
+
+    def week_ctx():
+        ctx = {k: wd.Source(k) for k in
+               ("short_volume", "short_interest", "bars", "filings",
+                "threshold", "dilution", "ftd")}
+        ctx["bars"].data = {t: [(d, 10.0 + 0.1 * (i % 7), 1000.0)
+                                for i, d in enumerate(trading)]
+                            for t in wd.TICKERS}
+        ctx["short_volume"].data = {
+            t: {d.isoformat(): [40_000 + 1000 * (i % 3), 100_000]
+                for i, d in enumerate(trading[-60:])} for t in wd.TICKERS}
+        ctx["short_interest"].data = {"2026-11-30": {
+            t: {"current": 1e6, "revised": False, "split": False}
+            for t in wd.TICKERS}}
+        ctx["filings"].data = {t: [] for t in wd.TICKERS}
+        ctx["threshold"].data = {
+            "by_day": {d.isoformat(): {} for d in trading[-20:]},
+            "flagged_totals": {d.isoformat(): 60 for d in trading[-20:]},
+            "unread": {}}
+        ctx["dilution"].data = {t: {
+            "rows": [("2026-11-06", 100_000_000, "10-Q", "2026-11-12")],
+            "reference": [], "concept": "dei:Shares"} for t in wd.TICKERS}
+        ctx["ftd"].data = {p: {t: {"peak": 1000, "peak_date": "20261101",
+                                   "days": 3} for t in wd.TICKERS}
+                           for p in ("202608b", "202609a", "202609b",
+                                     "202610a", "202610b", "202611a",
+                                     "202611b")}
+        for s in ctx.values():
+            s.status = "ok"
+        return ctx
+
+    def digest(ctx, weeks=1):
+        recs = [wd.build_week(ctx, wk - timedelta(days=7 * i))
+                for i in range(weeks - 1, -1, -1)]
+        recs[-1]["never_fired"] = []
+        return recs, dr.render_post(recs), dr.render_markdown(recs)
+
+    # "202611b" publishes nominally on Tuesday 2026-12-15, inside this week.
+    recs, post, page = digest(week_ctx())
+    check("control: a quiet week counts every contributor due and names every "
+          "company as silent",
+          "ftd" in recs[-1]["denominator"]["counted_keys"]
+          and dr.silent(recs[-1])[0] == sorted(wd.TICKERS)
+          and not recs[-1]["gaps"] and "⚠" not in post["description"],
+          recs[-1]["denominator"])
+
+    print("\nA TICKER WHOSE PRICES STOPPED IS NOT A QUIET COMPANY")
+    X = "VIP"
+    ctx = week_ctx()
+    ctx["bars"].data[X] = [b for b in ctx["bars"].data[X] if b[0] < wk]
+    recs, post, page = digest(ctx)
+    gone = f"no new price since {trading[-6]}"
+    check("NO BAR IN THE WEEK: it gets its own line and is not in Silence",
+          f"**{X}** {gone}" in post["description"]
+          and X not in dr.silent(recs[-1])[0], post["description"])
+    check("its market cells say so rather than quoting a full baseline",
+          {recs[-1]["verdicts"][X][k]["basis"]
+           for k in ("price", "volume", "crossings")} == {gone})
+    check("and are not repeated under Not measurable",
+          not any(t == X for t, _, _ in dr.not_testable(recs[-1])))
+    check("the file says it too", f"- **{X}**: {gone}" in page)
+
+    ctx = week_ctx()
+    ctx["bars"].data[X] = ctx["bars"].data[X][:-2]
+    recs, post, page = digest(ctx)
+    row = next(x for x in post["fields"][0]["value"].split("\n")
+               if x.startswith(X))
+    check("A PART WEEK IS MARKED AS ONE, in the table and in the figure",
+          "%~" in row and "3 of 5 sessions" in post["description"]
+          and recs[-1]["verdicts"][X]["price"]["figure"].endswith(
+              "over 3 of 5 sessions")
+          and X not in dr.silent(recs[-1])[0], row)
+    check("the other companies' rows are not marked",
+          post["fields"][0]["value"].count("~") == 1)
+    ctx["bars"].data[X] = [(d, 10.0, 1000.0) for d in trading[-30:-2]]
+    check("a company first traded AFTER a week is young that week, not stale",
+          X not in wd.stale_prices(ctx, wd.week_sessions(
+              wk - timedelta(days=70))))
+
+    print("\nFAILS TO DELIVER: A FAILED PERIOD, AND A CLEAN ONE")
+    ctx = week_ctx()
+    ctx["ftd"].data["202611b"] = {"error": "ReadTimeout"}
+    ctx["ftd"].gaps = [(None, "period 2026-11b (ReadTimeout)")]
+    ctx["ftd"].settle(True)
+    recs, post, page = digest(ctx)
+    check("THE PERIOD DUE THIS WEEK FAILED: that is not 'nothing published'",
+          recs[-1]["denominator"]["not_fetched"] == ["ftd"]
+          and "ftd" not in recs[-1]["denominator"]["not_published"],
+          recs[-1]["denominator"])
+    check("the post names the period, and does not claim silence",
+          "ftd: period 2026-11b (ReadTimeout)" in post["description"]
+          and "__**Silence**__" not in post["description"])
+    check("derive_ftd on its own says the same",
+          wd.derive_ftd(ftd_contributor, ctx, wk, wk_days)[X]["level"]
+          == wd.SOURCE_FAILED)
+
+    def ftd_for(peaks, now=5_000_000, first=None):
+        """X's verdict with these prior peaks; None is a period without it."""
+        ctx = week_ctx()
+        for p, peak in zip(sorted(ctx["ftd"].data), peaks):
+            if peak is None:
+                del ctx["ftd"].data[p][X]
+            else:
+                ctx["ftd"].data[p][X]["peak"] = peak
+        if now is None:
+            del ctx["ftd"].data["202611b"][X]
+        else:
+            ctx["ftd"].data["202611b"][X]["peak"] = now
+        if first == "unknown":
+            ctx["bars"].data = {}
+        elif first:
+            ctx["bars"].data[X] = [b for b in ctx["bars"].data[X]
+                                   if b[0] >= first]
+        return wd.derive_ftd(ftd_contributor, ctx, wk, wk_days)[X]
+
+    v = ftd_for([None] * 6)
+    check("A NAME THAT NEVER FAILS SUDDENLY FAILING IS FLAGGED",
+          v["level"] == wd.NOTABLE and v["detail"]["baseline_periods"] == 6
+          and "is zero" in v["basis"], v)
+    v = ftd_for([None, None, None, 125, 3403, 6038], now=9000)
+    check("VIP's real history is six periods with a median of 62.5, not three",
+          v["level"] == wd.ROUTINE and v["detail"]["baseline_periods"] == 6
+          and v["detail"]["baseline_median"] == 62.5, v)
+    v = ftd_for([None] * 6, first=date(2026, 10, 20))
+    check("A COMPANY LISTED IN OCTOBER GETS NO CREDIT FOR SEPTEMBER",
+          v["level"] == wd.NOT_TESTABLE
+          and v["detail"]["baseline_periods"] == 1, v)
+    v = ftd_for([None, None, 100, None, None, None], first="unknown")
+    check("with no price history, only periods after its first fail count",
+          v["detail"]["baseline_periods"] == 4, v)
+    v = ftd_for([None] * 6, now=None, first=date(2026, 12, 3))
+    check("a company listed after the period is not credited with zero fails",
+          v["level"] == wd.NOT_TESTABLE and "not trading" in v["basis"], v)
+
+    print("\nA THRESHOLD FILE THAT DID NOT ARRIVE")
+    def threshold_ctx(why, holiday=False, bars=True):
+        ctx = week_ctx()
+        th = ctx["threshold"].data
+        del th["by_day"]["2026-12-17"]
+        th["by_day"]["2026-12-16"] = {X: "x"}
+        th["unread"] = {"2026-12-17": why}
+        if holiday:
+            for t in wd.TICKERS:
+                ctx["bars"].data[t] = [b for b in ctx["bars"].data[t]
+                                       if b[0] != date(2026, 12, 17)]
+        if not bars:
+            ctx["bars"].data = None
+            ctx["bars"].status = "failed"
+        wd.name_missing_days(ctx)
+        return ctx
+
+    ctx = threshold_ctx("ReadTimeout")
+    recs, post, page = digest(ctx)
+    check("A LOST DAY IS NAMED AND THE SOURCE IS PARTIAL",
+          ctx["threshold"].status == "partial"
+          and "threshold: 2026-12-17 (ReadTimeout)" in post["description"],
+          post["description"])
+    check("the listing says which day it could not read",
+          recs[-1]["verdicts"][X]["threshold_list"]["figure"]
+          == "on the threshold list 1 of 4 settlement days; not read: "
+             "2026-12-17")
+    check("a week that lost no day does not carry the note",
+          "threshold" not in wd.build_week(ctx, wk - timedelta(days=7))["gaps"])
+    check("A HOLIDAY IS NOT A LOST DAY, though Nasdaq answers both alike",
+          threshold_ctx(wd.NO_FILE, holiday=True)["threshold"].status == "ok")
+    check("a session with no file is a lost day even at HTTP 200",
+          threshold_ctx(wd.NO_FILE)["threshold"].gaps
+          == [(date(2026, 12, 17), "2026-12-17 (no file)")])
+    ctx = threshold_ctx(wd.NO_FILE, bars=False)
+    check("without bars, short volume is the calendar",
+          ctx["threshold"].gaps
+          == [(date(2026, 12, 17), "2026-12-17 (no file)")],
+          ctx["threshold"].gaps)
+    ctx = week_ctx()
+    ctx["bars"].data = None
+    for t in wd.TICKERS:
+        del ctx["short_volume"].data[t]["2026-12-18"]
+    ctx["threshold"].data["unread"] = {"2026-12-18": wd.NO_FILE}
+    wd.name_missing_days(ctx)
+    check("and a day past its newest session is called neither way",
+          [text for _, text in ctx["threshold"].gaps]
+          == ["2026-12-18 (no file, a holiday not ruled out)"],
+          ctx["threshold"].gaps)
+
+    # The fetch itself, over one week: a file, a timeout, a placeholder, a 503.
+    class Reply:
+        def __init__(self, code, text):
+            self.status_code, self.text = code, text
+
+    good = Reply(200, "Symbol|Security Name|Market|Flag|\nVIP|Vip|G|Y|\n")
+    script = {"14": good, "15": None, "16": Reply(200, "\r\n<!DOCTYPE html>"),
+              "17": Reply(503, ""), "18": good}
+
+    def fake_get(url, **_):
+        r = script[url[-6:-4]]
+        if r is None:
+            raise wd.requests.exceptions.ReadTimeout()
+        return r
+
+    saved_get, saved_sleep = wd.requests.get, wd.time.sleep
+    wd.requests.get, wd.time.sleep = fake_get, lambda s: None
+    try:
+        th = wd.fetch_threshold(wk, wk_days[-1])
+    finally:
+        wd.requests.get, wd.time.sleep = saved_get, saved_sleep
+    check("fetch_threshold records every weekday it could not read, and why",
+          th.data["unread"] == {"2026-12-15": "ReadTimeout",
+                                "2026-12-16": wd.NO_FILE,
+                                "2026-12-17": "HTTP 503"}
+          and sorted(th.data["by_day"]) == ["2026-12-14", "2026-12-18"],
+          th.data)
+
+    print("\nA SOURCE THAT ANSWERED WITH NOTHING USABLE HAS FAILED")
+    def finra(fetch, rows):
+        saved = wd.finra_query
+        wd.finra_query = lambda *a: (rows, 1, "stub")
+        try:
+            return fetch()
+        finally:
+            wd.finra_query = saved
+
+    def si_row(sym, qty="currentShortPositionQuantity"):
+        return {"symbolCode": sym, "settlementDate": "2026-11-30", qty: 5}
+
+    si = finra(wd.fetch_short_interest,
+               [si_row(t, "renamedField") for t in wd.TICKERS])
+    check("SHORT INTEREST: every row discarded is failed, not ok",
+          si.status == "failed", si.status)
+    si = finra(wd.fetch_short_interest,
+               [si_row(t) for t in wd.TICKERS if t != X])
+    check("one roster company missing is partial, and it is named",
+          si.status == "partial"
+          and si.gaps == [(None, f"no rows at settlement 2026-11-30 for {X}")],
+          si.gaps)
+    si = finra(wd.fetch_short_interest, [si_row(t) for t in wd.TICKERS])
+    check("the whole roster is ok", si.status == "ok")
+    sv = finra(lambda: wd.fetch_short_volume(wk),
+               [{"renamed": 1} for _ in wd.TICKERS])
+    check("SHORT VOLUME: every row discarded is failed",
+          sv.status == "failed", sv.status)
+
+    def bars_reply(key, tickers):
+        r = Reply(200, "")
+        r.raise_for_status = lambda: None
+        r.json = lambda: {"bars": {t: [{"t": "2026-12-14T05:00:00Z",
+                                        key: 1.0, "v": 1}] for t in tickers}}
+        return r
+
+    def bars_for(*a):
+        saved = wd.requests.get, wd.ALPACA_KEY_ID, wd.ALPACA_SECRET
+        wd.requests.get = lambda *_, **__: bars_reply(*a)
+        wd.ALPACA_KEY_ID = wd.ALPACA_SECRET = "stub"
+        try:
+            return wd.fetch_bars(wk)
+        finally:
+            wd.requests.get, wd.ALPACA_KEY_ID, wd.ALPACA_SECRET = saved
+
+    check("BARS: every row discarded is failed",
+          bars_for("renamed", wd.TICKERS).status == "failed")
+    b = bars_for("c", [t for t in wd.TICKERS if t != X])
+    check("a roster company with no bars makes them partial",
+          b.status == "partial" and X in b.gaps[0][1], b.gaps)
+
+    print("\nN WEEKS RUNNING CANNOT STOP COUNTING SILENTLY")
+    ctx = week_ctx()
+    for h in ctx["threshold"].data["by_day"].values():
+        h[X] = "x"
+    recs, post, page = digest(ctx, weeks=4)
+    check("A RUN AS LONG AS THE RECORDS READ IS '4+'",
+          "**4+ weeks running**" in post["description"]
+          and "**4+ weeks running**" in page, post["description"])
+    first = min(ctx["threshold"].data["by_day"])
+    for d in sorted(ctx["threshold"].data["by_day"])[:5]:
+        ctx["threshold"].data["by_day"][d] = {}
+    recs, post, page = digest(ctx, weeks=4)
+    check("a run that ends inside the window is an exact number",
+          "**3 weeks running**" in post["description"], f"cleared from {first}")
+
+    print("\nNEVER FIRED IS READ OFF THE RECORD")
+    quiet_rec = wd.build_week(week_ctx(), wk)
+    with tempfile.TemporaryDirectory() as tmp:
+        check("no committed week to read: nothing is claimed",
+              wd.never_fired([quiet_rec], tmp) is None
+              and wd.never_fired([quiet_rec], os.path.join(tmp, "no")) is None)
+        with open(os.path.join(tmp, "2026-W33.json"), "w") as fh:
+            json.dump({"weeks": [{"verdicts": {"SLNH": {
+                "dilution": {"level": wd.NOTABLE},
+                "price": {"level": wd.ROUTINE}}}}]}, fh)
+        nf = wd.never_fired([quiet_rec], tmp)
+        check("DILUTION FIRED IN W33, SO IT IS NOT CALLED UNFIRED",
+              "dilution" not in nf and "price" in nf, nf)
+        check("a firing recorded only in a backfill still counts",
+              "threshold_list" not in nf, nf)
+    real = os.path.join(os.path.dirname(os.path.abspath(__file__)), "digest")
+    check("over the weeks actually committed, every rule has fired",
+          wd.never_fired([quiet_rec], real) == [],
+          wd.never_fired([quiet_rec], real))
+    unfired = dict(quiet_rec, never_fired=["price"])
+    check("both renderings name a rule that has not",
+          "No finding on record yet from: price"
+          in dr.render_post([unfired])["description"]
+          and "- **price**" in dr.render_markdown([unfired]))
+
+    print("\nCOMMENT LETTERS ARE NOT COUNTED, AND THE READER IS TOLD")
+    check("no contributor claims to have looked for a letter",
+          "comment_letters" not in quiet_rec["contributors"])
+    check("the post and the file both say they are not covered",
+          "letters not covered" in dr.render_post([quiet_rec])["footer"]["text"]
+          and "### Not covered by this digest" in dr.render_markdown([quiet_rec]))
+
+    print("\nTHE WORST WEEK STILL FITS DISCORD")
+    # Everything at once: every company moving, listed and diluting, prices
+    # stopped on eight, sources partly read. Findings must give way, and the
+    # caveats must not.
+    ctx = threshold_ctx("ReadTimeout")
+    for n, t in enumerate(wd.TICKERS):
+        rows = ctx["bars"].data[t]
+        ctx["bars"].data[t] = (rows[:-5]
+                               + [(d, 1000.0 + n, 900_000.0)
+                                  for d, *_ in rows[-5:]])
+        if n < 8:
+            ctx["bars"].data[t] = ctx["bars"].data[t][:-1 - n]
+        for h in ctx["threshold"].data["by_day"].values():
+            h[t] = "x"
+        for d in wk_days:
+            ctx["short_volume"].data[t][d.isoformat()] = [90_000, 100_000]
+        ctx["dilution"].data[t]["rows"].append(
+            ("2026-12-10", 250_000_000, "10-Q", "2026-12-15"))
+        ctx["filings"].data[t] = [mkfiling("424B5", "2026-12-15"),
+                                  mkfiling("SCHEDULE 13D", "2026-12-15")]
+    ctx["ftd"].gaps = [(None, "period 2026-09a (ReadTimeout)")]
+    ctx["ftd"].settle(True)
+    recs, post, page = digest(ctx, weeks=4)
+    check("description, fields, total and the 28-character ceiling all hold",
+          dr.check_post(post) == [], dr.check_post(post))
+    check("what did not fit is counted, and every caveat survives",
+          "more did not fit this post" in post["description"]
+          and "2026-12-17 (ReadTimeout)" in post["description"]
+          and "period 2026-09a (ReadTimeout)" in post["description"]
+          and "**" + wd.TICKERS[0] + "** no new price"
+          in post["description"],
+          len(post["description"]))
+
+    print("\nTHE WORKFLOW COMMITS WHATEVER IT POSTED")
+    # The step's own `if:`, read out of digest.yml and evaluated, so the check
+    # follows the file rather than a copy of it.
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, ".github", "workflows", "digest.yml"),
+              encoding="utf-8") as fh:
+        steps = re.split(r"\n      - ", fh.read())
+
+    def step(name):
+        return next(s for s in steps if s.startswith(f"name: {name}\n"))
+
+    def runs(name, event, **inputs):
+        cond = re.search(r"\n        if: (?:>-\n)?(.*?)\n        (?:run|env):",
+                         step(name), re.S).group(1)
+        expr = " ".join(cond.split())
+        for a, b in (("&&", " and "), ("||", " or "), ("!inputs", " not inputs"),
+                     ("always()", "True"), ("github.event_name", "event")):
+            expr = expr.replace(a, b)
+        given = types.SimpleNamespace(**{"dry_run": None, "render": "",
+                                         "backfill": "", **inputs})
+        return bool(eval(expr, {"event": event, "inputs": given}))
+
+    dispatch = "workflow_dispatch"
+    check("A LIVE DISPATCH COMMITS, or the next run posts the week again",
+          runs("Commit the week", dispatch, dry_run=False, backfill="0"))
+    check("a scheduled run commits", runs("Commit the week", "schedule"))
+    check("a dry run does not",
+          not runs("Commit the week", dispatch, dry_run=True, backfill="0"))
+    check("nor a backfill or a render, even with dry_run off",
+          not runs("Commit the week", dispatch, dry_run=False, backfill="10")
+          and not runs("Commit the week", dispatch, dry_run=False,
+                       backfill="0", render="2026-W50"))
+    check("it never commits after a step that did not run",
+          all(runs("Produce the week", e, **i)
+              for e in ("schedule", dispatch)
+              for i in ({"dry_run": False, "backfill": b, "render": r}
+                        for b in ("0", "", "10") for r in ("", "2026-W50"))
+              if runs("Commit the week", e, **i)))
+    fetch_at = step("Commit the week").index("git fetch")
+    check("a failed fetch retries instead of ending the step",
+          re.search(r"if ! git fetch[^\n]*; then\n[^\n]*echo[^\n]*\n\s+sleep"
+                    r"[^\n]*\n\s+continue\n\s+fi", step("Commit the week"))
+          is not None, step("Commit the week")[fetch_at - 5:fetch_at + 60])
 
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")

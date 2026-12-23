@@ -128,31 +128,38 @@ def sec_get(url):
     return r.json()
 
 
+def filed_rows(cik, concepts=CONCEPTS):
+    """[(as_of, shares, form, filed)] in the API's order, plus the concept used.
+
+    Every row the filer reported, dates as ISO strings. weekly_digest.py reads
+    this rather than observations(), which keeps one row per as-of date and so
+    cannot say what was public on a given day.
+    """
+    for taxonomy, tag in concepts:
+        payload = sec_get(CONCEPT_URL.format(cik=cik, taxonomy=taxonomy, tag=tag))
+        if not payload:
+            continue
+        rows = [(r["end"], int(r["val"]), r.get("form", ""), r.get("filed", ""))
+                for r in payload.get("units", {}).get("shares", [])
+                if r.get("end") and r.get("val") is not None]
+        if rows:
+            return rows, f"{taxonomy}:{tag}"
+    return [], None
+
+
 def observations(cik):
     """[(as_of date, shares, form)] oldest first, plus the concept used.
 
     One observation per as-of date, preferring the most recently FILED value so
     an amended filing supersedes the original rather than sitting beside it.
     """
-    for taxonomy, tag in CONCEPTS:
-        payload = sec_get(CONCEPT_URL.format(cik=cik, taxonomy=taxonomy, tag=tag))
-        if not payload:
-            continue
-        rows = payload.get("units", {}).get("shares", [])
-        if not rows:
-            continue
-        best = {}
-        for r in rows:
-            end, val, filed = r.get("end"), r.get("val"), r.get("filed", "")
-            if not end or val is None:
-                continue
-            if end not in best or filed > best[end][2]:
-                best[end] = (end, val, filed, r.get("form", ""))
-        series = [(date.fromisoformat(e), int(v), f)
-                  for e, v, _, f in sorted(best.values())]
-        if series:
-            return series, f"{taxonomy}:{tag}"
-    return [], None
+    rows, concept = filed_rows(cik)
+    best = {}
+    for end, val, form, filed in rows:
+        if end not in best or filed > best[end][2]:
+            best[end] = (end, val, filed, form)
+    return [(date.fromisoformat(e), v, f)
+            for e, v, _, f in sorted(best.values())], concept
 
 
 # A period average, NEVER used as a share count. It is fetched only as a
