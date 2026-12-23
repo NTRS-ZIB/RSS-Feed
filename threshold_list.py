@@ -116,29 +116,44 @@ def canonical(symbol):
     return None
 
 
+class SourceFault(Exception):
+    """The host failed to answer. Not the same as answering "no file"."""
+
+
 def fetch_file(day):
-    """Raw text for a settlement day, or None if there is no file."""
+    """Raw text for a settlement day, or None if there is no file.
+
+    Raises SourceFault when the host failed on a day whose file is due: a past
+    weekday. Read as "no file", an outage sent the caller back to an older
+    list. A weekend has no file, and today's is not published until late
+    tonight, so a fault on either says nothing worth stopping for.
+    """
+    due = day.weekday() < 5 and day < date.today()
     url = FILE_URL.format(stamp=day.strftime("%Y%m%d"))
     try:
         r = requests.get(url, headers=HEADERS, timeout=(10, 30))
     except requests.RequestException as e:
         print(f"  {day}: {type(e).__name__}")
+        if due:
+            raise SourceFault(f"{day}: {type(e).__name__}") from e
         return None
     if r.status_code == 404:
-        return None                      # non-settlement day, expected
+        return None                      # an explicit "no such file"
     if r.status_code != 200:
         print(f"  {day}: HTTP {r.status_code}")
+        if due:
+            raise SourceFault(f"{day}: HTTP {r.status_code}")
         return None
     text = r.text
     # A valid file starts with the pipe-delimited header row. Nasdaq serves a
-    # placeholder page rather than a 404 for a date that has not published
-    # yet, so the status code alone cannot be trusted — same shape as Stooq's
-    # HTTP 200 error body.
+    # placeholder page rather than a 404 for every date without a file, one
+    # not published yet and a weekend or holiday alike, so the status code
+    # alone cannot be trusted. Same shape as Stooq's HTTP 200 error body.
     if "Symbol" not in text.split("\n", 1)[0]:
         if day >= date.today():
             print(f"  {day}: not published yet, falling back")
         else:
-            print(f"  {day}: unexpected content, not a threshold file")
+            print(f"  {day}: no threshold file (holiday, or late)")
         return None
     return text
 
@@ -186,13 +201,18 @@ def latest_file():
 def count_run(symbol, latest_day):
     """Consecutive published files, ending at latest_day, listing this security.
 
-    A missing file is a weekend or holiday, not a break in the run.
+    A missing file is a weekend or holiday, not a break in the run. An
+    unreadable one is passed over too: the count is context on a post, and
+    must not be what stops it.
     """
     run, checked, back = 1, 0, 1
     while checked < RUN_LOOKBACK_FILES and back < RUN_LOOKBACK_FILES * 2:
         day = latest_day - timedelta(days=back)
         back += 1
-        text = fetch_file(day)
+        try:
+            text = fetch_file(day)
+        except SourceFault:
+            continue
         if text is None:
             continue
         checked += 1
@@ -271,7 +291,11 @@ def main():
         sys.exit("No webhook set (WEBHOOK_URL_ALERTS or WEBHOOK_URL_MARKET).")
 
     print("Fetching Nasdaq threshold list...")
-    day, found, all_flagged = latest_file()
+    try:
+        day, found, all_flagged = latest_file()
+    except SourceFault as e:
+        sys.exit(f"Could not read a list that is due ({e}). Not falling back "
+                 f"to an older one; nothing posted or saved.")
     if day is None:
         sys.exit(f"No threshold file found in the last {MAX_DAYS_BACK} days. "
                  f"Check the URL pattern is still current.")
@@ -300,6 +324,11 @@ def main():
     # watchlist company appears it would post an addition every single day.
     had_state = STATE_FILE.exists()
     state = load_state()
+    # An older list than the one already compared would undo that comparison:
+    # a false REMOVED tonight and a second ADDED tomorrow.
+    if day.isoformat() < (state.get("last_date") or ""):
+        sys.exit(f"The newest readable list, {day}, is older than the last one "
+                 f"processed, {state['last_date']}. Nothing posted or saved.")
     previous = set(state.get("on_list") or [])
     # A COMPANY ALREADY ON THE LIST WHEN IT JOINS THE ROSTER IS NOT AN
     # ADDITION. It was listed before anyone here was looking, so reporting it

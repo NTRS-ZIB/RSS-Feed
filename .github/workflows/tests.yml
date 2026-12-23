@@ -130,6 +130,12 @@ jobs:
         run: python -u test_weekly_digest.py
       - name: regsho_volume
         run: python -u test_regsho_volume.py
+      - name: dilution
+        run: python -u test_dilution.py
+      - name: threshold_list
+        run: python -u test_threshold_list.py
+      - name: ftd_monitor
+        run: python -u test_ftd_monitor.py
       - name: earnings_dates
         run: python -u test_earnings_dates.py
       - name: probe_body_dates
