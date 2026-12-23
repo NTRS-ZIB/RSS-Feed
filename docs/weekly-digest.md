@@ -262,7 +262,7 @@ sides were inflated.
 reproduces the stored level and week median in 437 of 437 ticker-weeks, and the
 corrected one changes 32 verdicts: 18 published as notable that should not have
 been, 14 missed. Three published convergences lose their third family: APLD in
-W44, WULF in W45 and ABTC in W49. None is gained.
+W44, WULF in W45 and ABTC in W49. One is gained: NUAI in W45.
 
 **The published files are not rewritten**, because a week file is the record of
 what was asserted. No live comparison reads them: `produce()` re-derives the
@@ -273,9 +273,11 @@ two different measures.
 
 Two limits. The four-week table that stood here until 2026-12-22 (12, 8, 9, 12
 / 4, 4, 3, 3 / 3, 2, 2, 1) could not be reproduced on either arithmetic, so the
-ten-week window, which reproduces exactly at 35, replaced it. And the
-convergence threshold and pair table above were measured on the old ratios and
-have not been re-run, since that needs the Alpaca and EDGAR credentials.
+ten-week window, which reproduces exactly at 35, replaced it. The
+`CONVERGENCE_THRESHOLD` of 3 and the co-occurrence table below were also set on
+inflated short volume. A `backfill=10` run on each arithmetic (W42-W51,
+2026-12-22) gives 20 convergences old and 18 corrected, so 3 stands. The
+co-occurrence table itself has not been redone.
 
 ## Filings: presence is useless, and the item-code route is rare
 
