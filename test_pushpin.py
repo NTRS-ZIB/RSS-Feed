@@ -53,6 +53,9 @@ def check(name, ok, detail=""):
 NOW = datetime(2026, 9, 5, 12, 0, 0, tzinfo=timezone.utc)
 CUTOFF = NOW - timedelta(days=31)
 pushpin.HASH_KEY = "k" * 64
+# Every state fixture carries it, or the key check would halt first and mask
+# the guard the fixture is for.
+KEY = '"key": "%s", ' % pushpin.hide("key-check")
 
 
 def mid_for_age(days):
@@ -205,7 +208,7 @@ def state_file():
               pushpin.load_state() == {"protected": [], "condemned": {}})
 
         pushpin.STATE_FILE.write_text(
-            '{"protected": ["%s"], "condemned": {}}' % ("ab" * 8))
+            '{' + KEY + '"protected": ["%s"], "condemned": {}}' % ("ab" * 8))
         check("a well-formed file loads",
               pushpin.load_state()["protected"] == ["ab" * 8])
 
@@ -213,15 +216,15 @@ def state_file():
         check("invalid JSON halts",
               raises_halt(pushpin.load_state))
 
-        pushpin.STATE_FILE.write_text('{"condemned": {}}')
+        pushpin.STATE_FILE.write_text('{' + KEY + '"condemned": {}}')
         check("A MISSING protected KEY HALTS", raises_halt(pushpin.load_state),
               "it must never degrade to an empty keep-set")
 
-        pushpin.STATE_FILE.write_text('{"protected": null, "condemned": {}}')
+        pushpin.STATE_FILE.write_text('{' + KEY + '"protected": null, "condemned": {}}')
         check("a null protected halts", raises_halt(pushpin.load_state))
 
         pushpin.STATE_FILE.write_text(
-            '{"protected": ["%s"]}' % ("ab" * 8))
+            '{' + KEY + '"protected": ["%s"]}' % ("ab" * 8))
         check("a missing condemned is tolerated",
               pushpin.load_state()["protected"] == ["ab" * 8],
               "losing it only re-condemns, which destroys nothing")
@@ -651,6 +654,61 @@ def whole_runs():
         check("NO RE-READ MEANS NO DELETE, even when the store says unmarked",
               d.deleted == [] and waiting() == 2)
 
+        d = Discord(aged(2, start=60, reactions=pin))
+        pushpin.STATE_FILE.unlink()
+        run(d)
+        was_key = pushpin.HASH_KEY
+        pushpin.HASH_KEY = "z" * 64
+        _, halt = run(d)
+        pushpin.HASH_KEY = was_key
+        check("A CHANGED HASH KEY HALTS", halt and "Restore the key" in halt,
+              "otherwise every latch silently stops matching")
+
+        rows = aged(12)
+        d = Discord(rows)
+        ready(d)
+        stuck = [m["id"] for m in rows[:10]]
+        d.refuse = lambda m, p: (500, {}) if "/reactions/" in p \
+            and any(i in p for i in stuck) else None
+        _, halt = run(d)
+        check("ten in a row halts even at the end of the list",
+              halt and d.deleted == [])
+        waited()
+        run(d)
+        check("AND THE SAME TEN DO NOT BLOCK THE NEXT RUN",
+              d.deleted == [m["id"] for m in rows[10:]], str(len(d.deleted)))
+
+        # The real call(), with a clock that only sleeping moves.
+        clock, log = [1000.0], []
+
+        class Spent:
+            status_code = 200
+            headers = {"X-RateLimit-Remaining": "0",
+                       "X-RateLimit-Reset-After": "20"}
+
+            @staticmethod
+            def json():
+                return {}
+
+        was = (pushpin.requests.request, pushpin.time.sleep,
+               pushpin.time.monotonic, pushpin.not_before)
+        try:
+            pushpin.not_before = 0.0
+            pushpin.requests.request = \
+                lambda m, url, **k: log.append((m, clock[0])) or Spent()
+            pushpin.time.sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+            pushpin.time.monotonic = lambda: clock[0]
+            orig["call"]("GET", "/a")
+            orig["call"]("DELETE", "/a", retry=False)
+            orig["call"]("GET", "/b")
+        finally:
+            (pushpin.requests.request, pushpin.time.sleep,
+             pushpin.time.monotonic, pushpin.not_before) = was
+        check("NO PAUSE FALLS BETWEEN THE LAST CHECK AND THE DELETE",
+              log[1][1] == log[0][1], str(log))
+        check("and the pause is still served before the next request",
+              log[2][1] - log[1][1] >= 20)
+
         # A 429 on the delete, through the real call(): the message is marked
         # during the wait, and the same DELETE must not simply be sent again.
         sent = []
@@ -719,17 +777,17 @@ def whole_runs():
 
         good = pushpin.hide("1")
         pushpin.STATE_FILE.write_text(
-            '{"protected": ["%s"], "condemned": {}, "protected": []}' % good)
+            '{' + KEY + '"protected": ["%s"], "condemned": {}, "protected": []}' % good)
         check("A DUPLICATED protected KEY HALTS", raises_halt(pushpin.load_state),
               "json keeps the last one, which here is the empty one")
         pushpin.STATE_FILE.write_text(json.dumps(
-            {"protected": [good, rows[0]["id"]], "condemned": {}}))
+            {"key": pushpin.hide("key-check"), "protected": [good, rows[0]["id"]], "condemned": {}}))
         check("a raw id in protected halts, because it would protect nothing",
               raises_halt(pushpin.load_state))
 
         pushpin.STATE_FILE.write_text(json.dumps(
-            {"protected": [], "condemned": {"not a date": ["x"],
-                                            "2020-01-01T00:00:00": ["y"]}}))
+            {"key": pushpin.hide("key-check"), "protected": [],
+             "condemned": {"not a date": ["x"], "2020-01-01T00:00:00": ["y"]}}))
         check("an unreadable stamp is dropped, so its messages wait again",
               pushpin.load_state()["condemned"] == {})
     finally:
@@ -824,7 +882,7 @@ MUTATIONS = [
      "        ripe = ripe[:MAX_DELETES]",
      "        pass"),
     ("newest go first",
-     "    ripe.sort(key=int)",
+     "    ripe.sort(key=lambda mid: (condemned[hide(mid)], int(mid)))",
      "    ripe.sort(key=int, reverse=True)"),
     ("the time budget is ignored",
      "        if time.monotonic() >= stop_at:",
@@ -852,12 +910,30 @@ MUTATIONS = [
     ("a protected entry that is no hash passes",
      '    if not all(isinstance(k, str) and re.fullmatch("[0-9a-f]{16}", k)\n               for k in data["protected"]):',
      "    if False:"),
+    ("a changed hash key is tolerated",
+     '    if data.get("key") != hide("key-check"):',
+     "    if False:"),
+    ("an unanswered message keeps its place at the front",
+     """            failures += 1
+            condemned[key] = stamp
+            continue""",
+     """            failures += 1
+            continue"""),
+    ("the delete waits out the pause owed to the check before it",
+     "        if retry:\n            time.sleep(",
+     "        if True:\n            time.sleep("),
+    ("no pause is served at all",
+     "        not_before = max(not_before, time.monotonic() + pause)",
+     "        pass"),
     ("a missing hash key is tolerated",
      "    if len(HASH_KEY) < 32:",
      "    if False:"),
     ("an outage is asked about forever",
-     "        if failures >= MAX_CONSECUTIVE_FAILURES:",
-     "        if False:"),
+     "        if failures >= MAX_CONSECUTIVE_FAILURES:\n            break",
+     "        if False:\n            break"),
+    ("an outage ends green",
+     "    if failures >= MAX_CONSECUTIVE_FAILURES:\n        raise",
+     "    if False:\n        raise"),
     ("refused deletes are not counted as failures",
      """leaving condemned")
             failures += 1""",

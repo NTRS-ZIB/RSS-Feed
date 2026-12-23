@@ -164,6 +164,9 @@ REACTION_CAP = 20
 # counted against the runner's IP rather than the token).
 PACE = 0.35
 
+# The earliest moment (time.monotonic) the next request may go out.
+not_before = 0.0
+
 
 # --------------------------------------------------------------------- HTTP
 
@@ -174,13 +177,19 @@ def call(method, path, retry=True, **kw):
 
     retry=False still waits out a 429 but hands it back instead of asking
     again. A DELETE uses it: by the end of the wait the checks that authorised
-    it are stale, and somebody may have marked the message meanwhile.
+    it are stale, and somebody may have marked the message meanwhile. For the
+    same reason it goes out at once, without the pause owed to the request
+    before it. The pause is owed BEFORE the next request and never taken after
+    an answer, because an answer that has been slept on is an old one.
 
     NEVER retries 401 or 403: both count toward the per-IP invalid-request
     ceiling, and neither becomes true by being asked again.
     """
+    global not_before
     url = API + path
     for attempt in range(3):
+        if retry:
+            time.sleep(max(0.0, not_before - time.monotonic()))
         try:
             r = requests.request(
                 method,
@@ -208,15 +217,14 @@ def call(method, path, retry=True, **kw):
 
         # Proactive pacing off Discord's own headers, which is the only pacing
         # it endorses. Falls back to PACE when the headers are absent.
-        remaining = r.headers.get("X-RateLimit-Remaining")
-        reset_after = r.headers.get("X-RateLimit-Reset-After")
-        if remaining == "0" and reset_after:
+        pause = PACE
+        if r.headers.get("X-RateLimit-Remaining") == "0":
             try:
-                time.sleep(min(float(reset_after) + 0.1, 60.0))
-            except ValueError:
-                time.sleep(PACE)
-        else:
-            time.sleep(PACE)
+                pause = min(float(r.headers["X-RateLimit-Reset-After"]) + 0.1,
+                            60.0)
+            except (KeyError, ValueError):
+                pass
+        not_before = max(not_before, time.monotonic() + pause)
 
         if r.status_code == 204:
             return 204, {}
@@ -451,6 +459,9 @@ def load_state():
         raise Halt("pushpin_state.json has a `protected` entry that is not one "
                    "of our hashes, so it protects nothing. To keep a message, "
                    "react to it with the pushpin.")
+    if data.get("key") != hide("key-check"):
+        raise Halt("PUSHPIN_HASH_KEY is not the key pushpin_state.json was "
+                   "written with, so no latch would match. Restore the key.")
     groups = data.get("condemned")
     condemned = {}
     for stamp, ids in (groups.items() if isinstance(groups, dict) else ()):
@@ -484,7 +495,8 @@ def persist(protected, condemned):
     groups = {}
     for key in sorted(condemned):
         groups.setdefault(condemned[key], []).append(key)
-    save_state({"protected": sorted(protected), "condemned": groups})
+    save_state({"key": hide("key-check"), "protected": sorted(protected),
+                "condemned": groups})
 
 
 # ---------------------------------------------------------------- PREFLIGHT
@@ -898,11 +910,14 @@ def main():
         ids[key] for key, when in condemned.items()
         if now - datetime.fromisoformat(when) >= timedelta(hours=CONDEMN_HOURS)
     ]
-    # key=int, not a bare sort. Snowflakes are STRINGS, and a lexicographic
+    # Oldest first within a stamp, and an unanswered message gets a new stamp
+    # below, so ten that never answer go to the back instead of stopping every
+    # run at the same place.
+    # int, not a bare sort. Snowflakes are STRINGS, and a lexicographic
     # sort orders "999..." (18 digits) after "1545..." (19 digits), which is
     # backwards. Harmless today because ids in one channel share a length, and
     # silently wrong the day they do not.
-    ripe.sort(key=int)  # oldest first, so a truncated run makes real progress
+    ripe.sort(key=lambda mid: (condemned[hide(mid)], int(mid)))
     print(f"  {len(ripe)} have served the {CONDEMN_HOURS}h condemned period")
     if len(ripe) > MAX_DELETES:
         print(f"  this run takes the oldest {MAX_DELETES}; the rest wait")
@@ -968,9 +983,7 @@ def main():
                   f"next run")
             break
         if failures >= MAX_CONSECUTIVE_FAILURES:
-            persist(protected, condemned)
-            raise Halt(f"{failures} messages in a row went unanswered, after "
-                       f"{deleted} deleted. Everything left is still waiting.")
+            break
         key = hide(mid)
         # BOTH RE-CONFIRMED IMMEDIATELY BEFORE THE CALL, not once per sweep. The
         # reaction store goes first because it is the slow one, about three
@@ -1008,6 +1021,7 @@ def main():
             # Left condemned, re-confirmed next run at no cost.
             unknown += 1
             failures += 1
+            condemned[key] = stamp
             continue
 
         # Only ever the message route. A thread shares its starter message's
@@ -1039,8 +1053,12 @@ def main():
             code = body.get("code") if isinstance(body, dict) else None
             print(f"    unexpected HTTP {st} code {code}; leaving condemned")
             failures += 1
+            condemned[key] = stamp
 
     persist(protected, condemned)
+    if failures >= MAX_CONSECUTIVE_FAILURES:
+        raise Halt(f"{failures} messages in a row went unanswered, after "
+                   f"{deleted} deleted. Everything left is still waiting.")
 
     print(f"\ndeleted {deleted}, rescued {rescued}, unknown {unknown}, "
           f"{len(condemned)} still pending, {len(protected)} latched")

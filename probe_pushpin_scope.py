@@ -280,7 +280,7 @@ def main():
             need = VIEW_CHANNEL | READ_MESSAGE_HISTORY | MANAGE_MESSAGES
             if perms & need != need:
                 failures.append(
-                    f"the target channel #{name} is missing one of the three "
+                    f"the target channel is missing one of the three "
                     f"permissions: {describe(perms)}. Pushpin cannot work."
                 )
         elif view:
@@ -496,7 +496,7 @@ def main():
         r = marker_reaction(oldest)
         det = r.get("count_details") or {}
         age = (datetime.now(timezone.utc) - snowflake_time(oldest["id"])).days
-        print(f"                   oldest marked message: {age}d old, "
+        print(f"                   oldest marked message: "
               f"count={r.get('count')} normal={det.get('normal')} "
               f"burst={det.get('burst')}")
 
