@@ -23,6 +23,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -35,6 +36,7 @@ API = "https://discord.com/api/v10"
 
 TOKEN = os.environ.get("DISCORD_BOT_TOKEN", "")
 CHANNEL_ID = os.environ.get("PUSHPIN_CHANNEL_ID", "")
+HASH_KEY = os.environ.get("PUSHPIN_HASH_KEY", "")
 OPS_WEBHOOK = os.environ.get("WEBHOOK_URL_OPS", "")
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
 
@@ -166,9 +168,13 @@ PACE = 0.35
 # --------------------------------------------------------------------- HTTP
 
 
-def call(method, path, **kw):
+def call(method, path, retry=True, **kw):
     """One Discord request. Returns (status, body). Retries only on 429 and
     only as long as Discord asks.
+
+    retry=False still waits out a 429 but hands it back instead of asking
+    again. A DELETE uses it: by the end of the wait the checks that authorised
+    it are stale, and somebody may have marked the message meanwhile.
 
     NEVER retries 401 or 403: both count toward the per-IP invalid-request
     ceiling, and neither becomes true by being asked again.
@@ -196,6 +202,8 @@ def call(method, path, **kw):
             wait = min(wait + 0.5, 120.0)
             print(f"    rate limited, waiting {wait:.1f}s")
             time.sleep(wait)
+            if not retry:
+                return 429, {}
             continue
 
         # Proactive pacing off Discord's own headers, which is the only pacing
@@ -204,7 +212,7 @@ def call(method, path, **kw):
         reset_after = r.headers.get("X-RateLimit-Reset-After")
         if remaining == "0" and reset_after:
             try:
-                time.sleep(min(float(reset_after) + 0.1, 10.0))
+                time.sleep(min(float(reset_after) + 0.1, 60.0))
             except ValueError:
                 time.sleep(PACE)
         else:
@@ -236,11 +244,23 @@ def hide(mid):
     raw ids is a permanent record of when people spoke in a private channel:
     what main() refuses to print, published through the state file instead.
 
-    Keyed with the channel id, which is a secret here and never rotates. The
-    bot token would be the wrong key: rotating it would orphan every latch.
+    Keyed with a random secret used for nothing else. Not the channel id: every
+    member has it, and with it the hashes can be searched back into send times.
+    Not the bot token: rotating it would orphan every latch, and so would
+    changing this key.
     """
-    return hmac.new(CHANNEL_ID.encode(), str(mid).encode(),
+    return hmac.new(HASH_KEY.encode(), str(mid).encode(),
                     hashlib.sha256).hexdigest()[:16]
+
+
+def no_duplicate_keys(pairs):
+    """json.loads keeps the LAST of two equal keys without a word, and a
+    conflict resolved by keeping both sides produces exactly that."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        raise Halt("pushpin_state.json has a duplicate key, so a hand merge "
+                   "may have dropped latches. Restore it.")
+    return out
 
 
 def snowflake_time(mid):
@@ -419,12 +439,18 @@ def load_state():
     if not STATE_FILE.exists():
         return {"protected": [], "condemned": {}}
     try:
-        data = json.loads(STATE_FILE.read_text())
+        data = json.loads(STATE_FILE.read_text(),
+                          object_pairs_hook=no_duplicate_keys)
     except json.JSONDecodeError:
         raise Halt("pushpin_state.json is not valid JSON")
     if not isinstance(data, dict) or not isinstance(data.get("protected"), list):
         raise Halt("pushpin_state.json has no readable `protected` list. "
                    "Refusing to run with an empty keep-set.")
+    if not all(isinstance(k, str) and re.fullmatch("[0-9a-f]{16}", k)
+               for k in data["protected"]):
+        raise Halt("pushpin_state.json has a `protected` entry that is not one "
+                   "of our hashes, so it protects nothing. To keep a message, "
+                   "react to it with the pushpin.")
     groups = data.get("condemned")
     condemned = {}
     for stamp, ids in (groups.items() if isinstance(groups, dict) else ()):
@@ -470,6 +496,9 @@ def preflight():
     back to an empty set would silently unprotect every pinned message."""
     if not TOKEN:
         raise Halt("DISCORD_BOT_TOKEN is not set")
+    if len(HASH_KEY) < 32:
+        raise Halt("PUSHPIN_HASH_KEY is missing or short. Without it the state "
+                   "file would publish when each message was sent.")
     if not CHANNEL_ID.isdigit():
         # Snowflakes serialise as JSON strings. "123" == 123 is silently False
         # in Python, and an int channel id would match nothing.
@@ -485,7 +514,8 @@ def preflight():
 
     assert_manage_messages(channel)
     pins = fetch_pins()
-    print(f"  channel #{channel.get('name')}, {len(pins)} pinned")
+    # Not the channel name: this log is public.
+    print(f"  target channel ok, {len(pins)} pinned")
     return pins
 
 
@@ -686,7 +716,8 @@ def classify(msg, pins, protected, cutoff):
 
 
 def recheck(mid, pins, protected, cutoff):
-    """'delete', 'keep', 'gone' or 'unknown', from the message as it is NOW.
+    """(verdict, reason) from the message as it is NOW. The verdict is
+    'delete', 'keep', 'gone' or 'unknown'.
 
     The snapshot can be hours old by the time a long run reaches a message.
     marker_state() catches a pushpin added since; nothing else caught a PIN or
@@ -695,12 +726,12 @@ def recheck(mid, pins, protected, cutoff):
     st, body = call("GET", f"/channels/{CHANNEL_ID}/messages/{mid}")
     code = body.get("code") if isinstance(body, dict) else None
     if st == 404 and code == UNKNOWN_MESSAGE:
-        return "gone"
+        return "gone", ""
     if st != 200 or not isinstance(body, dict) or body.get("id") != mid \
             or body.get("channel_id") != CHANNEL_ID:
         print(f"    message re-read HTTP {st} code {code}; unknown, keeping")
-        return "unknown"
-    return classify(body, pins, protected, cutoff)[0]
+        return "unknown", ""
+    return classify(body, pins, protected, cutoff)
 
 
 # ------------------------------------------------------------------- REPORT
@@ -802,7 +833,8 @@ def main():
     # removed everyone's mark) cannot expose it on a later run.
     protected |= {hide(mid) for mid in newly_marked}
     if newly_marked:
-        print(f"\n  latched {len(newly_marked)} newly marked message(s)")
+        print(f"\n  {'would latch' if DRY_RUN else 'latched'} "
+              f"{len(newly_marked)} marked message(s)")
     # PERSISTED HERE, before the webhook halt, before the cap halt, and before
     # any delete. See persist(). Everything after this line can fail without
     # losing a keep-fact this run measured.
@@ -940,17 +972,19 @@ def main():
             raise Halt(f"{failures} messages in a row went unanswered, after "
                        f"{deleted} deleted. Everything left is still waiting.")
         key = hide(mid)
-        # RE-CONFIRMED IMMEDIATELY BEFORE THE CALL, not once per sweep. The
-        # mark, a pin or a thread can land between the snapshot and this line.
-        now_is = recheck(mid, pins, protected, cutoff)
-        if now_is == "gone":
+        # BOTH RE-CONFIRMED IMMEDIATELY BEFORE THE CALL, not once per sweep. The
+        # reaction store goes first because it is the slow one, about three
+        # seconds; the re-read sees a mark, a pin and a thread, so it goes last.
+        state_of = marker_state(mid)
+        verdict, reason = recheck(mid, pins, protected, cutoff)
+
+        if verdict == "gone":
             condemned.pop(key, None)
             failures = 0
             continue
-        state_of = marker_state(mid) if now_is != "unknown" else "unknown"
 
-        if state_of == "present":
-            # Measured, so it earns a permanent record.
+        if state_of == "present" or reason == "marked":
+            # EITHER store seeing the mark earns the permanent record.
             protected.add(key)
             condemned.pop(key, None)
             rescued += 1
@@ -961,26 +995,27 @@ def main():
             persist(protected, condemned)
             continue
 
-        if state_of == "unknown":
+        if verdict == "keep":
+            # Pinned or threaded since the snapshot. Released, so it serves the
+            # whole wait again if that is ever undone.
+            condemned.pop(key, None)
+            rescued += 1
+            failures = 0
+            continue
+
+        if state_of != "absent" or verdict != "delete":
             # NOT latched. The run did not measure a mark, it failed to ask.
             # Left condemned, re-confirmed next run at no cost.
             unknown += 1
             failures += 1
             continue
 
-        if now_is != "delete":
-            # Pinned, threaded or marked since the snapshot. Released, so it
-            # serves the whole wait again if that is ever undone.
-            condemned.pop(key, None)
-            rescued += 1
-            failures = 0
-            continue
-
         # Only ever the message route. A thread shares its starter message's
         # id, so the same snowflake is valid on DELETE /channels/{id}, which
         # removes the thread and everything in it and cannot be restored by
         # anyone, including Discord Support. No code path here builds that URL.
-        st, body = call("DELETE", f"/channels/{CHANNEL_ID}/messages/{mid}")
+        st, body = call("DELETE", f"/channels/{CHANNEL_ID}/messages/{mid}",
+                        retry=False)
         if st in (204, 200):
             deleted += 1
             failures = 0

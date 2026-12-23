@@ -192,7 +192,7 @@ def main():
     if st != 200:
         sys.exit(f"GET /users/@me returned {st}. The token is wrong or revoked.")
     my_id = me["id"]
-    print(f"  bot            {me.get('username')}  id {my_id}")
+    print("  bot            identified (no ids or names: this log is public)")
 
     # The guild id is derived from the channel rather than configured, so
     # there is one fewer secret to keep in step with reality.
@@ -204,8 +204,7 @@ def main():
             f"so the overwrite granting VIEW_CHANNEL is missing."
         )
     guild_id = target.get("guild_id")
-    print(f"  target channel #{target.get('name')}  type {target.get('type')}")
-    print(f"  guild          {guild_id}")
+    print(f"  target channel type {target.get('type')}")
 
     if target.get("type") != GUILD_TEXT:
         failures.append(
@@ -277,7 +276,7 @@ def main():
         manage = bool(perms & MANAGE_MESSAGES)
 
         if cid == CHANNEL_ID:
-            print(f"  TARGET  #{name}: {describe(perms)}")
+            print(f"  TARGET  {describe(perms)}")
             need = VIEW_CHANNEL | READ_MESSAGE_HISTORY | MANAGE_MESSAGES
             if perms & need != need:
                 failures.append(

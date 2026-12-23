@@ -44,6 +44,18 @@ jobs:
   sweep:
     runs-on: ubuntu-latest
     steps:
+      - name: Refuse a live run off main
+        # State is read from and pushed to the branch a run is on. A branch cut
+        # earlier holds stamps that have already served their wait and lacks
+        # every latch main has recorded since, so a live run there would delete
+        # a message main protects. Practice runs are fine anywhere.
+        env:
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'true' || inputs.dry_run }}
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" && "$DRY_RUN" != "true" ]]; then
+            echo "A live run is only allowed on main, not $GITHUB_REF." >&2
+            exit 1
+          fi
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
@@ -84,6 +96,7 @@ jobs:
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           PUSHPIN_CHANNEL_ID: ${{ secrets.PUSHPIN_CHANNEL_ID }}
+          PUSHPIN_HASH_KEY: ${{ secrets.PUSHPIN_HASH_KEY }}
           # Infrastructure noise belongs in ops, not in a market channel.
           WEBHOOK_URL_OPS: ${{ secrets.WEBHOOK_URL_OPS }}
           # ============================================================

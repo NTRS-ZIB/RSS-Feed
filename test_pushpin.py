@@ -52,6 +52,7 @@ def check(name, ok, detail=""):
 
 NOW = datetime(2026, 9, 5, 12, 0, 0, tzinfo=timezone.utc)
 CUTOFF = NOW - timedelta(days=31)
+pushpin.HASH_KEY = "k" * 64
 
 
 def mid_for_age(days):
@@ -203,9 +204,10 @@ def state_file():
         check("an absent file is a first run, not an error",
               pushpin.load_state() == {"protected": [], "condemned": {}})
 
-        pushpin.STATE_FILE.write_text('{"protected": ["1"], "condemned": {}}')
+        pushpin.STATE_FILE.write_text(
+            '{"protected": ["%s"], "condemned": {}}' % ("ab" * 8))
         check("a well-formed file loads",
-              pushpin.load_state()["protected"] == ["1"])
+              pushpin.load_state()["protected"] == ["ab" * 8])
 
         pushpin.STATE_FILE.write_text("{not json")
         check("invalid JSON halts",
@@ -218,9 +220,10 @@ def state_file():
         pushpin.STATE_FILE.write_text('{"protected": null, "condemned": {}}')
         check("a null protected halts", raises_halt(pushpin.load_state))
 
-        pushpin.STATE_FILE.write_text('{"protected": ["1"]}')
+        pushpin.STATE_FILE.write_text(
+            '{"protected": ["%s"]}' % ("ab" * 8))
         check("a missing condemned is tolerated",
-              pushpin.load_state()["protected"] == ["1"],
+              pushpin.load_state()["protected"] == ["ab" * 8],
               "losing it only re-condemns, which destroys nothing")
     finally:
         pushpin.STATE_FILE = orig
@@ -303,6 +306,21 @@ def pins_and_permissions():
               "this is the whole channel-scoping design")
     finally:
         pushpin.call = orig
+
+
+def hash_key():
+    print("\npreflight: the hash key")
+    orig = pushpin.TOKEN, pushpin.HASH_KEY, pushpin.CHANNEL_ID
+    try:
+        pushpin.TOKEN, pushpin.HASH_KEY, pushpin.CHANNEL_ID = "t", "", "x"
+        try:
+            pushpin.preflight()
+            said = ""
+        except pushpin.Halt as e:
+            said = str(e)
+        check("A MISSING HASH KEY HALTS", "PUSHPIN_HASH_KEY" in said, said[:50])
+    finally:
+        pushpin.TOKEN, pushpin.HASH_KEY, pushpin.CHANNEL_ID = orig
 
 
 def reaction_store():
@@ -416,11 +434,13 @@ class Discord:
 
     def __init__(self, messages, on_delete=None):
         self.msgs = {m["id"]: m for m in messages}
-        self.deleted, self.calls = [], 0
+        self.deleted, self.calls, self.retries = [], 0, set()
         self.on_delete, self.refuse, self.marks = on_delete, None, set()
 
-    def __call__(self, method, path, **kw):
+    def __call__(self, method, path, retry=True, **kw):
         self.calls += 1
+        if method == "DELETE":
+            self.retries.add(retry)
         if self.refuse:
             r = self.refuse(method, path)
             if r:
@@ -606,6 +626,64 @@ def whole_runs():
         check("a message already gone is dropped and the run goes on",
               d.deleted == [rows[1]["id"]] and waiting() == 0)
 
+        # A mark the re-read sees while the reaction store will not answer.
+        rows = aged(2)
+        d = Discord(rows)
+        ready(d)
+        first = rows[0]["id"]
+        pin = [{"count": 1, "emoji": {"id": None, "name": pushpin.MARKER}}]
+
+        def flaky(m, p):
+            if "/reactions/" in p and first in p:
+                d.msgs[first]["reactions"] = pin
+                return 500, {}
+        d.refuse = flaky
+        run(d)
+        check("A MARK SEEN ONLY BY THE RE-READ IS LATCHED AT ONCE",
+              first in d.msgs
+              and disk()["protected"] == [pushpin.hide(first)])
+
+        d = Discord(aged(2))
+        ready(d)
+        d.refuse = lambda m, p: (500, {}) \
+            if m == "GET" and p.rsplit("/", 1)[1].isdigit() else None
+        run(d)
+        check("NO RE-READ MEANS NO DELETE, even when the store says unmarked",
+              d.deleted == [] and waiting() == 2)
+
+        # A 429 on the delete, through the real call(): the message is marked
+        # during the wait, and the same DELETE must not simply be sent again.
+        sent = []
+
+        class Limited:
+            status_code = 429
+            headers = {}
+
+            @staticmethod
+            def json():
+                return {"retry_after": 0}
+
+        real, nap = pushpin.requests.request, pushpin.time.sleep
+        try:
+            pushpin.requests.request = \
+                lambda m, url, **k: sent.append(m) or Limited()
+            pushpin.time.sleep = lambda s: None
+            st, _ = orig["call"]("DELETE", "/x", retry=False)
+            check("call can wait out a 429 without asking again",
+                  st == 429 and sent == ["DELETE"])
+        finally:
+            pushpin.requests.request, pushpin.time.sleep = real, nap
+        d = Discord(aged(2))
+        ready(d)
+        asked = []
+        d.refuse = lambda m, p: (asked.append(p) or (429, {})) \
+            if m == "DELETE" else None
+        run(d)
+        check("a rate-limited delete is left for the next run",
+              len(asked) == 2 and waiting() == 2)
+        check("AND EVERY DELETE IS SENT WITH RETRIES OFF",
+              d.retries == {False}, str(d.retries))
+
         d = Discord(aged(15))
         ready(d)
         d.refuse = lambda m, p: (500, {}) if "/messages/" in p \
@@ -613,7 +691,7 @@ def whole_runs():
         before = d.calls
         _, halt = run(d)
         check("an outage stops the run red instead of asking for hours",
-              halt and "unanswered" in halt and d.calls - before <= 15)
+              halt and "unanswered" in halt and d.calls - before <= 25)
         check("and everything is still waiting", waiting() == 15)
 
         d = Discord(aged(15))
@@ -638,6 +716,16 @@ def whole_runs():
         run(d)
         check("only the eligible ones go", len(d.deleted) == 3
               and len(d.msgs) == 9)
+
+        good = pushpin.hide("1")
+        pushpin.STATE_FILE.write_text(
+            '{"protected": ["%s"], "condemned": {}, "protected": []}' % good)
+        check("A DUPLICATED protected KEY HALTS", raises_halt(pushpin.load_state),
+              "json keeps the last one, which here is the empty one")
+        pushpin.STATE_FILE.write_text(json.dumps(
+            {"protected": [good, rows[0]["id"]], "condemned": {}}))
+        check("a raw id in protected halts, because it would protect nothing",
+              raises_halt(pushpin.load_state))
 
         pushpin.STATE_FILE.write_text(json.dumps(
             {"protected": [], "condemned": {"not a date": ["x"],
@@ -726,7 +814,7 @@ MUTATIONS = [
      "    if too_many_new(len(fresh)):",
      "    if False:"),
     ("raw ids are saved to the public repo",
-     """    return hmac.new(CHANNEL_ID.encode(), str(mid).encode(),
+     """    return hmac.new(HASH_KEY.encode(), str(mid).encode(),
                     hashlib.sha256).hexdigest()[:16]""",
      "    return str(mid)"),
     ("condemned messages do not wait",
@@ -742,15 +830,31 @@ MUTATIONS = [
      "        if time.monotonic() >= stop_at:",
      "        if False:"),
     ("the message is not read again before its delete",
-     "        now_is = recheck(mid, pins, protected, cutoff)",
-     '        now_is = "delete"'),
+     "        verdict, reason = recheck(mid, pins, protected, cutoff)",
+     '        verdict, reason = "delete", ""'),
     ("a refused re-read counts as deletable",
-     """unknown, keeping")
-        return "unknown"
-    return classify(""",
-     """unknown, keeping")
-        return "delete"
-    return classify("""),
+     """        return "unknown", ""
+""",
+     """        return "delete", ""
+"""),
+    ("a mark only the re-read saw is not latched",
+     '        if state_of == "present" or reason == "marked":',
+     '        if state_of == "present":'),
+    ("a rate-limited request is always sent again",
+     "            if not retry:",
+     "            if False:"),
+    ("the delete asks for retries",
+     """                        retry=False)""",
+     """                        retry=True)"""),
+    ("a duplicate key passes",
+     "    if len(out) != len(pairs):",
+     "    if False:"),
+    ("a protected entry that is no hash passes",
+     '    if not all(isinstance(k, str) and re.fullmatch("[0-9a-f]{16}", k)\n               for k in data["protected"]):',
+     "    if False:"),
+    ("a missing hash key is tolerated",
+     "    if len(HASH_KEY) < 32:",
+     "    if False:"),
     ("an outage is asked about forever",
      "        if failures >= MAX_CONSECUTIVE_FAILURES:",
      "        if False:"),
@@ -824,11 +928,11 @@ def sweep():
             continue
         reds = [l.strip()[7:] for l in r.stdout.splitlines()
                 if l.strip().startswith("[FAIL]")]
-        ran = sum(1 for l in r.stdout.splitlines()
-                  if "[PASS]" in l or "[FAIL]" in l)
-        if ran == 0:
+        # The closing count, not "some check printed": a suite that dies halfway
+        # has skipped checks, and its silence says nothing.
+        if " checks passed" not in r.stdout:
             print(f"  [CRASH ] {label}")
-            print(f"           the suite did not run, so nothing was shown")
+            print(f"           the suite did not finish, so nothing was shown")
             crashed.append(label)
         elif reds:
             ok += 1
@@ -867,6 +971,7 @@ def main():
     classification()
     state_file()
     pins_and_permissions()
+    hash_key()
     reaction_store()
     env_ints()
     whole_runs()

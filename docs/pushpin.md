@@ -23,7 +23,7 @@ means a message dies tomorrow instead of today.
 
 ## How to keep a message
 
-**React to it with 📌.** Once any run sees the mark, the message id is recorded
+**React to it with 📌.** Once any live run sees the mark, the message is recorded
 in `pushpin_state.json` permanently, so removing the reaction later does not
 expose it again. Pinning works too.
 
@@ -139,6 +139,7 @@ run stops itself after 5 hours.
 |---|---|---|
 | `DISCORD_BOT_TOKEN` | | Bot token. Never `MANAGE_THREADS`. |
 | `PUSHPIN_CHANNEL_ID` | | The one channel, named explicitly. |
+| `PUSHPIN_HASH_KEY` | | Keys the hashes in the state file. Never rotate it. |
 | `PUSHPIN_AGE_DAYS` | 30 | |
 | `PUSHPIN_GRACE_DAYS` | 1 | Buys a human time to mark near the boundary. |
 | `PUSHPIN_CONDEMN_HOURS` | 20 | Buys the operator time to notice. Floored at 1. |
@@ -165,7 +166,7 @@ to delete looks exactly like one with nothing to do.
 | `pin list is truncated` | More than 50 pins. The keep-set would be short. |
 | `missing in the target channel` | Channel overwrites changed. |
 | `holds ADMINISTRATOR` | Every overwrite is bypassed and the scoping is inert. |
-| `over the ... emergency stop` | Far more messages became eligible in one run than a normal night. Expected on the first run or after about a week of missed ones; otherwise suspect the classifier. **A LIVE run halts; a dry run reports and continues.** |
+| `over the ... emergency stop` | Far more messages became eligible in one run than a normal night. Expected on the first run or after about a week of missed ones; otherwise suspect the classifier. It repeats every night, with nothing deleted, until one dispatch clears it: `-f dry_run=false -f max_new=` a little above the number in the halt line. **A LIVE run halts; a dry run reports and continues.** |
 | `in a row went unanswered` | Discord refused ten candidates running. The next run carries on. |
 | `HTTP 403 code ...` | In order: the channel overwrite, `MANAGE_MESSAGES`, then whether the guild requires 2FA while the app owner has none. |
 
@@ -188,9 +189,11 @@ runs to 2026-12-22 added about 125 a day and never more than 313 at once, so
 
 This repo is public and a Discord message id contains the time it was sent, so
 a list of ids is a timeline of a private channel. `pushpin_state.json`
-therefore holds keyed hashes, made with the channel id, which is a secret here.
-**Changing `PUSHPIN_CHANNEL_ID` orphans every latch in the file**, which is
-right for a different channel and is the reason the bot token is not the key.
+therefore holds hashes keyed with `PUSHPIN_HASH_KEY`, a random secret used for
+nothing else. The channel id would not do, because every member has it.
+**Never change that key: it orphans every latch in the file.** GitHub cannot
+show a secret again, so a copy is kept in the local backup folders as
+`pushpin-hash-key.txt`.
 
 ## Tests
 

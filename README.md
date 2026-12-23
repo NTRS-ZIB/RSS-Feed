@@ -206,6 +206,7 @@ Settings → Secrets and variables → Actions:
 | `EIA_API_KEY` | Free key from <https://www.eia.gov/opendata/register.php>. Used only by the grid context. |
 | `DISCORD_BOT_TOKEN` | Bot token for [Pushpin](docs/pushpin.md), the channel sweeper. Scope it to one channel; never grant `MANAGE_THREADS`. |
 | `PUSHPIN_CHANNEL_ID` | The single channel Pushpin is allowed to delete in. |
+| `PUSHPIN_HASH_KEY` | Random key that hides message ids in `pushpin_state.json`. Never change it. |
 
 **Secrets must also be mapped in the workflow that needs them.** Adding one
 under repository settings is not enough — it has to be listed in the `env:`
