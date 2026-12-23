@@ -35,6 +35,7 @@ from pathlib import Path
 import requests
 
 import watchlist
+from webhook_post import send
 # ------------------------------------------------------------------ CONFIG
 
 # The watchlist lives in watchlist.py — one record per company, one edit to add
@@ -420,7 +421,7 @@ def build_embed(day, data, missing, unseen=(), dropped=()):
 
 def post(embed):
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False

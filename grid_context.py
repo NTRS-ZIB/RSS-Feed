@@ -54,6 +54,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from webhook_post import send
+
 # ------------------------------------------------------------------ CONFIG
 
 # Balancing authorities that matter for this watchlist, counted from the grid
@@ -135,11 +137,16 @@ def region_demand(code):
 
     `type` is filtered explicitly. Without it the newest rows are forecasts,
     and the component would silently compare a prediction against itself.
+
+    Returns (figures, reason). `figures` is None when there is nothing to
+    show, and its `forecast_peak` is None when there is no usable forecast.
+    `reason` says why either is absent, because a failed fetch and a forecast
+    that has simply run out are different facts.
     """
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=BASELINE_DAYS + 1)).strftime("%Y-%m-%dT%H")
 
-    out = {}
+    out, zeros = {}, {}
     for kind, label in (("D", "actual"), ("DF", "forecast")):
         rows = get("electricity/rto/region-data/data", {
             "data[]": "value", "facets[respondent][]": code,
@@ -147,28 +154,59 @@ def region_demand(code):
             "sort[0][column]": "period", "sort[0][direction]": "desc",
             "length": "5000"})
         if rows is None:
-            return None
-        vals = []
+            if kind == "D":
+                return None, "demand fetch failed"
+            out[kind] = None
+            continue
+        vals, refused = [], []
         for r in rows:
             when, v = parse_hour(r.get("period", "")), r.get("value")
             if when is None or v in (None, ""):
                 continue
             try:
-                vals.append((when, float(v)))
+                v = float(v)
             except (TypeError, ValueError):
                 continue
-        out[kind] = vals
+            # A whole region never draws nothing. EIA served 0 for NYISO on
+            # 2026-11-19 and it was posted as 0% of the weekly peak.
+            if v > 0:
+                vals.append((when, v))
+            else:
+                refused.append(when)
+        out[kind], zeros[kind] = vals, refused
         print(f"    {label:<9} {len(vals):>5} hour(s)"
-              + (f", newest {max(v[0] for v in vals):%Y-%m-%d %H}Z" if vals else ""))
+              + (f", newest {max(v[0] for v in vals):%Y-%m-%d %H}Z" if vals else "")
+              + (f", {len(refused)} zero or negative refused" if refused else ""))
 
-    recent = [(w, v) for w, v in out.get("D", [])
+    recent = [(w, v) for w, v in out["D"]
               if w >= now - timedelta(days=BASELINE_DAYS)]
-    forward = [v for w, v in out.get("DF", []) if w >= now]
-    if not recent or not forward:
-        return None
-    latest = max(recent, key=lambda t: t[0])[1]
+    if not recent:
+        return None, "no usable demand reading in 7 days"
+    latest_at, latest = max(recent)
+
+    reason, forward = None, []
+    if out["DF"] is None:
+        reason = "forecast fetch failed"
+    else:
+        forward = [v for w, v in out["DF"] if w >= now]
+        if not forward and any(w >= now for w in zeros["DF"]):
+            reason = "every forecast hour ahead read zero"
+        elif not forward and out["DF"]:
+            reason = f"forecast ended {max(out['DF'])[0]:%d %b %H}Z"
+        elif not forward:
+            reason = "no usable forecast returned"
     return {"actual_peak": max(v for _, v in recent), "latest": latest,
-            "forecast_peak": max(forward), "hours_ahead": len(forward)}
+            "latest_at": latest_at,
+            "zeros_since": sum(1 for w in zeros["D"] if w > latest_at),
+            "forecast_peak": max(forward) if forward else None,
+            "hours_ahead": len(forward)}, reason
+
+
+def forecast_delta(d):
+    """Forecast peak against the 7-day peak in percent, None with no forecast."""
+    if d["forecast_peak"] is None:
+        return None
+    return (d["forecast_peak"] - d["actual_peak"]) / d["actual_peak"] * 100
 
 
 # -------------------------------------------------------------------- GAS
@@ -203,27 +241,38 @@ def gas():
 
 
 def build_table(grids):
-    """Kept to 24 characters. See the output-width note in the README."""
+    """Kept to 25 characters. See the output-width note in the README."""
     out = [f"{'':<6}{'7d pk':>7}{'Now':>6}{'Fcst':>6}", "-" * 25]
     for code, g in grids.items():
         pk = g["actual_peak"]
-        now_pct = g["latest"] / pk * 100 if pk else 0
-        fc_pct = g["forecast_peak"] / pk * 100 if pk else 0
-        mark = "*" if fc_pct - 100 >= NOTABLE_PEAK_PCT else ""
-        out.append(f"{REGIONS[code]:<6}{pk / 1000:>7.1f}{now_pct:>5.0f}%"
-                   f"{f'{fc_pct:.0f}%' + mark:>6}")
+        delta, fcst = forecast_delta(g), "-"
+        if delta is not None:
+            fcst = (f"{g['forecast_peak'] / pk * 100:.0f}%"
+                    + ("*" if delta >= NOTABLE_PEAK_PCT else ""))
+        out.append(f"{REGIONS[code]:<6}{pk / 1000:>7.1f}"
+                   f"{g['latest'] / pk * 100:>5.0f}%{fcst:>6}")
     return "\n".join(out)
 
 
-def build_embed(grids, g):
+def build_embed(grids, g, reasons=None):
+    """`reasons` maps a region code to why its row or its forecast is absent."""
     lines = []
     if grids:
         lines.append(f"```\n{build_table(grids)}\n```")
-        horizon = min(d["hours_ahead"] for d in grids.values())
+        horizon = min((d["hours_ahead"] for d in grids.values()
+                       if d["forecast_peak"] is not None), default=None)
         lines.append(
-            f"_`7d pk` is the highest actual demand of the last 7 days, in GW. "
-            f"`Now` and `Fcst` are percentages of it — current demand, and the "
-            f"peak of the next **{horizon}h** of forecast._")
+            "_`7d pk` is the highest actual demand of the last 7 days, in GW. "
+            + (f"`Now` and `Fcst` are percentages of it: current demand, and "
+               f"the peak of the next **{horizon}h** of forecast._"
+               if horizon else "`Now` is current demand as a percentage of "
+                               "it._"))
+        for code, d in grids.items():
+            if d["zeros_since"]:
+                lines.append(
+                    f"_**{REGIONS[code]}** `Now` is the "
+                    f"{d['latest_at']:%d %b %H}Z reading. EIA gave zero for "
+                    f"{d['zeros_since']} later hour(s), treated as missing._")
         # Attached to the table rather than to the caveat at the foot, because
         # this is the row a reader meets every weekday. VIP is the one company
         # on the watchlist whose exposure runs the other way — see
@@ -234,8 +283,8 @@ def build_embed(grids, g):
                 "there and sells into the market, so a tight NYISO is revenue "
                 "for VIP and cost for everyone else._")
         for code, d in grids.items():
-            delta = (d["forecast_peak"] - d["actual_peak"]) / d["actual_peak"] * 100
-            if delta >= NOTABLE_PEAK_PCT:
+            delta = forecast_delta(d)
+            if delta is not None and delta >= NOTABLE_PEAK_PCT:
                 lines.append(
                     f"**{REGIONS[code]}** forecast to reach "
                     f"{d['forecast_peak']/1000:.1f} GW within {d['hours_ahead']}h, "
@@ -243,6 +292,9 @@ def build_embed(grids, g):
                     f"in windows like this")
     else:
         lines.append("_No grid data this run._")
+    for code, why in (reasons or {}).items():
+        what = "has no forecast" if code in grids else "is missing"
+        lines.append(f"_**{REGIONS[code]}** {what}: {why}._")
 
     if g:
         lines.append(f"**Henry Hub** ${g['price']:.2f}/MMBtu "
@@ -257,8 +309,8 @@ def build_embed(grids, g):
         "line that carries the signal there. Read this as pressure on cost, "
         "not cost._")
 
-    hot = any((d["forecast_peak"] - d["actual_peak"]) / d["actual_peak"] * 100
-              >= NOTABLE_PEAK_PCT for d in grids.values()) if grids else False
+    hot = any((forecast_delta(d) or 0) >= NOTABLE_PEAK_PCT
+              for d in grids.values())
     return {
         "title": "Grid and fuel context",
         "description": "\n".join(lines),
@@ -270,7 +322,7 @@ def build_embed(grids, g):
 
 def post(embed):
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False
@@ -292,19 +344,21 @@ def main():
         sys.exit("EIA_API_KEY is not set. Free at "
                  "https://www.eia.gov/opendata/register.php")
 
-    grids = {}
+    grids, reasons = {}, {}
     for code, name in REGIONS.items():
         print(f"  {name} ({code}):")
-        d = region_demand(code)
+        d, why = region_demand(code)
         if d:
-            delta = (d["forecast_peak"] - d["actual_peak"]) / d["actual_peak"] * 100
+            delta = forecast_delta(d)
             print(f"    now {d['latest']/1000:.1f} GW "
-                  f"({d['latest']/d['actual_peak']*100:.0f}% of 7d peak), "
-                  f"forecast peak {d['forecast_peak']/1000:.1f} GW within "
-                  f"{d['hours_ahead']}h ({delta:+.0f}%)")
+                  f"({d['latest']/d['actual_peak']*100:.0f}% of 7d peak)"
+                  + ("" if delta is None else
+                     f", forecast peak {d['forecast_peak']/1000:.1f} GW within "
+                     f"{d['hours_ahead']}h ({delta:+.0f}%)"))
             grids[code] = d
-        else:
-            print("    no usable data")
+        if why:
+            print(f"    {'no forecast' if d else 'no usable data'}: {why}")
+            reasons[code] = why
 
     print("  Henry Hub:")
     g = gas()
@@ -320,7 +374,7 @@ def main():
         # quiet day. Say so rather than posting an empty embed.
         sys.exit("No data from any EIA endpoint. Not posting.")
 
-    embed = build_embed(grids, g)
+    embed = build_embed(grids, g, reasons)
     print()
     print(embed["description"])
 

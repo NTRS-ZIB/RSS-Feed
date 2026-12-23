@@ -128,7 +128,13 @@ jobs:
             fi
             cp spike_state.json "$RUNNER_TEMP/spike_state.json" || return 1
             for attempt in 1 2 3 4 5; do
-              git fetch -q origin "$GITHUB_REF_NAME" || return 1
+              # Guarded: a `return` here would end the poll loop with the post already
+              # sent and its state unsaved.
+              if ! git fetch -q origin "$GITHUB_REF_NAME"; then
+                echo "Fetch failed (attempt $attempt). Retrying."
+                sleep $((attempt * 3))
+                continue
+              fi
               git reset -q --hard "origin/$GITHUB_REF_NAME" || return 1
               cp "$RUNNER_TEMP/spike_state.json" spike_state.json || return 1
               if [[ -z "$(git status --porcelain spike_state.json)" ]]; then

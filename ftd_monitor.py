@@ -47,6 +47,7 @@ import requests
 
 import watchlist
 from first_run import migrate_tickers
+from webhook_post import send
 # ---------------------------------------------------------------- CONFIG ----
 
 # The watchlist lives in watchlist.py — one record per company, one edit to add
@@ -611,16 +612,11 @@ def post(embed):
         body = {"text": f"*{embed['title']}*\n{embed['description']}"}
     else:
         body = {"embeds": [embed]}
-    for attempt in range(2):
-        r = requests.post(WEBHOOK, json=body, timeout=30)
-        if r.status_code == 429:
-            wait = min(float(r.json().get("retry_after", 5)), 30)
-            print(f"  rate limited, waiting {wait}s")
-            time.sleep(wait)
-            continue
-        r.raise_for_status()
-        return True
-    return False
+    r = send(WEBHOOK, json=body, timeout=30)
+    if r.status_code == 429:
+        return False
+    r.raise_for_status()
+    return True
 
 
 # ------------------------------------------------------------------ MAIN ----

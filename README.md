@@ -75,6 +75,18 @@ lines and becomes unreadable. The earnings calendar was originally 52 characters
 wide and the recap 47; both were rebuilt narrower rather than accepting the
 wrap. When adding a column, something else has to give.
 
+## Delivery
+
+A component's Discord post goes through [`webhook_post.py`](webhook_post.py),
+which makes up to three attempts inside about 30 seconds. It retries a 429
+(waiting `retry_after`, at most 10 seconds), a 502, 503 or 504, and a
+connection that was never made. It does **not** retry a read timeout or a
+connection dropped mid-reply, because the message may already be in the
+channel, nor any other 4xx. `press_monitor.py` and `pushpin.py` send their own.
+
+It exists because one 503 on 2026-12-23 lost that day's bitcoin post, and the
+components that keep no state never try a post again.
+
 ## Layout
 
 ```
@@ -89,6 +101,7 @@ weekly_digest.py                  weekly digest: derivation and verdict record
 digest_render.py                  weekly digest: the post and the file
 watchlist.py                      the roster: one record per company
 earnings_dates.py                 shared: announced reporting dates, stored by CIK
+webhook_post.py                   shared: one Discord POST, retried when that is safe
 page_text.py                      shared: a page's HTML reduced to readable text
 filer_regime.py                   shared: which regime each company files under
 build_snapshot.py                 writes snapshot.json from each issuer's filing index

@@ -35,6 +35,7 @@ import matplotlib.pyplot as plt
 import requests
 
 import watchlist
+from webhook_post import send
 # ------------------------------------------------------------------ CONFIG
 
 # The watchlist lives in watchlist.py — one record per company, one edit to add
@@ -571,7 +572,7 @@ def post(text, png):
     """Discord webhook, multipart so the chart embeds inline."""
     payload = {"content": f"```\n{text}\n```"}
     try:
-        r = requests.post(
+        r = send(
             WEBHOOK_URL,
             data={"payload_json": json.dumps(payload)},
             files={"file": ("recap.png", png, "image/png")},

@@ -57,6 +57,7 @@ from pathlib import Path
 import requests
 
 import watchlist
+from webhook_post import send
 
 try:
     from zoneinfo import ZoneInfo
@@ -690,7 +691,7 @@ def build_embed(alerts, session=None, now=None):
 
 def post(embed):
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False

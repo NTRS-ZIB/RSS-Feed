@@ -53,6 +53,7 @@ import requests
 import watchlist
 from first_run import (backfill_note, backfilled, baseline, baseline_by_cik,
                        newly_tracked, summary)
+from webhook_post import send
 
 # ------------------------------------------------------------------ CONFIG
 
@@ -251,7 +252,7 @@ def build_embed(rows, new_count, window_start):
 
 def post(embed):
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False

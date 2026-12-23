@@ -38,6 +38,7 @@ from filing_cadence import (ANNUAL_FORMS, FY_MONTH_SAMPLE, LAG_SAMPLE,
                             next_annual_period_end, next_period_end,
                             roll_to_business_day)
 import earnings_dates as ed
+from webhook_post import send
 # ------------------------------------------------------------------ CONFIG
 
 # The watchlist lives in watchlist.py — one record per company, one edit to add
@@ -525,7 +526,7 @@ def post(text, missing, unread):
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False
