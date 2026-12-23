@@ -2,112 +2,112 @@
  "ABTC": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
- },
- "ANY": {
-  "armed_hi": true,
-  "armed_lo": true,
-  "last_seen": "2026-09-16"
+  "last_seen": "2026-12-22"
  },
  "APLD": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "BGDE": {
   "armed_hi": true,
   "armed_lo": true,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "BKKT": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "BTDR": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "CIFR": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "CLSK": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "CORZ": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "CRWV": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "DGXX": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
+ },
+ "DRK": {
+  "armed_hi": true,
+  "armed_lo": true,
+  "last_seen": "2026-12-22"
  },
  "GLXY": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "HUT": {
   "armed_hi": true,
   "armed_lo": true,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "IREN": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "MARA": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "NUAI": {
   "armed_hi": true,
   "armed_lo": true,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "RIOT": {
   "armed_hi": true,
   "armed_lo": true,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "SLNH": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "SPCX": {
   "armed_hi": true,
   "armed_lo": true,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "VIP": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "WULF": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "WYFI": {
   "armed_hi": true,
   "armed_lo": false,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-22"
  },
  "companies": {
   "0000064463": "2026-08-14",
