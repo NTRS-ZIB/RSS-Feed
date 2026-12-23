@@ -63,14 +63,15 @@ def stubbed(replies, took=0):
         out.slept.append(s)
         out.now += s
 
-    kept = requests.post, wp.time
+    kept = requests.post, wp.time, wp.gave_up
     requests.post = fake_post
+    wp.gave_up = False
     wp.time = SimpleNamespace(sleep=fake_sleep, monotonic=lambda: out.now)
     try:
         with contextlib.redirect_stdout(out.log):
             yield out
     finally:
-        requests.post, wp.time = kept
+        requests.post, wp.time, wp.gave_up = kept
 
 
 def send(replies, took=0):
@@ -104,7 +105,7 @@ def serve(behaviour):
 
 def real_send(url, timeout):
     """wp.send over real sockets with the waits removed. Counts attempts."""
-    calls, real, kept = [], requests.post, wp.time
+    calls, real, kept = [], requests.post, (wp.time, wp.gave_up)
 
     def counting(*a, **k):
         calls.append(1)
@@ -112,13 +113,14 @@ def real_send(url, timeout):
 
     requests.post = counting
     wp.time = SimpleNamespace(sleep=lambda s: None, monotonic=lambda: 0)
+    wp.gave_up = False
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             got = wp.send(url, json={"a": 1}, timeout=timeout)
     except requests.RequestException as e:
         got = e
     finally:
-        requests.post, wp.time = real, kept
+        requests.post, (wp.time, wp.gave_up) = real, kept
     return got, len(calls)
 
 
@@ -159,6 +161,24 @@ def main():
     # Mutation: drop the BUDGET test.
     out = send([requests.ConnectTimeout("x")], took=29)
     check("no attempt starts once the budget is spent", len(out.calls) == 1)
+
+    def pair(first):
+        """Attempts made by a second post, after one that met `first`."""
+        with stubbed(first + [answer(503)]) as out:
+            wp.send("https://example.invalid/hook")
+            before = len(out.calls)
+            wp.send("https://example.invalid/hook")
+        return len(out.calls) - before
+
+    # Mutation: `gave_up = True` to `gave_up = error is not None`.
+    check("after one post gives up, the next gets one attempt",
+          pair([]) == 1)
+    # Mutation: set gave_up beside the "retrying in" print instead.
+    check("a post that a retry saved costs the next one nothing",
+          pair([answer(503), ok]) == 3)
+    # Mutation: add 404 to the statuses that set gave_up.
+    check("nor does a refusal that was never retried",
+          pair([answer(404)]) == 3)
 
     print("\nretry_after")
     # Mutation: `wait = retry_after(r, wait)` removed.
@@ -265,6 +285,20 @@ def components():
               f"{out.got}/{len(out.calls)} {gone.got}/{len(gone.calls)}")
     check("ftd_monitor still returns False when rate limited throughout",
           through(ftd_monitor, [answer(429)]).got is False)
+
+    # 30 events through 503s that each take 10s. Retrying every one of them took
+    # 1200s, the whole of the job's limit, before the state was saved.
+    # Mutation: `() if gave_up else WAITS` to `WAITS`.
+    kept = holder_events.WEBHOOK
+    holder_events.WEBHOOK = hook
+    try:
+        with stubbed([answer(503)], took=10) as out:
+            sent = [holder_events.post(e) for _ in range(30)]
+    finally:
+        holder_events.WEBHOOK = kept
+    check("a long outage does not multiply across holder_events' posts",
+          not any(sent) and len(out.calls) == 32 and out.now <= 330,
+          f"{len(out.calls)} attempts, {out.now:g}s")
 
     # Mutation: hand `files` an io.BytesIO instead of the bytes.
     sent = [requests.Request("POST", url, **{k: v for k, v in kw.items()

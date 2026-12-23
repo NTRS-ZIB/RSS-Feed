@@ -48,6 +48,7 @@ used here, and both are labelled.
 Data: EIA open API v2. One key, free, EIA_API_KEY.
 """
 
+import math
 import os
 import sys
 from datetime import datetime, timedelta, timezone
@@ -92,6 +93,10 @@ NOTABLE_PEAK_PCT = 5.0
 GAS_SERIES = "RNGWHHD"
 GAS_DAYS = 45
 
+# `Now` gets its hour printed once it is older than this. EIA normally runs one
+# to two hours behind.
+STALE_HOURS = 3
+
 API = "https://api.eia.gov/v2"
 EIA_KEY = os.environ.get("EIA_API_KEY", "").strip()
 
@@ -132,6 +137,11 @@ def parse_hour(period):
         return None
 
 
+def hour_label(when, now):
+    """An hour in UTC, with its date when that is not today's."""
+    return f"{when:%H}Z" if when.date() == now.date() else f"{when:%d %b %H}Z"
+
+
 def region_demand(code):
     """Trailing actual peak and forward forecast peak, both in MW.
 
@@ -141,7 +151,8 @@ def region_demand(code):
     Returns (figures, reason). `figures` is None when there is nothing to
     show, and its `forecast_peak` is None when there is no usable forecast.
     `reason` says why either is absent, because a failed fetch and a forecast
-    that has simply run out are different facts.
+    that has simply run out are different facts, or that part of the forecast
+    was refused, because the peak may have been in that part.
     """
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=BASELINE_DAYS + 1)).strftime("%Y-%m-%dT%H")
@@ -188,9 +199,12 @@ def region_demand(code):
     if out["DF"] is None:
         reason = "forecast fetch failed"
     else:
-        forward = [v for w, v in out["DF"] if w >= now]
-        if not forward and any(w >= now for w in zeros["DF"]):
-            reason = "every forecast hour ahead read zero"
+        forward = [(w, v) for w, v in out["DF"] if w >= now]
+        refused = sum(1 for w in zeros["DF"] if w >= now)
+        if refused:
+            reason = (f"{refused} hour(s) ahead read zero or negative"
+                      if forward else
+                      "every forecast hour ahead read zero or negative")
         elif not forward and out["DF"]:
             reason = f"forecast ended {max(out['DF'])[0]:%d %b %H}Z"
         elif not forward:
@@ -198,8 +212,11 @@ def region_demand(code):
     return {"actual_peak": max(v for _, v in recent), "latest": latest,
             "latest_at": latest_at,
             "zeros_since": sum(1 for w in zeros["D"] if w > latest_at),
-            "forecast_peak": max(forward) if forward else None,
-            "hours_ahead": len(forward)}, reason
+            "forecast_peak": max(v for _, v in forward) if forward else None,
+            # How far the forecast reaches, not how many hours it has: a gap
+            # in the middle must not shorten the stated window.
+            "hours_ahead": math.ceil((max(forward)[0] - now).total_seconds()
+                                     / 3600) if forward else 0}, reason
 
 
 def forecast_delta(d):
@@ -256,7 +273,7 @@ def build_table(grids):
 
 def build_embed(grids, g, reasons=None):
     """`reasons` maps a region code to why its row or its forecast is absent."""
-    lines = []
+    lines, now = [], datetime.now(timezone.utc)
     if grids:
         lines.append(f"```\n{build_table(grids)}\n```")
         horizon = min((d["hours_ahead"] for d in grids.values()
@@ -268,11 +285,15 @@ def build_embed(grids, g, reasons=None):
                if horizon else "`Now` is current demand as a percentage of "
                                "it._"))
         for code, d in grids.items():
-            if d["zeros_since"]:
+            late = now - d["latest_at"] > timedelta(hours=STALE_HOURS)
+            if d["zeros_since"] or late:
                 lines.append(
                     f"_**{REGIONS[code]}** `Now` is the "
-                    f"{d['latest_at']:%d %b %H}Z reading. EIA gave zero for "
-                    f"{d['zeros_since']} later hour(s), treated as missing._")
+                    f"{hour_label(d['latest_at'], now)} reading. "
+                    + (f"EIA gave zero or a negative for {d['zeros_since']} "
+                       "later hour(s), treated as missing._"
+                       if d["zeros_since"] else
+                       "EIA has given no usable one since._"))
         # Attached to the table rather than to the caveat at the foot, because
         # this is the row a reader meets every weekday. VIP is the one company
         # on the watchlist whose exposure runs the other way — see
@@ -293,7 +314,9 @@ def build_embed(grids, g, reasons=None):
     else:
         lines.append("_No grid data this run._")
     for code, why in (reasons or {}).items():
-        what = "has no forecast" if code in grids else "is missing"
+        what = ("is missing" if code not in grids else
+                "has no forecast" if grids[code]["forecast_peak"] is None else
+                "has gaps in its forecast")
         lines.append(f"_**{REGIONS[code]}** {what}: {why}._")
 
     if g:
@@ -357,7 +380,7 @@ def main():
                      f"{d['hours_ahead']}h ({delta:+.0f}%)"))
             grids[code] = d
         if why:
-            print(f"    {'no forecast' if d else 'no usable data'}: {why}")
+            print(f"    {'note' if d else 'no usable data'}: {why}")
             reasons[code] = why
 
     print("  Henry Hub:")

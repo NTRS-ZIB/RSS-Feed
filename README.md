@@ -82,7 +82,9 @@ which makes up to three attempts inside about 30 seconds. It retries a 429
 (waiting `retry_after`, at most 10 seconds), a 502, 503 or 504, and a
 connection that was never made. It does **not** retry a read timeout or a
 connection dropped mid-reply, because the message may already be in the
-channel, nor any other 4xx. `press_monitor.py` and `pushpin.py` send their own.
+channel, nor any other 4xx. Once one post has used
+up its attempts, later posts in the same run get one each, so a long outage
+cannot hold a run that has many to send. `press_monitor.py` and `pushpin.py` send their own.
 
 It exists because one 503 on 2026-12-23 lost that day's bitcoin post, and the
 components that keep no state never try a post again.

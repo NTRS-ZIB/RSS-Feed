@@ -169,7 +169,13 @@ EIA sometimes serves `0` for a whole region. It was posted as fact twice: NYISO
 at `0%` of its weekly peak on 2026-11-19, and its forecast at `0%` the next
 day. A value of zero or below is now treated as missing for demand and forecast
 alike. `Now` falls back to the last positive reading, and a line below the
-table gives that reading's hour.
+table gives that reading's hour. When only some of the forecast hours ahead are
+refused, the stated horizon still runs to the last usable one, and a line says
+how many were dropped, because the peak may have been among them.
+
+**An old `Now` is dated the same way.** EIA normally runs one to two hours
+behind. Past `STALE_HOURS` (3) the line gives the reading's hour in UTC, with
+its date when that is not today's.
 
 ## Output
 

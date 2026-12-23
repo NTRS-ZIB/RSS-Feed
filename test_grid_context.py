@@ -65,6 +65,11 @@ def embed(**regions):
     return gc.build_embed(grids, None, reasons)
 
 
+def label(h):
+    """The hour `h` hours from now, as the post writes it."""
+    return gc.hour_label(HOUR + timedelta(hours=h), HOUR)
+
+
 def table_row(e, name):
     return next((l for l in e["description"].split("\n")
                  if l.startswith(name)), "")
@@ -149,8 +154,8 @@ def main():
           repr(table_row(e, "NYISO")))
     # Mutation: zeros_since to 0.
     check("with its hour shown",
-          f"`Now` is the {HOUR - timedelta(hours=2):%d %b %H}Z reading. EIA "
-          f"gave zero for 2 later hour(s)" in e["description"])
+          f"`Now` is the {label(-2)} reading. EIA gave zero or a negative "
+          f"for 2 later hour(s)" in e["description"])
     e = embed(NYIS=({**ACTUAL, -10: 0}, AHEAD))
     # Mutation: count every zero rather than those after latest_at.
     check("an older zero does not claim Now is late",
@@ -162,9 +167,43 @@ def main():
     # Mutation: drop the zeros["DF"] arm, which then claims it ended.
     check("a zero forecast is a dash, and is not called ended",
           table_row(e, "NYISO").endswith("75%     -")
-          and "every forecast hour ahead read zero" in e["description"])
+          and "every forecast hour ahead read zero or negative"
+          in e["description"])
     d, _ = region(ACTUAL, {1: 18000, 2: 0})
-    check("a zero hour is not counted in the horizon", d["hours_ahead"] == 1)
+    # Mutation: `if v > 0` -> `if v >= 0`.
+    check("a zero past the last forecast hour does not extend the horizon",
+          d["hours_ahead"] == 1)
+    e = embed(NYIS=(ACTUAL, {**{h: 0 for h in range(1, 8)}, 8: 19000}))
+    # Mutation: hours_ahead back to len(forward), which says 1h.
+    check("zeros before it do not shorten it",
+          "next **8h** of forecast" in e["description"])
+    # Mutation: `if refused:` -> `if refused and not forward:`.
+    check("and the refused hours are stated, without denying the forecast",
+          "**NYISO** has gaps in its forecast: 7 hour(s) ahead read zero or "
+          "negative" in e["description"]
+          and "has no forecast" not in e["description"])
+    e = embed(NYIS=(ACTUAL, {-1: 0, **AHEAD}))
+    # Mutation: count every zero in refused, not only those ahead.
+    check("a zero forecast for a past hour is not a gap ahead",
+          "gaps in its forecast" not in e["description"])
+
+    print("\nAN OLD READING IS DATED")
+    e = embed(NYIS=({-90: 20000, -60: 15000, -1: None}, AHEAD))
+    # Mutation: drop `or late`.
+    check("Now from 60 hours ago gives its date and hour",
+          f"**NYISO** `Now` is the {HOUR - timedelta(hours=60):%d %b %H}Z "
+          "reading. EIA has given no usable one since." in e["description"])
+    # Mutation: STALE_HOURS to 5, then to 1 for the second.
+    check("so does one just past the limit",
+          f"`Now` is the {label(-4)} reading"
+          in embed(NYIS=({-4: 15000}, AHEAD))["description"])
+    check("the usual two-hour lag says nothing",
+          "`Now` is the" not in embed(NYIS=(ACTUAL, AHEAD))["description"])
+    at = datetime(2026, 12, 22, 1, tzinfo=timezone.utc)
+    # Mutation: `==` to `!=` in hour_label.
+    check("the date appears only when it is not today's",
+          (gc.hour_label(at, at.replace(hour=9)),
+           gc.hour_label(at - timedelta(hours=3), at)) == ("01Z", "21 Dec 22Z"))
 
     print("\nTHROUGH main()")
 

@@ -12,6 +12,11 @@ written. Discord may already have delivered the message, and a duplicate is
 worse than the caller's own handling of a failure. A permanent 4xx is not
 retried either, because it will not change.
 
+AFTER ONE POST HAS USED UP ITS RETRIES, every later post in the same process
+gets a single attempt. holder_events posts one message per event and saves its
+state after the last of them, so retrying each through a slow outage could
+outlast the job and post the delivered ones again on the next run.
+
 The last response or exception goes back to the caller exactly as requests
 would give it, so each post() keeps its own return value and log lines.
 """
@@ -34,6 +39,10 @@ MAX_WAIT = 10
 # connect timeout applies to each of the host's addresses in turn, so counting
 # attempts alone would not bound the time: crossings has five minutes in all.
 BUDGET = 30
+
+# Set once a post has used up its retries. Never cleared: every component is a
+# short process, volume_spike included, whose poll loop is in its workflow.
+gave_up = False
 
 
 def never_sent(e):
@@ -66,8 +75,9 @@ def send(url, **kwargs):
     `files` must hold bytes rather than an open file, which a first attempt
     would leave at its end.
     """
+    global gave_up
     started = time.monotonic()
-    for wait in WAITS + (None,):
+    for wait in (() if gave_up else WAITS) + (None,):
         r = error = None
         try:
             r = requests.post(url, **kwargs)
@@ -82,6 +92,7 @@ def send(url, **kwargs):
             if r.status_code == 429 and wait is not None:
                 wait = retry_after(r, wait)
         if wait is None or time.monotonic() - started + wait > BUDGET:
+            gave_up = True
             if error:
                 raise error
             return r
