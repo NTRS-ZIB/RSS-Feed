@@ -196,12 +196,15 @@ def main():
     # same issuer. Both cases below read `normal` under the old rule: 31 // 2
     # is 15 and 60 // 2 is 30, and neither exceeds 30.
     def spread_of(days):
-        """Two quarterlies whose lags differ by exactly `days`."""
+        """Two quarterlies whose lags differ by exactly `days`.
+
+        The fiscal year end is given, or every case reads low for want of one.
+        """
         return bs.projection(rows(
             ("10-Q", date.fromordinal(date(2026, 6, 30).toordinal() + 40).isoformat(),
              "2026-06-30"),
             ("10-Q", date.fromordinal(date(2026, 3, 31).toordinal() + 40 + days).isoformat(),
-             "2026-03-31")))
+             "2026-03-31")), "1231")
 
     just_over = spread_of(31)
     check("a range of 31 is low confidence",
@@ -215,6 +218,34 @@ def main():
           "the threshold is exclusive, matching the calendar's ~ marker")
     check("a range of 60 is low here, as it always was in the post",
           spread_of(60)["confidence"] == "low")
+
+    # SPCX, whose first 10-K this file published as `quarterly`, 2027-01-28,
+    # `normal`. Same keys and types, and the same answer as the calendar.
+    spcx = rows(("10-Q", "2026-10-22", "2026-09-30"),
+                ("10-Q", "2026-08-04", "2026-06-30"))
+    first = bs.projection(spcx, "1231")
+    check("a first 10-K is annual, low confidence, sample 0",
+          (first["kind"], first["confidence"], first["sample"],
+           first["expected"]) == ("annual", "low", 0, "2027-03-31"),
+          repr(first))
+    check("and keeps every published key and type",
+          {k: type(v) for k, v in first.items()}
+          == {k: type(v) for k, v in a.items()},
+          "the schema number did not move, so neither may the shape")
+    # Through main(), which is what hands the EDGAR field over.
+    calls, real = [], (bs.CIKS, bs.all_filings, bs.DRY_RUN, bs.diff_projections,
+                       bs.time.sleep)
+    bs.CIKS, bs.DRY_RUN = {"SPCX": "0000000001"}, True
+    bs.all_filings = lambda cik: ({"name": "X", "fiscalYearEnd": "1231"}, spcx)
+    bs.diff_projections = lambda out: calls.append(out) or ""
+    bs.time.sleep = lambda s: None
+    try:
+        bs.main()
+    finally:
+        (bs.CIKS, bs.all_filings, bs.DRY_RUN, bs.diff_projections,
+         bs.time.sleep) = real
+    check("main() passes EDGAR's fiscal year end through",
+          calls[0]["issuers"]["SPCX"]["projection"] == first)
 
     # A FILING THAT COVERS NO PERIOD IS NOT COUNTED IN THE PUBLISHED COUNTS.
     # `reason` states counts against the floors, so it has to describe the

@@ -2,8 +2,10 @@ name: Earnings calendar
 
 on:
   schedule:
-    # Mondays 12:30 UTC — 8:30am ET in summer, 7:30am in winter. Before the
-    # week's first open, so upcoming reports are known ahead of time.
+    # Mondays 12:30 UTC, as an intention. GitHub starts it late: the 21
+    # scheduled runs to 2026-12-21 were created 44 minutes to 21h42m after it,
+    # only two before Monday's open, and some on Tuesday. So a report due
+    # Monday can be out before the post is. Every row carries its date.
     - cron: "30 12 * * 1"
   workflow_dispatch:
     inputs:

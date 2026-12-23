@@ -168,7 +168,7 @@ def main():
     rows, applied, notes = ed.apply(rows, store, date(2026, 8, 20))
     check("a date that has passed STILL applies",
           applied == 1 and rows[0]["expected"] == date(2026, 8, 12),
-          "this is what puts the row in Overdue")
+          "this is what keeps the row on the company's own date")
 
     rows = [row("BGDE", "0001218683", date(2026, 9, 30), date(2026, 11, 13))]
     rows, applied, notes = ed.apply(rows, store, date(2026, 8, 20))
@@ -306,19 +306,57 @@ def main():
     check("a range of exactly 30 is not ~", not line.startswith("EVEN~"),
           repr(line))
 
-    # (c) a passed announced date lands in Overdue with no grace, while a
-    # projected row the same number of days past its estimate — inside
-    # OVERDUE_GRACE — keeps its grace and is not flagged.
+    # (c) 1 to OVERDUE_GRACE days past its date a row is listed as passed and
+    # not filed, whoever the date came from. It used to be in NO section when
+    # projected, and in Overdue at once when announced.
     past_date = today - timedelta(days=3)
     assert 3 < ec.OVERDUE_GRACE, "test assumes 3d is inside the grace window"
     disclosed_overdue = calendar_row("DISC", past_date, disclosed=True)
     projected_within_grace = calendar_row("PROJ", past_date, disclosed=False)
     text = ec.build_message([disclosed_overdue, projected_within_grace])
-    overdue_section = text.split("Overdue")[1] if "Overdue" in text else ""
-    check("an announced date past due lands in Overdue with no grace",
-          "DISC" in overdue_section, overdue_section)
-    check("a projected row inside the grace window is not marked overdue",
-          "PROJ" not in overdue_section, overdue_section)
+    passed_section = text.partition("Date passed, not filed yet")[2]
+    check("both rows are listed as passed, and neither is called overdue",
+          f"DISC! due {past_date:%d %b}   3d ago" in passed_section
+          and f"PROJ  est {past_date:%d %b}   3d ago" in passed_section
+          and "Overdue" not in text, text)
+    check("that section fits the 28-char ceiling",
+          max(len(l) for l in text.splitlines()) <= 28, text)
+
+    # EVERY DAY IS IN EXACTLY ONE SECTION, across all the boundaries.
+    placed = {}
+    for back in (-ec.HORIZON_DAYS - 1, -ec.HORIZON_DAYS, 0, 1,
+                 ec.OVERDUE_GRACE, ec.OVERDUE_GRACE + 1):
+        t = ec.build_message([calendar_row("DAYS", today - timedelta(back))])
+        placed[back] = (t.count("DAYS"), "not filed yet" in t, "Overdue" in t)
+    check("a row shows once, whatever its date",
+          [v[0] for v in placed.values()] == [1] * 6, placed)
+    check("passed runs from day 1 to the end of the grace, then Overdue",
+          [v[1:] for v in placed.values()]
+          == [(False, False)] * 3 + [(True, False)] * 2 + [(False, True)],
+          placed)
+
+    # BGDE ON 2026-11-09, shifted to today. Results announced for 5 November
+    # and given that day; projected filing 16 November; 10-Q filed the 13th.
+    # It was posted as "Overdue / BGDE! due 05 Nov 4d ago".
+    def announced_row(ago, projected_ago):
+        return dict(calendar_row("BGDE", today - timedelta(days=ago),
+                                 disclosed=True),
+                    projected=today - timedelta(days=projected_ago))
+
+    text = ec.build_message([announced_row(4, -7)])
+    check("a results date passed before the projected filing is not Overdue",
+          "Overdue" not in text and "not filed yet" in text, text)
+    text = ec.build_message([announced_row(15, 4)])
+    check("still not, 15 days on, while the filing itself is not late",
+          "Overdue" not in text and "BGDE!" in text, text)
+    text = ec.build_message([announced_row(22, ec.OVERDUE_GRACE + 1)])
+    check("it is once the PROJECTED filing date is past its grace",
+          "Overdue" in text and "not filed yet" not in text, text)
+    # And a company that announces a date later than our projection is not
+    # late against ours.
+    text = ec.build_message([announced_row(1, 30)])
+    check("an announced date later than the projection moves the test out",
+          "Overdue" not in text and "BGDE!" in text, text)
 
     print("\nBODY DATE CANDIDATES")
     BODY = (
@@ -664,18 +702,27 @@ def main():
         r.update(kw)
         return r
 
-    # A row between `today - OVERDUE_GRACE` and `today` renders in NO section:
-    # too late for upcoming, not yet overdue, not beyond the horizon. Its
-    # marker must not reach the key.
-    assert 3 < ec.OVERDUE_GRACE, "fixture assumes 3 days is inside the grace"
-    limbo = krow("LIMB", date.today() - timedelta(days=3), degraded=True)
+    # `?` prints no spread: with under two annual lags there is none, and the
+    # 0d that stands in for it would read as metronomic.
     visible = krow("VIS", date.today() + timedelta(days=5))
-    text = ec.build_message([limbo, visible])
-    check("a row rendered in no section is really absent from the table",
-          "LIMB" not in text, text)
-    check("and its marker is not advertised in the key",
-          "? thin history" not in text,
-          "the key described a row the reader cannot see")
+    thin = krow("THIN", date.today() + timedelta(days=6), degraded=True,
+                spread=0)
+    text = ec.build_message([thin, visible])
+    line = next(l for l in text.splitlines() if l.startswith("THIN"))
+    check("a ? row's spread column is blank, not 0d",
+          line.startswith("THIN?") and line.endswith("    "), repr(line))
+    check("and the note says so", "(blank on ? rows)" in text, text)
+    text = ec.build_message([
+        thin, visible, krow("ANNC", visible["expected"], disclosed=True),
+        krow("BODY", visible["expected"], disclosed=True,
+             disclosed_source="body")])
+    check("all three blank markers are named within 28 characters",
+          "(blank on !, + and ? rows)" in text
+          and max(len(l) for l in text.splitlines()) <= 28, text)
+    text = ec.build_message([visible, krow(
+        "PAST", date.today() - timedelta(days=3), degraded=True)])
+    check("only markers in the table that has the column are named",
+          "PAST?" in text and "blank on" not in text, text)
 
     # Every rendered row announced, so every last column is blank.
     only_disclosed = krow("DISC", date.today() + timedelta(days=5),
@@ -725,16 +772,9 @@ def main():
     check("the widest line for this table is 26",
           max(len(l) for l in both_text.splitlines()) == 26, both_text)
 
-    # THE ONE THAT MATTERS. Same past date, same everything else: the
-    # company's own headline date is late immediately, while a date we read
-    # out of prose gets the projection grace, because the uncertainty is
-    # OURS. If this ever collapses to one behaviour, a misreading becomes an
-    # accusation that a company missed its own date.
+    # A misreading must not become an accusation that a company missed its own
+    # date, so a date read out of prose keeps the grace like any other row.
     late = today - timedelta(days=3)
-    otext = ec.build_message([calendar_row("BGDE", late, disclosed=True,
-                                           source="title")])
-    check("a title-derived row past its date is overdue at once",
-          "Overdue" in otext, otext)
     gtext = ec.build_message([calendar_row("WYFI", late, disclosed=True,
                                            source="body")])
     check("a body-derived row past its date keeps the grace",

@@ -28,14 +28,15 @@ root by `snapshot.yml`.
 
 ## Schedule
 
-`0 11 * * 1-5`, so 11:00 UTC on weekdays, before the US open. It posts nothing
-and writes exactly one file.
+`0 11 * * 1-5`, so nominally 11:00 UTC on weekdays. It posts nothing and
+writes exactly one file.
 
-**A scheduled run on this repo is never on time.** All 30 measured were 51 to
-173 minutes late; today's landed at 11:18. So the file's `generated` stamp is
-the only statement of when it was built, and a consumer must read it rather
-than assume 11:00. On a Monday morning the newest committed file is from
-Friday, which is three days of EDGAR the consumer has not seen.
+**It is not there before the US open, and nothing should assume it is.**
+GitHub starts scheduled runs late: the 30 to 2026-12-22 were created about 2
+to 21 hours after 11:00, and one of the 30 came before that day's open. So the
+file's `generated` stamp is the only statement of when it was built, and a
+consumer must read it. On a Monday the newest committed file is usually still
+Friday's, or Saturday's when Friday's run slipped past midnight UTC.
 
 A dry run fetches normally, prints what would change, and writes nothing:
 
@@ -219,7 +220,8 @@ exception on an issuer that cannot be projected.
   "kind": "quarterly",            or "annual"
   "median_lag_days": 44,
   "spread_days": 5,               HALF the observed range of lags
-  "sample": 8,                    how many lags the median covers
+  "sample": 8,                    how many lags the median covers; 0 and 1
+                                  are possible on an annual row, see below
   "fiscal_year_end_month": 12,
   "confidence": "normal",         or "low"
   "reason": null }
@@ -234,8 +236,21 @@ reads the RANGE rather than the published half:
 | condition | |
 |---|---|
 | `range > 30` days | the issuer files too erratically for the date to mean much |
-| `sample < 2` | too few observations to call a median a measurement |
-| the lag came from the other form family | annual date, quarterly lag, or the reverse |
+| a year end with under two annual reports | `sample` is 1, one observation, or 0, none |
+| the fiscal year end is unknown | the next report may be an annual one and nothing here can say |
+
+**At `sample: 0`, `median_lag_days` is not a median.** It is 90, the 10-K
+deadline for a company that has not filed its first annual report, so
+`expected` is the date that report is due. At `sample` 0 and 1 `spread_days` is
+`0` because nothing was measured, not because the date is exact. The keys and
+types are unchanged, so `schema` is still 1. Until 2026-12-22 these rows took
+the quarterly lag instead: SPCX was published as `quarterly`, `2027-01-28`,
+`normal` for its year-end report, and CRWV, GLXY and WYFI, with one annual
+report each, carried February dates at `low`.
+
+**`fiscal_year_end_month` comes from the issuer's own annual reports**, and
+from EDGAR's `fiscalYearEnd` only when it has none. The two agreed for all 21
+issuers that could be compared on 2026-12-22.
 
 **It changed on 2026-08-19 and the note records that.** The range test used to
 compare 30 against the halved figure, an effective threshold of 60 days, so
@@ -244,10 +259,9 @@ issuer on the same day. CLSK and WYFI read `normal` before that date and
 `low` after it, on unchanged filing history. As of 2026-08-20 the `low` set is
 **BTDR, CLSK, WYFI**, and it is the same three the calendar marks `~`.
 
-**There is no `degraded` field.** The third condition above folds into
-`confidence`, so a consumer cannot distinguish "the lag came from the wrong
-pool" from "this issuer is erratic" the way the Discord post's `?` marker can.
-Cheap to add and nobody has asked.
+**There is no `degraded` field.** The last two conditions fold into
+`confidence`. A consumer can tell them apart from an erratic filer by `sample`
+under 2 or a null `fiscal_year_end_month`.
 
 ## Absence is a measurement, and there are three kinds
 
@@ -262,8 +276,8 @@ means zero.**
 
 The middle case is the one worth being careful about. A name in a list is an
 excuse; a count is a measurement, and it tells the reader both that nothing is
-wrong and roughly when it resolves. SPCX has read
-`1/2 quarterly and 0/2 annual filings` since it was added.
+wrong and roughly when it resolves. SPCX read
+`1/2 quarterly and 0/2 annual filings` until its second 10-Q, 2026-10-22.
 
 If **every** issuer fails, the run still writes the file and then exits
 non-zero, so the workflow's commit step never runs and the previous committed

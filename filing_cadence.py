@@ -62,6 +62,7 @@ so CI is blind to it. Never add a third-party import here.
 """
 
 import calendar
+import re
 import statistics
 from datetime import date, timedelta
 
@@ -115,6 +116,13 @@ LOW_CONFIDENCE_SPREAD = 30
 # gives a period with no lag worth the name — `build_snapshot` published
 # exactly that, as `sample: 1`, with confidence reading "normal".
 MIN_ANNUAL_FILINGS = 2
+
+# What stands in for the lag when a year end comes next and the issuer has no
+# annual report to measure one from. NOT A GUESS: Rule 12b-2 makes nobody an
+# accelerated filer before its first annual report, and a non-accelerated
+# filer's 10-K is due 90 days after year end. So it is the date the report is
+# DUE, and it is published with sample 0 and degraded.
+FIRST_10K_DEADLINE = 90
 
 
 # How far a reportDate may sit from a calendar month end and still be read as
@@ -191,8 +199,15 @@ def roll_to_business_day(d):
     return d
 
 
-def fiscal_year_end_month(annual):
+def fiscal_year_end_month(annual, fiscal_year_end=None):
     """Most common month among the most recent annual report periods, or None.
+
+    `fiscal_year_end` is EDGAR's own `fiscalYearEnd`, an "MMDD" string from
+    the submissions payload, read ONLY when there is no annual report to go
+    by. Checked against the roster on 2026-12-22: all 21 issuers with an
+    annual report have the month their reports show, and the 22nd is SPCX,
+    1231, whose two 10-Qs cover June and September. Missing or malformed gives
+    None, which `cadence` treats as unknown rather than as "not a year end".
 
     ORDER-INDEPENDENT, and deliberately unlike the lag pool two functions
     below. `max(set(months), key=months.count)` broke a tie by SET ITERATION
@@ -214,7 +229,9 @@ def fiscal_year_end_month(annual):
     recency alone would have handed BTDR April 2023.
     """
     if not annual:
-        return None
+        text = str(fiscal_year_end or "")
+        month = int(text[:2]) if re.fullmatch("[0-9]{4}", text) else 0
+        return month if 1 <= month <= 12 else None
     recent = sorted(annual, key=lambda t: t[0], reverse=True)[:FY_MONTH_SAMPLE]
     months = [rd.month for rd, _, _ in recent]
     best = max(months.count(m) for m in months)
@@ -224,8 +241,10 @@ def fiscal_year_end_month(annual):
     return max(rd for rd, _, _ in recent if rd.month in tied).month
 
 
-def cadence(filings):
+def cadence(filings, fiscal_year_end=None):
     """The next report and what the estimate is worth, or None.
+
+    `fiscal_year_end` is EDGAR's "MMDD" field; see fiscal_year_end_month.
 
     `filings` is [(period_end, filed, form)], any order — the period floors
     are taken with max() rather than by position, which is the defect that
@@ -233,7 +252,14 @@ def cadence(filings):
 
     THE ANNUAL AND QUARTERLY LAGS ARE NEVER POOLED. Annual reports file 60 to
     90 days after period end and quarterlies around 40; a pooled median fits
-    neither and would be quietly wrong for every issuer.
+    neither and would be quietly wrong for every issuer. Nor does one stand in
+    for the other: with under two annual reports a year end used to take the
+    QUARTERLY lag, which put SPCX's first 10-K at 28 January. It now takes the
+    one annual lag there is, or FIRST_10K_DEADLINE where there is none.
+
+    `degraded` means the estimate is weaker than its numbers look: a year end
+    with under two annual lags, or a fiscal year end nobody can name, so the
+    next report may be an annual one. `sample` is 0 for the deadline.
 
     Returns None when there is nothing to say, which is a measurement rather
     than a failure: too few filings, or a cadence with too few observations to
@@ -276,23 +302,16 @@ def cadence(filings):
         fy_month = fiscal_year_end_month(annual)
     else:
         upcoming = next_period_end(last_period)
-        fy_month = fiscal_year_end_month(annual)
-        is_annual = fy_month is not None and upcoming.month == fy_month
-        pool = annual if is_annual else quarterly
-        degraded = False
-        if len(pool) < 2:
-            # Not enough of the right kind. Fall back to whichever pool can
-            # carry a median and SAY SO, rather than publishing a lag taken
-            # over one observation as though it were a measurement.
-            pool = annual if len(annual) >= 2 else quarterly
-            degraded = True
-        if len(pool) < 2:
-            return None
-        kind = ("annual" if (is_annual or (degraded and pool is annual))
-                else "quarterly")
+        fy_month = fiscal_year_end_month(annual, fiscal_year_end)
+        if fy_month == upcoming.month:
+            pool, kind = annual, "annual"
+            degraded = len(annual) < MIN_ANNUAL_FILINGS
+        else:
+            pool, kind = quarterly, "quarterly"
+            degraded = fy_month is None
 
     lags = [(fd - rd).days for rd, fd, _ in pool[:LAG_SAMPLE]]
-    lag = int(statistics.median(lags))
+    lag = int(statistics.median(lags)) if lags else FIRST_10K_DEADLINE
     return {
         "period": upcoming,
         "expected": roll_to_business_day(upcoming + timedelta(days=lag)),
@@ -301,7 +320,9 @@ def cadence(filings):
         "lags": lags,
         # THE RANGE. Both callers print half of it; see the module docstring
         # for why the halving happens at the boundary and not here.
-        "spread": max(lags) - min(lags),
+        # Zero when under two lags were measured, which is why both callers
+        # must read `degraded` or `sample` beside it.
+        "spread": max(lags) - min(lags) if lags else 0,
         "sample": len(lags),
         "degraded": degraded,
         "annual_only": annual_only,

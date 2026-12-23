@@ -222,7 +222,7 @@ def upsert(companies, cik, ticker, when, uid, title, published,
     timestamp never overwrites: unknown is not newer.
 
     The store is keyed by CIK and overwrites in place, so it is bounded by
-    the roster. Nothing is pruned; a passed date is what the Overdue section
+    the roster. Nothing is pruned; a passed date is what the passed section
     is built on.
 
     `source` is "title" when the date was in the headline and "body" when it
@@ -256,8 +256,8 @@ def apply(rows, companies, today):
     A STORED DATE APPLIES WHEN IT FALLS AFTER THE PERIOD END BEING PROJECTED.
     A report date is always after the period it covers, so this holds while
     the company has not reported, and keeps holding once the date has passed,
-    which is what puts the row in Overdue rather than quietly reverting it to
-    an estimate. It stops holding by itself the moment the company files:
+    which keeps the row on the company's date rather than quietly
+    reverting it to an estimate. It stops holding by itself the moment the company files:
     `upcoming` moves to the next period end and the stored date is now before
     it. Nothing expires and no constant is chosen.
 

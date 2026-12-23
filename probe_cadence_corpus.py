@@ -57,19 +57,9 @@ indistinguishable to it and the second run silently re-executes the first;
 that has happened in this repo, and the wrong answer looked like a real
 measurement.
 
-TWO BRANCHES ARE ABSENT FROM `BRANCHES` BECAUSE THEY CANNOT BE REACHED, and
-they are named here so the next reader does not spend an afternoon building a
-case for them. Both are defensive and harmless; neither is a defect.
-
-  * `filing_cadence.cadence`, the SECOND `if len(pool) < 2: return None`. It
-    sits on the path where `len(quarterly) >= 2` is already established, so
-    the fallback above it can always choose `quarterly` and satisfy it.
-  * `build_snapshot.projection`, `c["sample"] < 2` in the confidence
-    expression. Every path reaching it has a pool of at least two.
-
-A third was listed here until the spread unification: `projection`'s
-`else None` arm for `spread`, guarding `len(lags) > 1`. It went with the
-rewrite of that line rather than being removed on purpose.
+ONE INPUT IS NOT VARIED. No case passes EDGAR's `fiscalYearEnd`, so an issuer
+with no annual report always reads as an unknown year end here, and the
+90-day deadline is never reached. test_filing_cadence.py covers both.
 
 TEMPORARY is what the other probes say about themselves. This one is not: it
 is the before-and-after for a rule two live outputs depend on, and it is worth
@@ -202,7 +192,7 @@ def grid():
                                                   range(len(JITTERS))):
         # Newest quarterly one quarter BEFORE the fiscal year end, so the next
         # quarter end lands on it. n_ann == 1 leaves the annual pool too thin
-        # to carry a median, which is the degraded branch.
+        # to carry a median, which is a degraded branch.
         qm = fy - 3
         qy = 2026 + (qm - 1) // 12
         qm = (qm - 1) % 12 + 1
