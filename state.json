@@ -1,19 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-061878",
-  "urn:tag:sec.gov,2008:accession-number=0001900445-26-000004",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-009453",
-  "urn:tag:sec.gov,2008:accession-number=0000912282-26-001271",
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-100186",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-009514",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-009509",
-  "urn:tag:sec.gov,2008:accession-number=0001769628-26-000426",
-  "https://www.newsfilecorp.com/release/314495",
-  "89675610-b257-4de8-a4d7-189e2eb9fb44",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-392929",
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-100537",
-  "9821",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-004205",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000427",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-393758",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000429",
@@ -999,7 +985,21 @@
   "ABTC:abtc:1b7fdfc7-1b75-45ae-8af9-9fa995f35c66",
   "ABTC:abtc:3031cbb3-4801-4762-bba1-7f63aba5d94c",
   "ABTC:abtc:09462f5f-51b0-4949-9f49-778fb095169c",
-  "ABTC:abtc:837a1fcc-3ef6-4f72-895a-72d7b0dc5798"
+  "ABTC:abtc:837a1fcc-3ef6-4f72-895a-72d7b0dc5798",
+  "GLXY:https://investor.galaxy.com/news-releases/news-release-details/galaxy-announces-initial-closing-debut-tokenized-clo-75-million",
+  "GLXY:https://investor.galaxy.com/news-releases/news-release-details/galaxy-completes-ercot-interconnection-studies-and-secures",
+  "GLXY:2026-12-17 ercot confirms 1 63 gw base load power capacity galaxy s helios data center campus",
+  "GLXY:2026-12-18 ercot confirms 1 63 gw base load power capacity galaxy s helios data center campus",
+  "GLXY:2026-12-17 ercot confirms studied load classifications galaxy s caspian selene projects",
+  "GLXY:2026-12-18 ercot confirms studied load classifications galaxy s caspian selene projects",
+  "GLXY:2026-12-08 galaxy announces digital asset referral program ubs clients corporate advisory engagement",
+  "GLXY:2026-12-09 galaxy announces digital asset referral program ubs clients corporate advisory engagement",
+  "GLXY:2026-09-17 galaxy curation adds two institutional vaults kamino expanding offering solana",
+  "GLXY:2026-09-18 galaxy curation adds two institutional vaults kamino expanding offering solana",
+  "GLXY:2026-01-15 galaxy announces initial closing debut tokenized clo 75 million",
+  "GLXY:2026-01-16 galaxy announces initial closing debut tokenized clo 75 million",
+  "GLXY:2026-01-15 galaxy completes ercot interconnection studies secures approval additional 830 megawatts helios data center campus doubling total approved power capacity over 1 6 gigawatts",
+  "GLXY:2026-01-16 galaxy completes ercot interconnection studies secures approval additional 830 megawatts helios data center campus doubling total approved power capacity over 1 6 gigawatts"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,19 +1008,19 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "BKKT": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "BTDR": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "CIFR": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "CLSK": {
@@ -1028,11 +1028,11 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "IREN": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "MARA": {
@@ -1052,7 +1052,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 345,
+   "fails": 346,
    "alerted": true
   },
   "WULF": {
@@ -1076,6 +1076,110 @@
    "alerted": false
   },
   "DRK": {
+   "fails": 0,
+   "alerted": false
+  },
+  "ABTC EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "ABTC site": {
+   "fails": 0,
+   "alerted": false
+  },
+  "APLD EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "BGDE EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "BKKT EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "BTDR EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "CIFR EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "CLSK EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "CORZ EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "CRWV EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "DGXX EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "DGXX site": {
+   "fails": 0,
+   "alerted": false
+  },
+  "DRK EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "GLXY EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "GLXY site": {
+   "fails": 0,
+   "alerted": false
+  },
+  "HUT EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "HUT site": {
+   "fails": 0,
+   "alerted": false
+  },
+  "IREN EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "MARA EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "NUAI EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "RIOT EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "SLNH EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "SPCX EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "VIP EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "WULF EDGAR": {
+   "fails": 0,
+   "alerted": false
+  },
+  "WYFI EDGAR": {
    "fails": 0,
    "alerted": false
   }
