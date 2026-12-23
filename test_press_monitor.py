@@ -18,6 +18,8 @@ import contextlib
 import io
 import json
 import pathlib
+import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -28,12 +30,14 @@ sys.modules.setdefault("feedparser", types.ModuleType("feedparser"))
 import press_monitor as pm
 
 PASS, FAIL = "PASS", "FAIL"
+OUT = sys.stdout      # check() must be seen from inside a captured block too
 results = []
 
 
 def check(name, ok, detail=""):
     results.append((PASS if ok else FAIL, name))
-    print(f"  [{PASS if ok else FAIL}] {name}" + (f" — {detail}" if detail else ""))
+    print(f"  [{PASS if ok else FAIL}] {name}" + (f" — {detail}" if detail else ""),
+          file=OUT)
 
 
 def health_run(state, feed_ok):
@@ -62,14 +66,71 @@ def feed_item(ticker, raw, published, title="T"):
         "is_edgar": False}])[0]
 
 
-def full_run(state, ir_items, post_ok=True):
+class Reply:
+    """What a stubbed requests call answers with."""
+
+    def __init__(self, status, body=None, text=""):
+        self.status_code, self._body, self.text = status, body, text
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no JSON")
+        return self._body
+
+
+@contextlib.contextmanager
+def scripted(replies, **attrs):
+    """pm with requests answering from `replies` and every sleep skipped.
+
+    Each reply is a Reply or an exception to raise, and the last one repeats.
+    Yields a namespace: `calls` counts requests, `log` holds stdout + stderr.
+    """
+    seen = types.SimpleNamespace(calls=0, sent=[], slept=[], log=io.StringIO())
+
+    def answer(*args, **kw):
+        reply = replies[min(seen.calls, len(replies) - 1)]
+        seen.calls += 1
+        seen.sent.append(kw.get("json"))
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    fake = types.SimpleNamespace(
+        get=answer, post=answer,
+        **{n: getattr(pm.requests, n) for n in (
+            "RequestException", "ReadTimeout", "ConnectionError")})
+    clock = types.SimpleNamespace(
+        sleep=seen.slept.append, time=time.time, strptime=time.strptime)
+    attrs = {"requests": fake, "time": clock, **attrs}
+    saved = {k: getattr(pm, k) for k in attrs}
+    try:
+        for k, v in attrs.items():
+            setattr(pm, k, v)
+        with contextlib.redirect_stdout(seen.log), \
+                contextlib.redirect_stderr(seen.log):
+            yield seen
+    finally:
+        for k, v in saved.items():
+            setattr(pm, k, v)
+
+
+# What the last full_run() did beyond its return value: `ops` notices sent,
+# `log` printed, `exit` status (None when main() returned normally).
+last = types.SimpleNamespace(ops=[], log="", exit=None)
+
+
+def full_run(state, ir_items, result=pm.SENT, press=(), feed_ok=None,
+             ops_up=True, proxy=None):
     """pm.main() with every fetch, post and second file stubbed.
 
-    Returns (titles posted, the state it saved). requests is replaced with
-    something that raises, so a path nobody stubbed fails here instead of
-    reaching a real webhook.
+    Returns (titles posted, the state it saved); the rest is in `last`.
+    `result` is what post() returns, or a function of the item. requests is
+    replaced with something that raises, so a path nobody stubbed fails here
+    instead of reaching a real webhook.
     """
     posted = []
+    last.ops, last.exit = [], None
+    log = io.StringIO()
 
     class NoNetwork:
         RequestException = pm.requests.RequestException
@@ -79,7 +140,11 @@ def full_run(state, ir_items, post_ok=True):
 
     def fake_post(item, webhook, color=None):
         posted.append(item["title"])
-        return post_ok
+        return result(item) if callable(result) else result
+
+    def fake_ops(text):
+        last.ops.append(text)
+        return ops_up
 
     with tempfile.TemporaryDirectory() as d:
         path = pathlib.Path(d) / "state.json"
@@ -89,20 +154,413 @@ def full_run(state, ir_items, post_ok=True):
             "WEBHOOK_URL": "stub", "INSIDER_WEBHOOK_URL": "",
             "OPS_WEBHOOK_URL": "", "SEC_USER_AGENT": "stub",
             "requests": NoNetwork(), "post": fake_post,
-            "collect_all": lambda resolved: ([], []),
-            "collect_ir": lambda: (ir_items, {}),
+            "collect_all": lambda resolved: (list(press), [], {}),
+            "collect_ir": lambda: (ir_items, dict(feed_ok or {})),
+            "_ops_notice": fake_ops,
+            "keep_proxy": lambda item: proxy,
             "record_disclosed_dates": lambda items, uids: None,
         }
         saved = {k: getattr(pm, k) for k in stubs}
         try:
             for k, v in stubs.items():
                 setattr(pm, k, v)
-            with contextlib.redirect_stdout(io.StringIO()):
-                pm.main()
+            with contextlib.redirect_stdout(log), \
+                    contextlib.redirect_stderr(log):
+                try:
+                    pm.main()
+                except SystemExit as e:
+                    last.exit = e.code
+            last.log = log.getvalue()
             return posted, json.loads(path.read_text())
         finally:
             for k, v in saved.items():
                 setattr(pm, k, v)
+
+
+def notices(state, feed_ok, unseen=(), now=None):
+    """(ops notices, log) from one report_feed_health call."""
+    sent, buf = [], io.StringIO()
+    saved = pm._ops_notice
+    pm._ops_notice = lambda text: sent.append(text) or True
+    try:
+        with contextlib.redirect_stdout(buf):
+            pm.report_feed_health(state, feed_ok, unseen, now)
+    finally:
+        pm._ops_notice = saved
+    return sent, buf.getvalue()
+
+
+def source_health_checks(now, hour, day, stored):
+    print("\nTHE SITE READERS ARE CHECKED LIKE THE FEEDS")
+    readers = {"scrape_hut8": [], "read_dgxx": [], "read_abtc": [],
+               "scrape_galaxy": [{"uid": "g", "ticker": "GLXY", "title": "G",
+                                  "published": now}]}
+    with scripted([Reply(500)], IR_FEEDS={},
+                  **{k: (lambda v=v: v) for k, v in readers.items()}):
+        got, feed_ok = pm.collect_ir()
+    # Mutation: `feed_ok[label] = bool(got)` removed, or `= True`.
+    check("A DARK SITE READER REACHES THE HEALTH CHECK",
+          feed_ok == {"HUT site": False, "GLXY site": True,
+                      "DGXX site": False, "ABTC site": False}, str(feed_ok))
+    check("its items say which source they were read from",
+          [i["read_from"] for i in got] == ["GLXY site"])
+
+    # The first pass after the deploy, against the records the feeds have.
+    state = {"feeds": {"BGDE": {"fails": 341, "alerted": True}}}
+    dark = {"BGDE": False, "DGXX site": False, "HUT site": False}
+    first, _ = notices(state, dark)
+    check("the first run with the new counters raises nothing", first == [])
+    # Mutation: `dark.append(label)` also calls `_ops_notice(label)`.
+    second, _ = notices(state, dark)
+    check("SOURCES GOING DARK TOGETHER SHARE ONE NOTICE",
+          len(second) == 1 and "DGXX site, HUT site" in second[0]
+          and "BGDE" not in second[0], str(second))
+    # Mutation: `and not rec["alerted"]` dropped.
+    check("and it is said once per episode", notices(state, dark)[0] == [])
+
+    # Mutation: `if feed_ok and IR_FEEDS` -> `if feed_ok`.
+    saved, pm.IR_FEEDS = pm.IR_FEEDS, {}
+    try:
+        notices(state, {"HUT site": False})
+    finally:
+        pm.IR_FEEDS = saved
+    check("no configured feeds at all still prunes nothing",
+          "BGDE" in state["feeds"])
+
+    print("\nROWS THAT ARRIVE AND DO NOT SURVIVE")
+    untitled = [{"documentId": str(n), "_id": str(n), "date": "2026-12-01"}
+                for n in range(25)]
+    # Mutation: `if not items:` -> `if False:` in read_dgxx.
+    with scripted([Reply(200, {"data": untitled})]) as run:
+        got = pm.read_dgxx()
+    check("DGXX rows with no title are a parse failure",
+          got == [] and "PARSE FAILURE" in run.log.getvalue())
+    # Mutation: `if len(items) < ABTC_FLOOR` -> `if False`.
+    rows = [dict(r, title="T") if n < 3 else r
+            for n, r in enumerate(untitled)]
+    with scripted([Reply(200, {"result": rows})]) as run:
+        got = pm.read_abtc()
+    check("ABTC's floor applies to finished items",
+          got == [] and "PARSE FAILURE" in run.log.getvalue(),
+          "3 of 25 had a title, the floor is 5")
+    with scripted([Reply(200, {"result": [dict(r, title="T")
+                                          for r in untitled]})]):
+        check("a healthy ABTC answer still passes",
+              len(pm.read_abtc()) == 25)
+
+    print("\nWHAT A RETURNING SOURCE LOST IS NAMED")
+    began = now - 25 * day
+    records = {"feeds": {"IREN": {"fails": 682, "alerted": True,
+                                  "since": began}}}
+
+    def iren(raw, age, title):
+        return dict(feed_item("IREN", raw, now - age * day, title),
+                    read_from="IREN")
+
+    releases = [iren("1", 60, "evicted long ago"), iren("2", 20, "posted"),
+                iren("3", 12, "Q3 date announcement"), iren("4", 1, "recent")]
+    # Bare "2" in seen is how a release posted before the changeover to
+    # TICKER:id looks.
+    posts, _s = full_run(
+        stored(["2"], feed_ids_keyed_from=now, **records), releases,
+        feed_ok={"IREN": True})
+    told = "\n".join(last.ops)
+    when = time.strftime("%Y-%m-%d", time.gmtime(now - 12 * day))
+    # Mutation: `head += (` -> `_ = (`, or `unseen` dropped from the call.
+    check("A MISSED RELEASE IS NAMED WITH TICKER, DATE AND TITLE",
+          len(last.ops) == 1
+          and f"- IREN {when} Q3 date announcement" in told, told)
+    check("the log names it too",
+          "missed while dark" in last.log
+          and f"IREN {when} Q3 date announcement" in last.log)
+    # Mutation: pass `items + insider_items` instead of `fresh + ...`.
+    check("A RELEASE ALREADY POSTED UNDER ITS BARE ID IS NOT LISTED",
+          "posted" not in told.replace("NOT posted", ""), told)
+    # Mutation: `floor = since - ...` -> `floor = 1`.
+    check("one that was already too old before the outage is not listed",
+          "evicted" not in told)
+    # Mutation: `and not within_age(i, now)` dropped.
+    check("a recent one posts and is not called lost",
+          posts == ["recent"] and "recent" not in told)
+
+    # The seven feeds dark at the deploy have no start on record.
+    sent, _ = notices({"feeds": {"IREN": {"fails": 9, "alerted": True}}},
+                      {"IREN": True}, releases[2:3], now)
+    check("with no recorded start the item is listed and that is said",
+          "Q3 date" in sent[0] and "before its start was recorded" in sent[0])
+    sent, _ = notices({"feeds": {"IREN": {"fails": 9, "alerted": True,
+                                          "since": now - day}}},
+                      {"IREN": True}, [], now)
+    check("a recovery that lost nothing claims no loss",
+          len(sent) == 1 and "NOT posted" not in sent[0], str(sent))
+
+    # Mutation: `if len(text) <= NOTICE_LIMIT` -> `if True`.
+    many = [iren(str(n), 10, "A long release title " * 6) for n in range(60)]
+    text = pm.bounded_notice("head", many)
+    shown = text.count("\n- ")
+    check("a long list stays inside Discord's limit and counts the rest",
+          len(text) <= 2000 and 5 < shown < 60
+          and text.endswith(f"...and {60 - shown} more."),
+          f"{len(text)} characters, {shown} shown")
+
+    # Mutation: the `allowed_mentions` entry removed.
+    with scripted([Reply(204)], OPS_WEBHOOK_URL="stub", DRY_RUN=False) as run:
+        ok = pm._ops_notice("@everyone")
+    check("a title in an ops notice cannot ping anyone",
+          ok and run.sent[0].get("allowed_mentions") == {"parse": []})
+    with scripted([pm.requests.ConnectionError()], OPS_WEBHOOK_URL="stub",
+                  DRY_RUN=False):
+        check("an ops notice that fails is reported, not raised",
+              pm._ops_notice("x") is False)
+
+    print("\nEDGAR NOT ANSWERING IS NOT A COMPANY WITH NO FILINGS")
+    # Mutation: the HTTP print in the (429, 503) branch removed.
+    with scripted([Reply(503)]) as run:
+        got = pm.company_filings("0000000001")
+    check("a 503 is a failed read, printed with its status",
+          got is None and "HTTP 503" in run.log.getvalue(),
+          run.log.getvalue().strip()[:60])
+    # Mutation: `return None` in company_filings -> `return []`.
+    with scripted([pm.requests.ConnectionError()]):
+        check("so is a network failure",
+              pm.company_filings("0000000001") is None)
+    empty = {"filings": {"recent": {"form": []}}}
+    with scripted([Reply(200, empty)]):
+        check("an answer listing nothing is an empty list",
+              pm.company_filings("0000000001") == [])
+    with scripted([Reply(429), Reply(429), Reply(200, empty)]) as run:
+        _p, _i, read_ok = pm.collect_all({"MARA": ("0000000001", "M"),
+                                          "CLSK": ("0000000002", "C")})
+    # Mutation: `read_ok[label] = filings is not None` -> `= True`.
+    check("each company is reported read or not read",
+          read_ok == {"MARA EDGAR": False, "CLSK EDGAR": True}, str(read_ok))
+    check("and the two have different log lines",
+          "MARA: READ FAILED" in run.log.getvalue()
+          and "CLSK: no filings returned" in run.log.getvalue())
+
+    state, all_dark = {}, {f"C{n} EDGAR": False for n in range(22)}
+    check("one failed pass is a blip", notices(state, all_dark)[0] == [])
+    sent, _ = notices(state, all_dark)
+    # Mutation: `every = len(edgar) == ...` -> `every = False`.
+    check("A TOTAL OUTAGE IS ONE NOTICE AND DOES NOT LIST EVERYONE",
+          len(sent) == 1 and "any of the 22 companies" in sent[0]
+          and "C1" not in sent[0], str(sent))
+    check("said once", notices(state, all_dark)[0] == [])
+    state = {}
+    notices(state, {"MARA EDGAR": False, "CLSK EDGAR": True})
+    sent, _ = notices(state, {"MARA EDGAR": False, "CLSK EDGAR": True})
+    check("a partial outage names the company",
+          len(sent) == 1 and "for MARA." in sent[0], str(sent))
+
+    print("\nA PROXY THAT WAS NOT READ IS NOT A PROXY THAT PROPOSES NOTHING")
+    item = {"ticker": "DGXX", "cik": "0000000001", "accession": "1-26-1",
+            "primary": "a.htm"}
+    # Mutation: `return None` under `if r.status_code != 200` -> `return False`.
+    with scripted([Reply(503)]) as run:
+        check("A 503 IS UNREAD, WITH ITS STATUS",
+              pm.keep_proxy(dict(item)) is None
+              and "HTTP 503" in run.log.getvalue())
+    with scripted([pm.requests.ReadTimeout()]):
+        check("so is a timeout", pm.keep_proxy(dict(item)) is None)
+    with scripted([Reply(200, text="<html></html>")]):
+        check("so is an empty document", pm.keep_proxy(dict(item)) is None)
+    # An empty name used to build the URL of the filing's directory, whose
+    # listing answers 200 and proposes nothing.
+    # Mutation: `if p and not p.lower()` -> `if not p.lower()`.
+    with scripted([Reply(200, text="Index of /Archives")]):
+        check("so is a filing naming no document",
+              pm.keep_proxy(dict(item, primary="")) is None)
+    with scripted([Reply(200, text="<p>Elect two directors.</p>")]):
+        check("a proxy read and proposing nothing is False",
+              pm.keep_proxy(dict(item)) is False)
+    with scripted([Reply(200, text="<p>To increase the number of authorized "
+                                   "shares of common stock.</p>")]):
+        check("a proxy proposing a rise is True",
+              pm.keep_proxy(dict(item)) is True)
+
+    def proxy_item(age):
+        acc = "0000000001-26-000001"
+        return {**item, "uid": pm.filing_uid(acc), "accession": acc,
+                "form": "DEF 14A", "source": "Digi (DGXX)", "link": "u",
+                "title": "Proxy statement", "published": now - age * day,
+                "is_edgar": True, "read_from": "DGXX EDGAR"}
+
+    uid = proxy_item(1)["uid"]
+    # Mutation: `for i in failed + unread` -> `for i in failed`, or
+    # `if failed or unread` -> `if failed`.
+    _p, state = full_run(stored([]), [], press=[proxy_item(1)], proxy=None)
+    check("AN UNREAD PROXY IS LEFT OUT OF STATE FOR THE NEXT RUN",
+          uid not in state["seen"] and "COULD NOT BE READ" in last.log
+          and "proposes no" not in last.log)
+    _p, after = full_run(state, [], press=[proxy_item(8)], proxy=None)
+    check("and the age limit ends the retries",
+          uid in after["seen"] and "COULD NOT BE READ" not in last.log)
+    _p, state = full_run(stored([]), [], press=[proxy_item(1)], proxy=False)
+    check("one that was read and proposes nothing is done with",
+          uid in state["seen"] and "proposes no" in last.log)
+
+
+def unsent_checks(now, hour, stored):
+    print("\nONE POST TO DISCORD")
+    item = {"title": "T", "link": "u", "source": "S"}
+
+    def post(*replies):
+        with scripted(replies) as run:
+            result = pm.post(item, "https://discord.com/x")
+        return result, run
+
+    gone = pm.requests.ConnectionError()
+    result, run = post(Reply(503), Reply(204))
+    # Mutation: `if r.status_code >= 500:` -> `if False:`.
+    check("a 5xx is retried", (result, run.calls) == (pm.SENT, 2))
+    result, run = post(gone, Reply(204))
+    # Mutation: `continue` in the ConnectionError arm -> `return UNAVAILABLE`.
+    check("a failed connection is retried", (result, run.calls) == (pm.SENT, 2))
+    result, run = post(gone)
+    # Mutation: POST_TRIES = 3 -> 30.
+    check("the retries are few and take seconds",
+          result == pm.UNAVAILABLE and run.calls == 3
+          and sum(run.slept) <= 10, f"{run.calls} tries, slept {run.slept}")
+    result, run = post(pm.requests.ReadTimeout(), Reply(204))
+    # Mutation: `return UNCONFIRMED` in that arm -> `continue`.
+    check("A READ TIMEOUT IS NOT RETRIED",
+          (result, run.calls) == (pm.UNCONFIRMED, 1),
+          "Discord may have posted it")
+    result, run = post(Reply(429, {"retry_after": 1}), Reply(204))
+    check("a 429 still waits as told and retries",
+          (result, run.calls, run.slept[0]) == (pm.SENT, 2, 1.5))
+    result, run = post(Reply(429, {"retry_after": 1}))
+    # Mutation: `limited = True` removed.
+    check("and only once", (result, run.calls) == (pm.UNAVAILABLE, 2))
+    result, run = post(Reply(404))
+    check("a refusal is final", (result, run.calls) == (pm.REJECTED, 1))
+
+    print("\nPOSTS THAT DO NOT GO OUT")
+    established = stored([])
+
+    def release(n, ticker="MARA"):
+        return feed_item(ticker, f"r{n}", now - hour - n, f"release {n}")
+
+    three = [release(n) for n in range(3)]
+    _p, state = full_run(established, three, result=pm.REJECTED)
+    # Mutation: the `sys.exit(EXIT_NOTHING_SENT)` line removed.
+    check("NOTHING SENT AT ALL FAILS THE RUN, AFTER SAVING STATE",
+          last.exit == pm.EXIT_NOTHING_SENT and "companies" in state
+          and state["seen"] == [], f"exit {last.exit}")
+    # Mutation: `if new and _ops_notice(` -> `if False and _ops_notice(`.
+    check("and ops is told which items",
+          len(last.ops) == 1 and "3 item(s) could not be posted" in last.ops[0]
+          and "release 2" in last.ops[0], str(last.ops))
+    # Mutation: `if i["uid"] not in before` dropped from `new`.
+    _p, state = full_run(state, three, result=pm.REJECTED)
+    check("the next pass retries them without a second notice",
+          len(_p) == 3 and last.ops == [])
+    _p, state = full_run(state, three)
+    # Mutation: `state.pop("unsent_told", None)` -> `pass`.
+    check("once they go out the record is cleared",
+          last.exit is None and "unsent_told" not in state
+          and len(state["seen"]) == 3)
+
+    # Mutation: `if report_unsent(...)` saving again -> dropped, or
+    # `return told != before` -> `return False`.
+    _p, state = full_run(established, three, result=pm.UNAVAILABLE,
+                         ops_up=False)
+    check("a notice that did not arrive is not counted as told",
+          "unsent_told" not in state and last.exit == pm.EXIT_NOTHING_SENT)
+
+    # Mutation: `if not sent and (...)` -> `if failed`.
+    _p, state = full_run(established, three, result=lambda i: (
+        pm.REJECTED if i["title"] == "release 1" else pm.SENT))
+    check("one refused item does not fail a run that posted others",
+          last.exit is None and len(last.ops) == 1
+          and state.get("unsent_told") == ["MARA:r1"]
+          and sorted(state["seen"]) == ["MARA:r0", "MARA:r2"], str(state["seen"]))
+
+    # Mutation: `elif result == UNCONFIRMED` -> `elif False`.
+    _p, state = full_run(established, three, result=lambda i: (
+        pm.UNCONFIRMED if i["title"] == "release 1" else pm.SENT))
+    check("A POST THAT MAY HAVE GONE OUT IS NOT SENT AGAIN NEXT RUN EITHER",
+          "MARA:r1" in state["seen"])
+    check("and ops is asked to look for it",
+          len(last.ops) == 1 and "may not have been posted" in last.ops[0]
+          and "release 1" in last.ops[0], str(last.ops))
+
+    ten = [release(n) for n in range(10)]
+    # Mutation: `if down >= OUTAGE_STOP` -> `if False`.
+    posts, state = full_run(established, ten, result=pm.UNCONFIRMED)
+    check("A HANGING DISCORD STOPS THE BATCH AND THE REST GO BACK",
+          len(posts) == 3 and len(state["seen"]) == 3,
+          f"{len(posts)} tried, {len(state['seen'])} recorded")
+    # Mutation: `if result in (UNAVAILABLE, UNCONFIRMED) else 0` ->
+    # `if result != SENT else 0`.
+    posts, _s = full_run(established, ten, result=pm.REJECTED)
+    check("refused items do not block the ones behind them",
+          len(posts) == 10)
+    _p, _s = full_run(established, [])
+    check("a run with nothing to post is a success", last.exit is None)
+
+
+def workflow_checks():
+    """The two shell parts of monitor.yml that depend on this module.
+
+    Run for real under bash with git, sleep, timeout and python replaced by
+    functions, because reading the YAML would only show what it says.
+    """
+    print("\nMONITOR.YML")
+    text = pathlib.Path(__file__).with_name(".github").joinpath(
+        "workflows", "monitor.yml").read_text(encoding="utf-8")
+
+    def bash(script, *args):
+        # From stdin and not a file: a Windows path means nothing to bash.
+        done = subprocess.run(["bash", "-s", "--", *args],
+                              input=script.encode("utf-8"),
+                              capture_output=True, timeout=60)
+        return done.returncode, (done.stdout + done.stderr).decode(
+            "utf-8", "replace")
+
+    persist = re.search(r"^ {10}persist_state\(\) \{\n.*?^ {10}\}\n", text,
+                        re.S | re.M).group(0)
+    # Fetch fails $1 times. The temp directory is this shell's own.
+    stubs = """
+        RUNNER_TEMP=$(mktemp -d); trap 'rm -rf "$RUNNER_TEMP"' EXIT
+        cd "$RUNNER_TEMP"; mkdir w; cd w; echo x > state.json
+        GITHUB_REF_NAME=main; fetches=0; bad=$1
+        sleep() { :; }
+        timeout() { shift; "$@"; }
+        git() {
+          case "$1" in
+            status) echo " M state.json" ;;
+            fetch) fetches=$((fetches + 1)); (( fetches > bad )) ;;
+            push) echo "PUSHED after $fetches fetches" ;;
+          esac
+        }
+    """
+    # Mutation in monitor.yml: `continue` after "Fetch failed" -> `return 1`.
+    code, out = bash(stubs + persist + "\npersist_state\n", "2")
+    check("A FAILED FETCH IS RETRIED, NOT FATAL",
+          code == 0 and "PUSHED after 3 fetches" in out, out.strip()[-60:])
+    code, out = bash(stubs + persist + "\npersist_state\n", "99")
+    check("and a fetch that never works still ends in failure",
+          code == 1 and "Could not persist" in out)
+
+    loop = text[text.index("          BUDGET_MIN=165"):]
+    stubs = """
+        set -e
+        POLL=false; rc_wanted=$1
+        refresh_state() { :; }
+        persist_state() { echo PERSISTED; }
+        timeout() { return $rc_wanted; }
+    """
+    # Mutation in monitor.yml: `rc != 0 && rc != 3` -> `rc != 0`.
+    code, out = bash(stubs + loop, str(pm.EXIT_NOTHING_SENT))
+    check("NOTHING SENT: STATE IS PERSISTED AND THE RUN IS RED",
+          code == 1 and "PERSISTED" in out, f"exit {code}")
+    code, out = bash(stubs + loop, "1")
+    check("a crash still persists nothing",
+          code == 1 and "PERSISTED" not in out)
+    code, out = bash(stubs + loop, "0")
+    check("a good pass persists and is green",
+          code == 0 and "PERSISTED" in out)
 
 
 def main():
@@ -1072,9 +1530,13 @@ def main():
     # Mutation: `if u not in lost]` -> `]` where failures are un-marked.
     _posts, state = full_run(stored([]), [
         feed_item("VIP", "9700", now - hour, "refused by Discord")],
-        post_ok=False)
+        result=pm.UNAVAILABLE)
     check("a failed post is un-marked under its company key",
           "VIP:9700" not in state["seen"], "so the next run retries it")
+
+    source_health_checks(now, hour, day, stored)
+    unsent_checks(now, hour, stored)
+    workflow_checks()
 
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")

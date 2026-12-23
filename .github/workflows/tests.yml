@@ -20,6 +20,8 @@ on:
     paths:
       - "*.py"
       - "**/*.py"
+      # test_press_monitor.py runs this file's shell functions.
+      - ".github/workflows/monitor.yml"
   workflow_dispatch:
 
 permissions:

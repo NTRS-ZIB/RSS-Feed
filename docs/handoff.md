@@ -150,12 +150,13 @@ workflow and later delete it. Five precedents: `probe_comment_letters`,
 
 ## 2. Open threads, ranked
 
-**1. `press_monitor` records companies it never read.** `company_filings()`
-returns `[]` both for a quiet company and for a fetch fault, so a roster
-addition landing on a failing run is recorded as established. Bounded to seven
-days by `MAX_AGE_DAYS`. The prune used elsewhere is unsafe here because items
-are marked seen before filtering. **The real fix is upstream**, in
-`company_filings`, and it wants its own session.
+**1. `press_monitor` records companies it never read.** A roster addition
+landing on a run where its EDGAR request fails is recorded as established.
+Bounded to seven days by `MAX_AGE_DAYS`. The prune used elsewhere is unsafe
+here because items are marked seen before filtering. The upstream half is done:
+since 2026-12-22 `company_filings` returns `None` for a failed read and
+`collect_all` reports it per company. **What is left is to use it**, by holding
+an unread new company out of the record.
 
 **2. Six remote branches are unmerged**, while the previous handoff said "no
 branches open": `disclosed-reporting-dates` (19 commits),
@@ -179,10 +180,9 @@ closed in [`rejected.md`](rejected.md#a-median-based-half-width-for-the-publishe
 What remains is a decision about what `±` promises a reader, and it is the
 user's, not a task.
 
-**5. `press_monitor.keep_proxy` loses a proposing proxy silently on a
-non-200.** `body = ""`, falsy title, `return False`, no log. Items are marked
-seen before the filter runs, so the DEF 14A never returns. Its docstring claims
-nothing is lost.
+**5. CLOSED 2026-12-22. `press_monitor.keep_proxy` lost a proposing proxy
+silently on a non-200.** It now returns `None` for a proxy it could not read,
+which is logged as unread and retried every run until the age limit.
 
 **6. `grid_context.region_demand()` returns a bare `None`**, so a timeout and
 EIA answering 200 with all-past forecast rows are indistinguishable, and the

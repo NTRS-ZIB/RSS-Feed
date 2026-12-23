@@ -801,7 +801,62 @@ platform's documented or permitted feed, relying on EDGAR alone and accepting
 that wire-only releases are missed, or asking the providers for access.
 `MARA`'s feed is separately **stale** (parses cleanly, newest item 84 days old)
 and `DGXX` returns 403 from its CMS API, so nine of nineteen IR sources are
-degraded.
+degraded. (DGXX answered again on 2026-12-16, after about seven weeks in which
+nobody was told. See the next section.)
+
+## What the ops channel is told
+
+Everything here goes to `WEBHOOK_URL_OPS`, never to the public channels.
+Written 2026-12-22, after a review found four ways of losing items that left a
+green run and at most a count in the log.
+
+| What happened | Rule |
+|---|---|
+| A source gave nothing on 2 runs in a row | One notice per episode. Everything that goes dark on the same run shares one message |
+| It answers again | One notice, naming what it published meanwhile that is now over 7 days old and will not post |
+| Items could not be posted to Discord | One notice per item, not per retry |
+| A post went out and Discord never answered | One notice asking you to look in the channel |
+
+**A source is a feed, a site reader or a company's EDGAR index.** Records are
+in `state.json` under `feeds`: `MARA`, `DGXX site`, `MARA EDGAR`. The site
+readers and EDGAR were left out until 2026-12-22, and DGXX then answered 403 on
+over 900 passes from 2026-10-28 to 2026-12-16 with no notice. New records start
+at zero, so the first run after that change could not raise anything. If EDGAR
+serves nobody, the message says so once and does not list twenty-two names.
+
+**EDGAR not answering is no longer "no filings returned".** `company_filings()`
+returns `None` for a failed read and `[]` for an answer that lists nothing, and
+a 429 or 503 is printed with its status. On 2026-11-20 MARA and CLSK were
+reported as having no filings when each had used up its retries.
+
+**The recovery notice names losses.** On 2026-11-03 seven feeds came back after
+682 failed reads and the log said `26 item(s) older than 7d`. Among them were
+the Q3 date announcements of IREN, BGDE, BKKT and BTDR. Now each is listed as
+ticker, date and title, newest first, as many as fit in Discord's 2,000
+characters and then a count; the log has all of them. Two things keep an
+already posted release off the list: only items absent from `seen` qualify,
+under either id form, and an item already over the limit when the source went
+dark is left out, because ids are evicted from `seen` and an old release then
+looks new. The second needs the start of the outage, which is recorded as
+`since` from this change on. For an outage already open at that point the
+notice says the start is unknown.
+
+GLXY is the exception to "never posted": it is read from two hosts under two
+ids, so an item its feed missed may have posted from its newsroom.
+
+**When Discord will not take posts.** `post()` tries three times, 2 and 4
+seconds apart, on a 5xx or a failed connection. After three posts in a row that
+Discord did not serve, the rest of the batch is left for the next run, because
+a pass killed at 780 seconds saves nothing. Failed items stay out of `seen`.
+**A read timeout is different.** The request had gone out, so it is not
+repeated, in this run or the next: it stays recorded and ops is asked to look.
+That is the one place posting risks a miss rather than a duplicate, and
+at most three posts per channel can end that way in one run.
+
+**A run that could post nothing at all is marked failed**, which is what makes
+`failure-notice.yml` fire. The script saves state and exits with status 3, and
+the poll loop in `monitor.yml` commits the state on 3 as it does on 0, then
+counts the pass as failed. Any other status still persists nothing.
 
 ## Coverage
 
@@ -1043,6 +1098,11 @@ of 8 days, a 90th-percentile gap of 20, and a longest gap of **34**. Ninety days
 is about 2.6x that worst observed case — deliberately generous, because a
 warning that cries wolf gets ignored, which is the same reasoning that put the
 obsolete forms in `DRIFT_IGNORE`.
+
+Since 2026-12-22 there is a fourth, for rows that arrive and do not survive:
+`PARSE FAILURE: 25 row(s) arrived and none had a title`. Before it, a renamed
+title field printed `DGXX: 0 items (CMS API)` and nothing else. `read_abtc()`
+applies its floor of 5 to finished items the same way.
 
 **The hostname is the weak point.** `thankful-miracle-1ed8bdfdaf.strapiapp.com`
 is a Strapi Cloud default, not a contract on the company's own domain. A
@@ -1417,7 +1477,10 @@ authorized shares, so posting all proxies would bury the seven that matter
 under one or two a year per company saying nothing. It **fails closed** —
 unfetchable or unreadable means no post — which is the opposite of
 `carries_press_release()`, because the failure here would be posting "Proxy
-statement" with no reason to read it.
+statement" with no reason to read it. But not for good: a proxy that could not
+be read is logged as unread, left out of `seen` and retried every run until
+the seven-day limit. Until 2026-12-22 it was logged as `proxy proposes no
+share-ceiling increase` and never tried again.
 
 **A reverse split is not a rise, and this is not a rare edge.** A reverse
 split cuts the issued count, so unissued headroom rises *relatively*, and
@@ -1654,6 +1717,7 @@ baseline.
   seen before posting, so a dropped post would be lost permanently. `post()`
   honours Discord's `retry_after` (capped at 30s, one retry), and anything
   still failing is removed from `state["seen"]` so the next run retries it.
+  See [what the ops channel is told](#what-the-ops-channel-is-told).
   Rate limiting is most likely during earnings season — exactly when the items
   matter most. Do not simplify this into a fire-and-forget POST.
 - **Don't add a `pull_request` trigger.** Only `schedule` and
@@ -1688,6 +1752,10 @@ Lines worth reacting to:
 | `WEBHOOK_URL_INSIDER not set — skipping insider channel` | Either intentional, or the secret isn't mapped into the workflow's `env:` block. An unmapped secret reads as empty, which is indistinguishable from disabled. |
 | `HTTP 404` on one feed | Usually an IR site replatforming, not a removed feed. Check the platform before giving up. |
 | `ReadTimeout` | A WAF stalling the request. Check the browser headers are still being sent. |
+| `READ FAILED, EDGAR did not serve this company` | The status is on the line above. Ops is told after two runs in a row. |
+| `N item(s) missed while dark` | A source came back; these are past the age limit and will not post. |
+| `proxy statement(s) COULD NOT BE READ` | Retried every run until seven days old. If it persists, open the link. |
+| `NOTHING COULD BE POSTED` | Check the webhook first. State was saved and the items are retried. |
 | `NO FEED` | Autodiscovery found nothing on that URL. |
 | `Not found on EDGAR` | Only possible for `TICKERS` entries; pin the company by CIK in `EXTRA_CIKS` instead. |
 | `rate limited, waiting Ns` | Discord 429. Normal during heavy bursts; the item is retried automatically. |
@@ -1799,11 +1867,12 @@ changes what it serves.** `read_dgxx()` asks for 25 of the 197 releases its
 CMS holds, and a default that moved would make the other 172 unseen, old and
 eligible at once. Feeds do it too — BGDE's serves 20 where most serve 10.
 
-The cost is worth stating rather than leaving implicit: an outage longer than
-seven days would drop everything older than the window, silently. That has
-never happened — it needs seven days of silence against a measured maximum gap
-of about five hours — and an absent run is visible in the run history in a way
-a suppressed post is not. Kept on that trade.
+The cost is worth stating rather than leaving implicit: a source dark for
+longer than seven days loses everything it published before the last week. This
+section used to say that had never happened. It had not for the workflow, whose
+longest gap is about five hours, but it has for single sources, first on
+2026-11-03. The limit is kept and the loss is now named: see
+[what the ops channel is told](#what-the-ops-channel-is-told).
 
 ### `audit_pending.py` was deleted with this change
 
