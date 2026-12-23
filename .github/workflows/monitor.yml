@@ -7,10 +7,10 @@ on:
     # why the granularity moved off the cron and onto the job.
     #
     # The window opens at 07:07, not at EDGAR's 10:00 UTC opening, because a
-    # fire has to arrive before a filing to catch it and morning fires arrive
-    # 83-173 minutes late. A 10:07 fire lands around 12:20 and misses the
-    # 10:00-12:30 block entirely — about 945 filings, 12% of the roster's
-    # history. Simulated against the measured filing and delay distributions,
+    # fire has to arrive before a filing to catch it and morning fires arrived
+    # 83-173 minutes late when this was chosen, in August 2026. A 10:07
+    # fire then landed around 12:20 and missed the 10:00-12:30 block entirely,
+    # about 945 filings, 12% of the roster's history. Simulated against the measured filing and delay distributions,
     # 07:07 catches 85% of filings within 15 minutes against 77% for 10:07.
     #
     # BUDGET_MIN IS 165, RAISED FROM 55 ON 2026-09-18, AND THE CONSTRAINT THAT
@@ -23,7 +23,8 @@ on:
     # They no longer do. On 2026-08-26 GitHub stopped delivering most of this
     # repo's sub-daily fires: measured over 18 weekdays, 4 delivered per weekday
     # against a cron asking 17, with a median gap between delivered fires of
-    # 3.64h. A 165-minute job finishes inside that gap, so supersession is back
+    # 3.64h. Over the eight weeks to 2026-12-22 it was 2.3 per weekday and no
+    # two fires came closer than 191 minutes. A 165-minute job finishes inside that gap, so supersession is back
     # near zero rather than at the 23% the old note priced.
     #
     # WHY 165 AND NOT MORE. The cause of the shedding is inferred, not proven,
@@ -202,18 +203,16 @@ jobs:
           }
 
           # The budget is elapsed time from THIS job's start, not the top of
-          # the next hour. Measured on this repo: every scheduled run is 51 to
-          # 173 minutes late, so a fire nominally at :07 arrives near :59 —
+          # the next hour. Every scheduled run on this repo is late by an
+          # unpredictable amount, so a fire nominally at :07 can arrive near :59,
           # and a wall-clock-hour deadline then granted it seconds of budget
           # instead of an hour. On 2026-08-04 six seconds of job-start jitter
           # was the difference between four passes and one, and the one-pass
           # run would have printed "1 pass(es), 0 failed" and read as success.
           # Elapsed budget is immune to where in the hour the job starts.
           #
-          # 55m sits just under the 61m mean arrival gap in the afternoon
-          # regime. Mornings run 83-173m late, so a gap is expected there; the
-          # budget VALUE is a separate question from the budget FRAME, and
-          # only the frame is being fixed here.
+          # The budget VALUE is a separate question from this frame: see the
+          # note on 165 beside the cron.
           BUDGET_MIN=165
           # A boundary this close is the same check twice — skip to the next.
           MIN_GAP=180

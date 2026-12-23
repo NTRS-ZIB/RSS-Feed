@@ -13,10 +13,9 @@ name: Failure notice
 # by default. Cheap, and worth having for that alone.
 #
 # The thing that would catch absence is a heartbeat — "no run seen in N hours"
-# — and it is deferred rather than overlooked. N is unmeasured for a third of
-# the day: there is no scheduled-delay data below 05:00 UTC. A heartbeat with
-# a guessed threshold either cries wolf or sleeps through the thing it exists
-# for. See docs/press-monitor.md.
+# — and it was measured and rejected rather than overlooked: routine gaps and
+# outages come from the same distribution, so no N separates them. See
+# docs/rejected.md.
 #
 # FOUR CONSTRAINTS, each load-bearing:
 #

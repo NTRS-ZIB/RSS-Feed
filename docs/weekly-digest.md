@@ -740,17 +740,18 @@ noticed.
 **Daily at 17:00 UTC, gated on the week file.** Both halves are measured
 rather than chosen.
 
-**Daily, not weekly.** The daily workflows delivered 3–4 of their 5–6 nominal
-fires, so a once-a-week cron has roughly even odds of simply not running, and
-nobody would notice until the following Saturday. Firing every day and gating
+**Daily, not weekly.** When this was set the daily workflows had delivered 3 to
+4 of their 5 to 6 nominal fires, so a once-a-week cron had roughly even odds of
+simply not running, and nobody would notice until the following Saturday. In
+the eight weeks to 2026-12-22 one of this workflow's 57 fires was lost. Firing every day and gating
 on *"has week N been produced?"* is the shape `short_interest.py` and
 `ftd_monitor.py` have used for months to post twice a month off a daily check.
 
 **17:00 UTC off the delay distribution.** Scheduled runs here are never on
-time and the lateness is bimodal: 83–173 minutes in the 05:00–15:59 window
-against 51–71 in the 16:00–23:59 one. Firing in the afternoon regime costs
-about ninety minutes less drift, and drift is drop exposure. 17:00 lands
-around 17:51–18:11.
+time, and crons from 16:00 UTC on run less late than earlier ones: by about 70
+minutes when this was chosen, by about 2h45m over the eight weeks to 2026-12-22.
+In those weeks 17:00 landed 1.5 to 21 hours later, a median of 6, so a fire can
+start on the next UTC day.
 
 **Saturday is the first eligible day, and it falls out of the gate rather than
 the cron.** `recent_weeks()` only returns a week once its Friday has passed **in

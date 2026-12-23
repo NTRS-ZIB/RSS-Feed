@@ -32,8 +32,8 @@ root by `snapshot.yml`.
 writes exactly one file.
 
 **It is not there before the US open, and nothing should assume it is.**
-GitHub starts scheduled runs late: the 30 to 2026-12-22 were created about 2
-to 21 hours after 11:00, and one of the 30 came before that day's open. So the
+Over the eight weeks to 2026-12-22 this run landed 2 to 21 hours after 11:00, a
+median of 8.5, and one of the last 30 came before that day's open. So the
 file's `generated` stamp is the only statement of when it was built, and a
 consumer must read it. On a Monday the newest committed file is usually still
 Friday's, or Saturday's when Friday's run slipped past midnight UTC.

@@ -166,6 +166,8 @@ jobs:
         run: python -u test_grid_context.py
       - name: btc_context
         run: python -u test_btc_context.py
+      - name: maintenance tools
+        run: python -u test_maintenance_tools.py
       - name: workflow persist loops
         run: python -u test_workflows.py
       # The same check as the pushpin sweep below, for the guards that decide

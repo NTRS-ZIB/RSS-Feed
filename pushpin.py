@@ -84,7 +84,8 @@ GRACE_DAYS = env_int("PUSHPIN_GRACE_DAYS", 1)
 # buys the OPERATOR time: a logic error, a permissions change or a Discord API
 # shift gets a full interval during which the ops line or the run log can be
 # read and the workflow disabled. 20 hours rather than 24 so a daily cron whose
-# fire time drifts (51-173 minutes late on this repo, measured) still clears it.
+# fire time drifts usually clears it; 2 gaps of 55 in the eight weeks to
+# 2026-12-22 did not, which only leaves the message for the run after.
 # max(1, ...) is not decoration: 0 collapses BOTH independent margins into a
 # single run, so a message could be condemned and deleted before anyone could
 # see it condemned.

@@ -56,6 +56,10 @@ Source: the SEC fails-to-deliver files, the same ones ftd_monitor.py reads.
 
 SWEEP_PERIODS sets the depth in half-month periods. Default 24, about twelve
 months and roughly 30 MB of downloads.
+
+A period that cannot be read is counted, not skipped over: the verdict says how
+many of the swept periods were read, and with any missing it neither calls the
+roster complete nor exits 0. What the readable periods turned up still prints.
 """
 
 import io
@@ -139,6 +143,7 @@ def main():
     cusips = defaultdict(dict)
     symbols = defaultdict(dict)
     collisions = []
+    failed = []
 
     for period, url in sorted(periods):
         print(f"  {period[:4]}-{period[4:6]}{period[6]} ...", end=" ", flush=True)
@@ -164,6 +169,7 @@ def main():
                         store[key][1] = max(store[key][1], date)
             print(f"{hits} matching row(s)")
         except Exception as e:
+            failed.append(period)
             print(f"FAILED {type(e).__name__}: {e}")
         time.sleep(REQUEST_GAP)
 
@@ -242,8 +248,14 @@ def main():
     print("\n" + "=" * 72)
     print("VERDICT")
     print("=" * 72)
+    print(f"Read {len(periods) - len(failed)} of {len(periods)} periods.")
+    if failed:
+        print(f"NOT READ: {', '.join(failed)}. Whatever a company traded under")
+        print("only in those is missing above. This is not an all-clear: re-run.")
     if not new_cusips and not new_symbols:
-        print(f"Nothing unrecorded across {len(periods)} periods. The roster is")
+        if failed:
+            return 1
+        print("Nothing unrecorded in any of them. The roster is")
         print("complete for this window. Deeper history could still hold more —")
         print("re-run with SWEEP_PERIODS higher if a replay ever goes further back.")
     else:
@@ -259,7 +271,7 @@ def main():
                 print(f'  {t}: {syms}')
             print("\n  A symbol found only via a pinned CUSIP is a rename nobody")
             print("  recorded. Check it is the same company before adding it.")
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -20,8 +20,7 @@ name: Workflow list gate
 #
 # This is NOT the heartbeat. It guards against a MISTAKE — a name left out of a
 # list. The heartbeat guards against an ABSENCE — a scheduled run that never
-# happened — and is deferred until the small-hours delay data exists. See
-# docs/press-monitor.md.
+# happened — and was measured and rejected. See docs/rejected.md.
 
 on:
   push:
