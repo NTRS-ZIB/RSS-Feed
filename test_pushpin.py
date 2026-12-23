@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -671,7 +672,7 @@ def configuration():
 
 MUTATIONS = [
     ("age check moved before the marker rules",
-     '    if mid in protected:\n        return "keep", "latched"',
+     '    if hide(mid) in protected:\n        return "keep", "latched"',
      '    if snowflake_time(mid) >= cutoff:\n        return "keep", "too-new"'),
     ("type allow-set narrowed to plain messages",
      "DELETABLE_TYPES = {0, 19, 20, 23}",
@@ -784,14 +785,10 @@ def sweep():
     print("missing demonstration. Those are the same output, so the count above")
     print("is the thing that makes a quietly-shrunk list visible.\n")
 
-    silent, crashed, stale, ok = [], [], [], 0
-    for label, old, new in MUTATIONS:
+    def attempt(old, new):
+        """The suite's result under one mutation, or None for a stale anchor."""
         if old not in src:
-            print(f"  [STALE ] {label}")
-            print(f"           anchor no longer in pushpin.py; the mutation is "
-                  f"not testing what it claims")
-            stale.append(label)
-            continue
+            return None
         # Its own directory, so cached bytecode from a previous mutation of the
         # same length cannot be reused.
         d = Path(tempfile.mkdtemp())
@@ -808,29 +805,41 @@ def sweep():
             shutil.copy(__file__, d / "test_pushpin.py")
             env = dict(os.environ)
             env["PYTHONDONTWRITEBYTECODE"] = "1"
-            r = subprocess.run([sys.executable, "-u", "test_pushpin.py"],
-                               capture_output=True, text=True, env=env,
-                               cwd=str(d), timeout=120)
-            reds = [l.strip()[7:] for l in r.stdout.splitlines()
-                    if l.strip().startswith("[FAIL]")]
-            ran = sum(1 for l in r.stdout.splitlines()
-                      if "[PASS]" in l or "[FAIL]" in l)
-            if ran == 0:
-                print(f"  [CRASH ] {label}")
-                print(f"           the suite did not run, so nothing was shown")
-                crashed.append(label)
-            elif reds:
-                ok += 1
-                print(f"  [RED   ] {label}")
-                for n in reds[:3]:
-                    print(f"           -> {n}")
-                if len(reds) > 3:
-                    print(f"           -> and {len(reds) - 3} more")
-            else:
-                print(f"  [SILENT] {label}")
-                silent.append(label)
+            return subprocess.run([sys.executable, "-u", "test_pushpin.py"],
+                                  capture_output=True, text=True, env=env,
+                                  cwd=str(d), timeout=120)
         finally:
             shutil.rmtree(d, ignore_errors=True)
+
+    silent, crashed, stale, ok = [], [], [], 0
+    # Side by side, which is safe because each has its own directory.
+    with ThreadPoolExecutor(max_workers=min(6, os.cpu_count() or 1)) as pool:
+        outcomes = list(pool.map(lambda m: attempt(m[1], m[2]), MUTATIONS))
+    for (label, _, _), r in zip(MUTATIONS, outcomes):
+        if r is None:
+            print(f"  [STALE ] {label}")
+            print(f"           anchor no longer in pushpin.py; the mutation is "
+                  f"not testing what it claims")
+            stale.append(label)
+            continue
+        reds = [l.strip()[7:] for l in r.stdout.splitlines()
+                if l.strip().startswith("[FAIL]")]
+        ran = sum(1 for l in r.stdout.splitlines()
+                  if "[PASS]" in l or "[FAIL]" in l)
+        if ran == 0:
+            print(f"  [CRASH ] {label}")
+            print(f"           the suite did not run, so nothing was shown")
+            crashed.append(label)
+        elif reds:
+            ok += 1
+            print(f"  [RED   ] {label}")
+            for n in reds[:3]:
+                print(f"           -> {n}")
+            if len(reds) > 3:
+                print(f"           -> and {len(reds) - 3} more")
+        else:
+            print(f"  [SILENT] {label}")
+            silent.append(label)
 
     print(f"\n{ok}/{len(MUTATIONS)} mutations reddened at least one check")
     if stale:
