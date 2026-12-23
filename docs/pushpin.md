@@ -57,6 +57,9 @@ In the order the code checks them. Every ambiguity keeps.
 | Type not in `{0, 19, 20, 23}` | System messages, joins, boosts, thread notices |
 | Newer than 31 days | Age plus a grace day |
 
+Each message is read again immediately before its delete, so a pushpin, a pin or
+a thread added while a long run is working still saves it.
+
 **Type 19 is a reply and type 20 is a slash-command message.** Both are ordinary
 user messages, and this channel measured 10% replies, so the intuitive
 `type == 0` rule would silently skip a tenth of real conversation while
@@ -110,20 +113,25 @@ Do not write `${{ inputs.dry_run || 'true' }}`: an unticked box is boolean
 false, which is falsy there, so a live dispatch would silently stay dry and
 stage 2 would be unreachable.
 
-### The first live run
+### Going live
 
-The backlog is larger than the cap, so a live run needs its own cap. Pass it on
-the dispatch rather than editing the file, because a cap raised in the file to
-clear an expected backlog stays raised long after the reason for it is gone, and
-then no longer bounds the bug it exists for.
+Nothing can be deleted by the first live run. It only condemns, and a condemned
+message waits at least 20 hours. The first run condemns the whole backlog, so
+it needs the emergency stop raised, on the dispatch and not in the file:
 
 ```bash
-gh workflow run "Pushpin" -f dry_run=false -f max_deletes=800
+gh workflow run "Pushpin" -f dry_run=false -f max_new=12000
 ```
 
-Watch it, then put nothing back: the input is blank on a schedule and
-`env_int` reads blank as 200. Once the backlog has drained, a normal day's
-intake sits well under 200.
+The second, 20 hours or more later, deletes. Bound it, and read its log:
+
+```bash
+gh workflow run "Pushpin" -f dry_run=false -f max_deletes=200
+```
+
+Then stage 3. The rest of the backlog drains oldest first over several nights:
+the reaction check alone took about 3 seconds a message on 2026-12-22, and a
+run stops itself after 5 hours.
 
 ## Configuration
 
@@ -134,7 +142,9 @@ intake sits well under 200.
 | `PUSHPIN_AGE_DAYS` | 30 | |
 | `PUSHPIN_GRACE_DAYS` | 1 | Buys a human time to mark near the boundary. |
 | `PUSHPIN_CONDEMN_HOURS` | 20 | Buys the operator time to notice. Floored at 1. |
-| `PUSHPIN_MAX_DELETES` | 200 | Halts above this many condemned at once. |
+| `PUSHPIN_MAX_NEW` | 1000 | The emergency stop. Halts a live run that would newly condemn more than this. |
+| `PUSHPIN_MAX_DELETES` | 4000 | Most one run deletes, oldest first. The rest waits. |
+| `PUSHPIN_TIME_BUDGET_MIN` | 300 | Stops deleting after this long and saves. Must stay under the step timeout. |
 | `PUSHPIN_DRY_SAMPLE` | 25 | How many a dry run puts through the reaction check. |
 
 Every one of these is read through `env_int`, which treats an EMPTY value as
@@ -155,40 +165,38 @@ to delete looks exactly like one with nothing to do.
 | `pin list is truncated` | More than 50 pins. The keep-set would be short. |
 | `missing in the target channel` | Channel overwrites changed. |
 | `holds ADMINISTRATOR` | Every overwrite is bypassed and the scoping is inert. |
-| `over the ... cap` | More condemned than `PUSHPIN_MAX_DELETES`. Expected once a backlog accumulates. **A LIVE run halts; a dry run reports and continues.** See below. |
+| `over the ... emergency stop` | Far more messages became eligible in one run than a normal night. Expected on the first run or after about a week of missed ones; otherwise suspect the classifier. **A LIVE run halts; a dry run reports and continues.** |
+| `in a row went unanswered` | Discord refused ten candidates running. The next run carries on. |
 | `HTTP 403 code ...` | In order: the channel overwrite, `MANAGE_MESSAGES`, then whether the guild requires 2FA while the app owner has none. |
 
-## The cap, and the deadlock it caused
+## The emergency stop, and the two deadlocks before it
 
-`PUSHPIN_MAX_DELETES` bounds a logic bug: if the classifier suddenly condemns
-the channel, a live run stops rather than acting on it.
+It bounds a logic bug: if the classifier suddenly condemns the channel, a live
+run stops rather than acting on it.
 
-**It tripped for real on 2026-09-29**, and the first version deadlocked. The
-halt sat before the `DRY_RUN` exit, so a dry run could not get past it either,
-and because a dry run saves no state nothing was ever deleted, so the backlog
-only grew. Measured:
+It used to count everything waiting, against 200. That deadlocked twice. On
+2026-09-29 the halt sat before the `DRY_RUN` exit, so practice runs went red
+every night. With that fixed, a live run would still have refused to start,
+because a backlog over the limit can only shrink by the deletes the limit was
+blocking: 545 were waiting on 2026-10-01 and 10,901 on 2026-12-22.
 
-| Date | Condemned | Run |
-|---|---|---|
-| 2026-09-28 | 54 | success |
-| 2026-09-29 | over 200 | **failure** |
-| 2026-10-01 | 545 | **failure** |
+It now counts only messages **newly** condemned in one run. The sixteen nightly
+runs to 2026-12-22 added about 125 a day and never more than 313 at once, so
+1000 leaves room for several missed nights.
 
-Twenty-seven good dry runs, then a permanent red that could never clear, whose
-only output was the halt itself: the one state that says nothing about whether
-the cap is right.
+## What the state file says
 
-A dry run now reports `OVER CAP` and continues. A live run still refuses. If a
-live run halts on the cap, the choice is to raise `PUSHPIN_MAX_DELETES`
-deliberately or to work the backlog down in bounded runs, and neither should be
-done by reflex: a cap raised to clear a backlog is a cap that no longer bounds
-the bug it exists for.
+This repo is public and a Discord message id contains the time it was sent, so
+a list of ids is a timeline of a private channel. `pushpin_state.json`
+therefore holds keyed hashes, made with the channel id, which is a secret here.
+**Changing `PUSHPIN_CHANNEL_ID` orphans every latch in the file**, which is
+right for a different channel and is the reason the bot token is not the key.
 
 ## Tests
 
 ```bash
-python -u test_pushpin.py           # 60 checks
-python -u test_pushpin.py --sweep   # 14 mutations, each must redden a check
+python -u test_pushpin.py
+python -u test_pushpin.py --sweep   # each mutation must redden a check
 ```
 
 The sweep is the part that matters. It applies each named one-line change to

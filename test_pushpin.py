@@ -154,7 +154,7 @@ def classification():
           pushpin.classify(msg(), {mid_for_age(60)}, protected, CUTOFF)[1]
           == "pin-list")
     check("a latched id is kept",
-          pushpin.classify(msg(), pins, {mid_for_age(60)}, CUTOFF)[1]
+          pushpin.classify(msg(), pins, {pushpin.hide(mid_for_age(60))}, CUTOFF)[1]
           == "latched")
     check("a marked message is kept",
           c(msg(reactions=[{"count": 1,
@@ -408,28 +408,245 @@ def env_ints():
             os.environ["PUSHPIN_TEST_N"] = orig
 
 
-def the_cap():
-    print("\ncap_halts")
-    orig_max, orig_dry = pushpin.MAX_DELETES, pushpin.DRY_RUN
+class Discord:
+    """A whole channel, so main() runs end to end with nothing real touched.
+    `on_delete(self, mid)` runs after each delete, which is how a test changes
+    the channel while a run is in progress."""
+
+    def __init__(self, messages, on_delete=None):
+        self.msgs = {m["id"]: m for m in messages}
+        self.deleted, self.calls = [], 0
+        self.on_delete, self.refuse, self.marks = on_delete, None, set()
+
+    def __call__(self, method, path, **kw):
+        self.calls += 1
+        if self.refuse:
+            r = self.refuse(method, path)
+            if r:
+                return r
+        base = f"/channels/{pushpin.CHANNEL_ID}/messages"
+        if path.startswith(base + "/pins"):
+            return 200, {"items": [], "has_more": False}
+        if path.startswith(base + "?"):
+            before = path.split("before=")[1] if "before=" in path else None
+            rows = sorted(self.msgs.values(), key=lambda m: -int(m["id"]))
+            rows = [m for m in rows if not before or int(m["id"]) < int(before)]
+            return 200, [dict(m) for m in rows[:100]]
+        mid = path[len(base) + 1:].split("/")[0]
+        if "/reactions/" in path:
+            return 200, ([{"id": "7"}] if mid in self.marks else [])
+        if mid not in self.msgs:
+            return 404, {"code": 10008}
+        if method == "GET":
+            return 200, dict(self.msgs[mid])
+        assert method == "DELETE", (method, path)
+        del self.msgs[mid]
+        self.deleted.append(mid)
+        if self.on_delete:
+            self.on_delete(self, mid)
+        return 204, {}
+
+
+def aged(n, start=60.0, **kw):
+    """n eligible messages, OLDEST FIRST, dated from the real clock because
+    main() reads it."""
+    now = datetime.now(timezone.utc)
+    out = []
+    for i in range(n):
+        ms = int((now - timedelta(days=start - i * 0.01)).timestamp() * 1000)
+        m = msg(**kw)
+        m["id"] = str((ms - pushpin.DISCORD_EPOCH_MS) << pushpin.SNOWFLAKE_SHIFT)
+        out.append(m)
+    return out
+
+
+def whole_runs():
+    print("\nwhole runs, against a fake channel")
+    names = ("call", "preflight", "ops", "CHANNEL_ID", "STATE_FILE", "DRY_RUN",
+             "MAX_NEW", "MAX_DELETES", "TIME_BUDGET_MIN")
+    orig = {n: getattr(pushpin, n) for n in names}
+    tmp = Path(tempfile.mkdtemp())
+    pushpin.CHANNEL_ID, pushpin.STATE_FILE = "999", tmp / "pushpin_state.json"
+    pushpin.preflight = lambda: set()
+    pushpin.ops = lambda text: None
+
+    def run(d, dry=False, new=1000, cap=4000, minutes=300):
+        pushpin.call = d
+        pushpin.DRY_RUN, pushpin.MAX_NEW = dry, new
+        pushpin.MAX_DELETES, pushpin.TIME_BUDGET_MIN = cap, minutes
+        out, was = io.StringIO(), sys.stdout
+        sys.stdout = out
+        try:
+            pushpin.main()
+            return out.getvalue(), None
+        except pushpin.Halt as e:
+            return out.getvalue(), str(e)
+        finally:
+            sys.stdout = was
+
+    def disk():
+        return json.loads(pushpin.STATE_FILE.read_text())
+
+    def waited(hours=21):
+        """As if the state on disk had been written `hours` ago."""
+        s = disk()
+        s["condemned"] = {
+            (datetime.fromisoformat(k) - timedelta(hours=hours)).isoformat(): v
+            for k, v in s["condemned"].items()}
+        pushpin.STATE_FILE.write_text(json.dumps(s))
+
+    def ready(d, **kw):
+        """A channel whose messages have all been condemned and waited."""
+        pushpin.STATE_FILE.unlink(missing_ok=True)
+        run(d, **kw)
+        waited()
+
+    def waiting():
+        return sum(len(v) for v in disk()["condemned"].values())
+
     try:
-        pushpin.MAX_DELETES = 200
+        rows = aged(5)
+        d = Discord(rows)
+        run(d, dry=True)
+        check("a dry run deletes nothing and writes no state",
+              not d.deleted and not pushpin.STATE_FILE.exists())
 
-        pushpin.DRY_RUN = False
-        check("a LIVE run over the cap halts", pushpin.cap_halts(201))
-        check("a live run at the cap does not halt",
-              not pushpin.cap_halts(200), "the comparison is strictly greater")
-        check("a live run under the cap does not halt",
-              not pushpin.cap_halts(54))
+        run(d)
+        check("THE FIRST LIVE RUN DELETES NOTHING", d.deleted == [])
+        check("and it condemns everything eligible", waiting() == 5)
+        text = pushpin.STATE_FILE.read_text()
+        check("NO MESSAGE ID REACHES THE STATE FILE",
+              not any(m["id"] in text for m in rows),
+              "the repo is public and an id is a timestamp")
 
-        pushpin.DRY_RUN = True
-        check("A DRY RUN OVER THE CAP DOES NOT HALT",
-              not pushpin.cap_halts(545),
-              "measured: the halt sat before the DRY_RUN exit, so 27 good dry "
-              "runs were followed by a permanent red that could never clear")
-        check("a dry run under the cap does not halt",
-              not pushpin.cap_halts(54))
+        run(d)
+        check("a second run inside the wait deletes nothing", d.deleted == [])
+        waited()
+        run(d)
+        check("after the wait the backlog goes, oldest first",
+              d.deleted == [m["id"] for m in rows], str(len(d.deleted)))
+        check("and nothing is left waiting", waiting() == 0)
+
+        rows = aged(5)
+        d = Discord(rows)
+        ready(d)
+        run(d, cap=2)
+        check("A BACKLOG OVER THE PER-RUN LIMIT IS WORKED DOWN, NOT REFUSED",
+              d.deleted == [m["id"] for m in rows[:2]])
+        check("and the rest keeps waiting", waiting() == 3)
+
+        d = Discord(aged(5))
+        ready(d)
+        run(d, minutes=0)
+        check("the time budget stops the deletes and keeps the rest waiting",
+              d.deleted == [] and waiting() == 5)
+
+        pushpin.STATE_FILE.unlink()
+        d = Discord(aged(5))
+        _, halt = run(d, new=4)
+        check("THE EMERGENCY STOP HALTS A LIVE RUN",
+              halt and "emergency stop" in halt)
+        check("and condemns nothing on the way out", waiting() == 0)
+        out, halt = run(d, dry=True, new=4)
+        check("a dry run over it reports and carries on",
+              halt is None and "OVER THE EMERGENCY STOP" in out)
+
+        rows = aged(3)
+        d = Discord(rows)
+        ready(d)
+        d.msgs.update({m["id"]: m for m in aged(2, start=40)})
+        _, halt = run(d, new=2)
+        check("messages already waiting do not count toward it",
+              halt is None and len(d.deleted) == 3,
+              "counting them is what blocked every live run")
+
+        def change(field, value):
+            def f(disc, _):
+                left = sorted(disc.msgs, key=int)
+                if left:
+                    disc.msgs[left[0]][field] = value
+            return f
+
+        rows = aged(2)
+        d = Discord(rows, on_delete=change("pinned", True))
+        ready(d)
+        run(d)
+        check("A MESSAGE PINNED DURING THE RUN IS KEPT",
+              d.deleted == [rows[0]["id"]])
+        rows = aged(2)
+        d = Discord(rows, on_delete=change("thread", {"id": "1"}))
+        ready(d)
+        run(d)
+        check("so is one that gained a thread", d.deleted == [rows[0]["id"]])
+
+        rows = aged(2)
+        d = Discord(rows)
+        ready(d)
+        d.marks.add(rows[0]["id"])
+        run(d)
+        check("a mark only the reaction store reports saves the message",
+              d.deleted == [rows[1]["id"]])
+        check("and latches it, hidden",
+              disk()["protected"] == [pushpin.hide(rows[0]["id"])])
+        d.marks.clear()
+        run(d)
+        waited()
+        run(d)
+        check("the latch holds after the mark is gone",
+              rows[0]["id"] in d.msgs)
+
+        rows = aged(2)
+        d = Discord(rows)
+        ready(d)
+        first = rows[0]["id"]
+        d.refuse = lambda m, p: (404, {"code": 10008}) \
+            if p.endswith("/messages/" + first) else None
+        run(d)
+        check("a message already gone is dropped and the run goes on",
+              d.deleted == [rows[1]["id"]] and waiting() == 0)
+
+        d = Discord(aged(15))
+        ready(d)
+        d.refuse = lambda m, p: (500, {}) if "/messages/" in p \
+            and "/pins" not in p else None
+        before = d.calls
+        _, halt = run(d)
+        check("an outage stops the run red instead of asking for hours",
+              halt and "unanswered" in halt and d.calls - before <= 15)
+        check("and everything is still waiting", waiting() == 15)
+
+        d = Discord(aged(15))
+        ready(d)
+        d.refuse = lambda m, p: (500, {}) if m == "DELETE" else None
+        _, halt = run(d)
+        check("refused deletes count as unanswered too",
+              halt and "unanswered" in halt and waiting() == 15)
+
+        rows = aged(3)
+        d = Discord(rows)
+        ready(d)
+        d.refuse = lambda m, p: (403, {"code": 50013}) \
+            if m == "DELETE" and d.deleted else None
+        _, halt = run(d)
+        check("a 403 on delete halts with progress saved",
+              halt and "50013" in halt and waiting() == 2)
+
+        d = Discord(aged(3) + aged(3, start=50, webhook_id="5")
+                    + aged(3, start=5) + aged(3, start=45, type=7))
+        ready(d)
+        run(d)
+        check("only the eligible ones go", len(d.deleted) == 3
+              and len(d.msgs) == 9)
+
+        pushpin.STATE_FILE.write_text(json.dumps(
+            {"protected": [], "condemned": {"not a date": ["x"],
+                                            "2020-01-01T00:00:00": ["y"]}}))
+        check("an unreadable stamp is dropped, so its messages wait again",
+              pushpin.load_state()["condemned"] == {})
     finally:
-        pushpin.MAX_DELETES, pushpin.DRY_RUN = orig_max, orig_dry
+        for n, v in orig.items():
+            setattr(pushpin, n, v)
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def configuration():
@@ -498,9 +715,61 @@ MUTATIONS = [
     ("env_int returns the wrong value for an empty variable",
      '    if not raw:\n        return default',
      '    if not raw:\n        return 0'),
-    ("the cap halts a dry run too, which deadlocks the component",
-     "    return condemned_count > MAX_DELETES and not DRY_RUN",
-     "    return condemned_count > MAX_DELETES"),
+    ("the emergency stop halts a dry run too, which deadlocks the component",
+     "    return count > MAX_NEW and not DRY_RUN",
+     "    return count > MAX_NEW"),
+    ("the emergency stop counts everything waiting",
+     "    if too_many_new(len(fresh)):",
+     "    if too_many_new(len(ids)):"),
+    ("the emergency stop is gone",
+     "    if too_many_new(len(fresh)):",
+     "    if False:"),
+    ("raw ids are saved to the public repo",
+     """    return hmac.new(CHANNEL_ID.encode(), str(mid).encode(),
+                    hashlib.sha256).hexdigest()[:16]""",
+     "    return str(mid)"),
+    ("condemned messages do not wait",
+     "        if now - datetime.fromisoformat(when) >= timedelta(hours=CONDEMN_HOURS)",
+     "        if True"),
+    ("the per-run limit is ignored",
+     "        ripe = ripe[:MAX_DELETES]",
+     "        pass"),
+    ("newest go first",
+     "    ripe.sort(key=int)",
+     "    ripe.sort(key=int, reverse=True)"),
+    ("the time budget is ignored",
+     "        if time.monotonic() >= stop_at:",
+     "        if False:"),
+    ("the message is not read again before its delete",
+     "        now_is = recheck(mid, pins, protected, cutoff)",
+     '        now_is = "delete"'),
+    ("a refused re-read counts as deletable",
+     """unknown, keeping")
+        return "unknown"
+    return classify(""",
+     """unknown, keeping")
+        return "delete"
+    return classify("""),
+    ("an outage is asked about forever",
+     "        if failures >= MAX_CONSECUTIVE_FAILURES:",
+     "        if False:"),
+    ("refused deletes are not counted as failures",
+     """leaving condemned")
+            failures += 1""",
+     """leaving condemned")"""),
+    ("a halt on a refused delete loses the progress",
+     """            persist(protected, condemned)
+            raise Halt(f"HTTP {st} code {code} on delete after""",
+     """            raise Halt(f"HTTP {st} code {code} on delete after"""),
+    ("a confirmed mark is not latched",
+     "            protected.add(key)",
+     "            pass"),
+    ("the latch is not consulted",
+     "    if hide(mid) in protected:",
+     "    if False:"),
+    ("a stamp without a timezone is accepted",
+     "            aware = datetime.fromisoformat(stamp).tzinfo is not None",
+     "            aware = bool(datetime.fromisoformat(stamp))"),
     ("an invalid alternate encoding makes every message unknown",
      "                if index and code == UNKNOWN_EMOJI:",
      "                if False:"),
@@ -591,7 +860,7 @@ def main():
     pins_and_permissions()
     reaction_store()
     env_ints()
-    the_cap()
+    whole_runs()
     configuration()
 
     bad = sum(1 for r, _ in results if r == FAIL)

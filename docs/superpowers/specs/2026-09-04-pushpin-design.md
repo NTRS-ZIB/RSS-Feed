@@ -56,7 +56,7 @@ the deletion, and the component matches it so that an audit log entry reading
 |---|---|
 | `pushpin.py` | The component. |
 | `.github/workflows/pushpin.yml` | Cron plus `workflow_dispatch` with a `dry_run` input, `concurrency: pushpin`. |
-| `pushpin_state.json` | Output. Condemned ids and the permanent protected list. |
+| `pushpin_state.json` | Output. Condemned ids and the permanent protected list. Since 2026-12-22 both are keyed hashes, because the repo is public; and the cap described below was replaced by an emergency stop on NEW condemnations. See `docs/pushpin.md`. |
 | `test_pushpin.py` | Tests, each demonstrated to fail with its guard removed. |
 | `docs/pushpin.md` | Component doc, linked from the README table. |
 

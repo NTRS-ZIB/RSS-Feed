@@ -19,6 +19,8 @@ Run it through the workflow, never locally:
     gh workflow run "Pushpin" -f dry_run=true
 """
 
+import hashlib
+import hmac
 import json
 import os
 import sys
@@ -96,9 +98,27 @@ CONDEMN_HOURS = max(1, env_int("PUSHPIN_CONDEMN_HOURS", 20))
 # exercising the code that authorises a delete.
 DRY_SAMPLE = env_int("PUSHPIN_DRY_SAMPLE", 25)
 
-# Bounds a logic bug. Sized well above one day of traffic in a quiet channel
-# and well below "the whole channel".
-MAX_DELETES = env_int("PUSHPIN_MAX_DELETES", 200)
+# THE EMERGENCY STOP. How many messages may become condemned in ONE run. The
+# channel passes about 125 a day, 313 at most in the sixteen days measured to
+# 2026-12-22, so this holds several missed nights and still refuses a
+# classifier that suddenly condemns the channel. It counts NEW ones, not the
+# whole waiting list: counting the list made a backlog halt every run, which
+# is a cap that can only ever be satisfied by the deletes it prevents.
+MAX_NEW = env_int("PUSHPIN_MAX_NEW", 1000)
+
+# The most one run may delete, oldest first. The rest stays condemned for the
+# next run, so reaching this is progress rather than a fault. max(0, ...)
+# because it is a slice bound, and a negative one would mean "all but a few".
+MAX_DELETES = max(0, env_int("PUSHPIN_MAX_DELETES", 4000))
+
+# Minutes the delete loop may run. Every candidate costs up to five requests,
+# so a backlog takes hours. Must stay under the Sweep step's timeout in
+# pushpin.yml: being stopped here saves state, being killed there does not.
+TIME_BUDGET_MIN = env_int("PUSHPIN_TIME_BUDGET_MIN", 300)
+
+# This many candidates in a row that Discord would not answer for stops the
+# run red, rather than spending hours asking.
+MAX_CONSECUTIVE_FAILURES = 10
 
 # Discord returns 40333 to a request it considers poorly identified, which
 # reads as a permissions problem rather than a header problem.
@@ -173,7 +193,7 @@ def call(method, path, **kw):
                 wait = float(r.json().get("retry_after", 5))
             except (ValueError, AttributeError, TypeError):
                 pass
-            wait = min(wait + 0.5, 30.0)
+            wait = min(wait + 0.5, 120.0)
             print(f"    rate limited, waiting {wait:.1f}s")
             time.sleep(wait)
             continue
@@ -199,18 +219,28 @@ def call(method, path, **kw):
     return None, {}
 
 
-def cap_halts(condemned_count):
-    """Whether the per-run cap must stop this run.
+def too_many_new(count):
+    """Whether the emergency stop must end this run.
 
-    A LIVE run over the cap halts. A DRY run over the cap does not, and the
-    asymmetry fixes a real deadlock rather than being a convenience: a dry run
-    cannot destroy anything, so the bound protects nothing, while halting
-    withholds the only numbers that say what the cap should be.
-
-    Lives outside main() so it can be tested. The cap condition was inline and
-    therefore untestable, which is why the deadlock below shipped.
+    A LIVE run over MAX_NEW halts. A DRY run does not: it cannot destroy
+    anything, and halting would withhold the numbers that say what the bound
+    should be. That deadlocked this component once, on 2026-09-29.
     """
-    return condemned_count > MAX_DELETES and not DRY_RUN
+    return count > MAX_NEW and not DRY_RUN
+
+
+def hide(mid):
+    """The form a message id takes in pushpin_state.json.
+
+    THE REPO IS PUBLIC AND A SNOWFLAKE IS A TIMESTAMP, so a committed list of
+    raw ids is a permanent record of when people spoke in a private channel:
+    what main() refuses to print, published through the state file instead.
+
+    Keyed with the channel id, which is a secret here and never rotates. The
+    bot token would be the wrong key: rotating it would orphan every latch.
+    """
+    return hmac.new(CHANNEL_ID.encode(), str(mid).encode(),
+                    hashlib.sha256).hexdigest()[:16]
 
 
 def snowflake_time(mid):
@@ -298,6 +328,7 @@ MARKER_KEYS = (
 )
 
 UNKNOWN_EMOJI = 10014
+UNKNOWN_MESSAGE = 10008
 
 
 def marker_state(message_id):
@@ -324,8 +355,8 @@ def marker_state(message_id):
     branch that looks safest.
 
     'unknown' means keep this run and re-confirm next run, at no cost. A long
-    outage then pushes len(condemned) toward MAX_DELETES and halts visibly,
-    which is the right way for this to fail.
+    outage reaches MAX_CONSECUTIVE_FAILURES and halts visibly, which is the
+    right way for this to fail.
     """
     for index, key in enumerate(MARKER_KEYS):
         # type=1 IS DELIBERATELY UNEXERCISABLE ON THIS SERVER AND STAYS.
@@ -381,6 +412,9 @@ def load_state():
 
     `condemned` is deliberately NOT gated. Losing it only re-condemns, which
     costs one extra CONDEMN_HOURS of waiting and destroys nothing.
+
+    Both hold hide()n ids. On disk `condemned` is {stamp: [ids]}, because one
+    run condemns many at the same moment; in memory it is {id: stamp}.
     """
     if not STATE_FILE.exists():
         return {"protected": [], "condemned": {}}
@@ -391,7 +425,16 @@ def load_state():
     if not isinstance(data, dict) or not isinstance(data.get("protected"), list):
         raise Halt("pushpin_state.json has no readable `protected` list. "
                    "Refusing to run with an empty keep-set.")
-    return data
+    groups = data.get("condemned")
+    condemned = {}
+    for stamp, ids in (groups.items() if isinstance(groups, dict) else ()):
+        try:
+            aware = datetime.fromisoformat(stamp).tzinfo is not None
+        except ValueError:
+            aware = False
+        if aware and isinstance(ids, list):
+            condemned.update((i, stamp) for i in ids if isinstance(i, str))
+    return {"protected": data["protected"], "condemned": condemned}
 
 
 def save_state(state):
@@ -412,7 +455,10 @@ def persist(protected, condemned):
     """
     if DRY_RUN:
         return
-    save_state({"protected": sorted(protected), "condemned": condemned})
+    groups = {}
+    for key in sorted(condemned):
+        groups.setdefault(condemned[key], []).append(key)
+    save_state({"protected": sorted(protected), "condemned": groups})
 
 
 # ---------------------------------------------------------------- PREFLIGHT
@@ -610,7 +656,7 @@ def classify(msg, pins, protected, cutoff):
     already saved."""
     mid = msg["id"]
 
-    if mid in protected:
+    if hide(mid) in protected:
         return "keep", "latched"          # marked once, protected forever
     if "webhook_id" in msg:
         return "keep", "webhook"          # the monitor's record
@@ -637,6 +683,24 @@ def classify(msg, pins, protected, cutoff):
     if snowflake_time(mid) >= cutoff:
         return "keep", "too-new"
     return "delete", "aged"
+
+
+def recheck(mid, pins, protected, cutoff):
+    """'delete', 'keep', 'gone' or 'unknown', from the message as it is NOW.
+
+    The snapshot can be hours old by the time a long run reaches a message.
+    marker_state() catches a pushpin added since; nothing else caught a PIN or
+    a thread added since, and either one is somebody keeping the message.
+    """
+    st, body = call("GET", f"/channels/{CHANNEL_ID}/messages/{mid}")
+    code = body.get("code") if isinstance(body, dict) else None
+    if st == 404 and code == UNKNOWN_MESSAGE:
+        return "gone"
+    if st != 200 or not isinstance(body, dict) or body.get("id") != mid \
+            or body.get("channel_id") != CHANNEL_ID:
+        print(f"    message re-read HTTP {st} code {code}; unknown, keeping")
+        return "unknown"
+    return classify(body, pins, protected, cutoff)[0]
 
 
 # ------------------------------------------------------------------- REPORT
@@ -736,7 +800,7 @@ def main():
     # reaction-role or starboard bot calling Delete All Reactions, a moderator
     # clearing them, the 2021 custom-emoji mass wipe where one user un-reacting
     # removed everyone's mark) cannot expose it on a later run.
-    protected |= set(newly_marked)
+    protected |= {hide(mid) for mid in newly_marked}
     if newly_marked:
         print(f"\n  latched {len(newly_marked)} newly marked message(s)")
     # PERSISTED HERE, before the webhook halt, before the cap halt, and before
@@ -770,50 +834,36 @@ def main():
 
     # ------------------------------------------------------------- CONDEMN
 
-    stamp = now.isoformat()
-    fresh = [mid for mid in to_delete if mid not in condemned]
-    for mid in fresh:
-        condemned[mid] = stamp
+    stamp = now.isoformat(timespec="seconds")
+    ids = {hide(mid): mid for mid in to_delete}
+    fresh = [key for key in ids if key not in condemned]
     # A condemned message that no longer qualifies (somebody marked or pinned
     # it after it was condemned) is released rather than left pending.
-    released = [mid for mid in condemned if mid not in to_delete]
-    for mid in released:
-        condemned.pop(mid)
+    released = [key for key in condemned if key not in ids]
+    if too_many_new(len(fresh)):
+        raise Halt(f"{len(fresh)} messages would be newly condemned, over the "
+                   f"{MAX_NEW} emergency stop. Nothing condemned or deleted. If "
+                   f"that number is expected (a first run, or many missed "
+                   f"nights), pass a higher max_new on one dispatch.")
+    for key in fresh:
+        condemned[key] = stamp
+    for key in released:
+        condemned.pop(key)
     print(f"\n  condemned {len(fresh)} new, released {len(released)}, "
           f"{len(condemned)} pending")
-
-    # THE CAP HALTS A LIVE RUN AND ONLY REPORTS ON A DRY ONE, and the asymmetry
-    # is the fix for a real deadlock rather than a convenience.
-    #
-    # Measured: 27 dry runs succeeded, then the cap tripped on 2026-09-29 and
-    # the component went red every night after. The halt sat BEFORE the DRY_RUN
-    # exit, so a dry run could not get past it either. And because a dry run
-    # saves no state, nothing was ever deleted, so the backlog only grew: 54
-    # condemned on 2026-09-28, 545 by 2026-10-01. The cap could never be
-    # satisfied and the only output was a halt, which is the one state that
-    # tells the operator nothing about whether the cap is right.
-    #
-    # A dry run cannot destroy anything, so the bound protects nothing there.
-    # On a live run it still refuses outright.
-    over_cap = len(condemned) > MAX_DELETES
-    if cap_halts(len(condemned)):
-        raise Halt(f"{len(condemned)} messages are condemned, over the "
-                   f"{MAX_DELETES} cap. Refusing to run. Either raise "
-                   f"PUSHPIN_MAX_DELETES deliberately or work the backlog down "
-                   f"in bounded runs.")
-    if over_cap:
-        print(f"\n  OVER CAP: {len(condemned)} condemned against a "
-              f"{MAX_DELETES} cap.")
-        print(f"    A LIVE run would halt here and delete nothing. This dry run "
-              f"continues,")
-        print(f"    because it cannot destroy anything and halting would "
-              f"withhold the")
-        print(f"    numbers that decide what the cap should be.")
+    if len(fresh) > MAX_NEW:
+        print(f"  OVER THE EMERGENCY STOP: {len(fresh)} new against {MAX_NEW}. "
+              f"A LIVE run would halt")
+        print(f"    here. This dry run continues, because it cannot destroy "
+              f"anything.")
+    # Saved before any delete, so a halt below cannot lose the stamps and
+    # restart everyone's wait.
+    persist(protected, condemned)
 
     # --------------------------------------------------------------- DELETE
 
     ripe = [
-        mid for mid, when in condemned.items()
+        ids[key] for key, when in condemned.items()
         if now - datetime.fromisoformat(when) >= timedelta(hours=CONDEMN_HOURS)
     ]
     # key=int, not a bare sort. Snowflakes are STRINGS, and a lexicographic
@@ -822,6 +872,9 @@ def main():
     # silently wrong the day they do not.
     ripe.sort(key=int)  # oldest first, so a truncated run makes real progress
     print(f"  {len(ripe)} have served the {CONDEMN_HOURS}h condemned period")
+    if len(ripe) > MAX_DELETES:
+        print(f"  this run takes the oldest {MAX_DELETES}; the rest wait")
+        ripe = ripe[:MAX_DELETES]
 
     if DRY_RUN:
         print("\nDRY RUN")
@@ -854,7 +907,7 @@ def main():
         # component unable to ever delete anything, was invisible to a dry run
         # and was found by the probe instead.
         rehearsal = not condemned
-        pool = sorted(condemned, key=int) if condemned else \
+        pool = sorted(ids.values(), key=int) if condemned else \
             sorted((m["id"] for m in messages), key=int)
         sample = pool[:DRY_SAMPLE]
         if sample:
@@ -875,17 +928,33 @@ def main():
         print("\nNothing was deleted and no state was saved.")
         return
 
-    deleted = rescued = unknown = 0
+    deleted = rescued = unknown = failures = 0
+    stop_at = time.monotonic() + TIME_BUDGET_MIN * 60
     for mid in ripe:
+        if time.monotonic() >= stop_at:
+            print(f"  {TIME_BUDGET_MIN} minutes are up; the rest wait for the "
+                  f"next run")
+            break
+        if failures >= MAX_CONSECUTIVE_FAILURES:
+            persist(protected, condemned)
+            raise Halt(f"{failures} messages in a row went unanswered, after "
+                       f"{deleted} deleted. Everything left is still waiting.")
+        key = hide(mid)
         # RE-CONFIRMED IMMEDIATELY BEFORE THE CALL, not once per sweep. The
-        # mark can land between the snapshot and this line.
-        state_of = marker_state(mid)
+        # mark, a pin or a thread can land between the snapshot and this line.
+        now_is = recheck(mid, pins, protected, cutoff)
+        if now_is == "gone":
+            condemned.pop(key, None)
+            failures = 0
+            continue
+        state_of = marker_state(mid) if now_is != "unknown" else "unknown"
 
         if state_of == "present":
             # Measured, so it earns a permanent record.
-            protected.add(mid)
-            condemned.pop(mid, None)
+            protected.add(key)
+            condemned.pop(key, None)
             rescued += 1
+            failures = 0
             # Persisted immediately. This is the highest-value latch in the
             # file (a mark the live API confirmed at the moment of deletion)
             # and a Halt later in this loop must not discard it.
@@ -894,10 +963,17 @@ def main():
 
         if state_of == "unknown":
             # NOT latched. The run did not measure a mark, it failed to ask.
-            # Left condemned, re-confirmed next run at no cost. A sustained
-            # outage pushes len(condemned) at the MAX_DELETES halt, which is
-            # the visible way for this to fail.
+            # Left condemned, re-confirmed next run at no cost.
             unknown += 1
+            failures += 1
+            continue
+
+        if now_is != "delete":
+            # Pinned, threaded or marked since the snapshot. Released, so it
+            # serves the whole wait again if that is ever undone.
+            condemned.pop(key, None)
+            rescued += 1
+            failures = 0
             continue
 
         # Only ever the message route. A thread shares its starter message's
@@ -907,9 +983,11 @@ def main():
         st, body = call("DELETE", f"/channels/{CHANNEL_ID}/messages/{mid}")
         if st in (204, 200):
             deleted += 1
-            condemned.pop(mid, None)
+            failures = 0
+            condemned.pop(key, None)
         elif st == 404:
-            condemned.pop(mid, None)  # already gone; not a fault
+            failures = 0
+            condemned.pop(key, None)  # already gone; not a fault
         elif st in (401, 403):
             code = body.get("code") if isinstance(body, dict) else None
             # The JSON code separates causes the status alone collapses:
@@ -917,6 +995,7 @@ def main():
             # gone, and a 2FA-required guild whose app owner lacks 2FA fails
             # here too. Blaming one of the three in the message would send the
             # next reader to the wrong screen.
+            persist(protected, condemned)
             raise Halt(f"HTTP {st} code {code} on delete after {deleted} "
                        f"deleted. Check, in order: the channel overwrite, the "
                        f"bot's MANAGE_MESSAGES, and whether the guild requires "
@@ -924,6 +1003,7 @@ def main():
         else:
             code = body.get("code") if isinstance(body, dict) else None
             print(f"    unexpected HTTP {st} code {code}; leaving condemned")
+            failures += 1
 
     persist(protected, condemned)
 
@@ -931,7 +1011,7 @@ def main():
           f"{len(condemned)} still pending, {len(protected)} latched")
     if deleted or rescued:
         ops(f"pushpin: {deleted} deleted, {rescued} rescued, "
-            f"{len(protected)} latched")
+            f"{len(condemned)} waiting, {len(protected)} latched")
 
 
 if __name__ == "__main__":

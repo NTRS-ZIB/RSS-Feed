@@ -22,14 +22,14 @@ on:
         description: "Classify and log without deleting anything or saving state"
         type: boolean
         default: true
+      max_new:
+        # PER-DISPATCH, so the cron's own emergency stop is never raised in the
+        # file to clear one expected backlog and then left there.
+        description: "Emergency stop: most messages one run may newly condemn. Blank uses 1000."
+        type: string
+        default: ""
       max_deletes:
-        # A PER-DISPATCH CAP, so the cron's own bound is never touched to clear
-        # a backlog. The cap exists to stop a logic bug, and raising it in the
-        # file to drain an expected backlog is how it stops doing that: the
-        # higher number stays behind long after the reason for it is gone.
-        #
-        # Empty on a schedule event, which env_int reads as the default of 200.
-        description: "Override PUSHPIN_MAX_DELETES for this run only. Blank uses 200."
+        description: "Most messages this run may delete, oldest first. Blank uses 4000."
         type: string
         default: ""
 
@@ -76,11 +76,11 @@ jobs:
           fi
 
       - name: Sweep
-        # Bounded by MAX_DELETES=200 and a 0.35s pace, plus two reaction checks
-        # per delete candidate, so a full run is single-digit minutes. Longer
-        # than that means rate limiting, which is worth seeing rather than
-        # hiding behind a generous timeout.
-        timeout-minutes: 20
+        # An ordinary night is a few minutes. Draining a backlog is hours,
+        # because each message costs up to five requests. pushpin.py stops
+        # itself at PUSHPIN_TIME_BUDGET_MIN=300 and saves; this has to stay
+        # above that, and under the 360 minutes a hosted job may run.
+        timeout-minutes: 330
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           PUSHPIN_CHANNEL_ID: ${{ secrets.PUSHPIN_CHANNEL_ID }}
@@ -115,7 +115,8 @@ jobs:
           # unreachable.
           # ============================================================
           DRY_RUN: ${{ github.event_name == 'schedule' && 'true' || inputs.dry_run }}
-          # Blank on a schedule, which env_int reads as the default 200.
+          # Blank on a schedule, which env_int reads as the defaults.
+          PUSHPIN_MAX_NEW: ${{ inputs.max_new }}
           PUSHPIN_MAX_DELETES: ${{ inputs.max_deletes }}
           PYTHONUNBUFFERED: "1"
         run: python -u pushpin.py
