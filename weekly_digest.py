@@ -34,9 +34,9 @@ THE THREE LAYERS
 Only the first two exist. The verdict record is not architecture for its own
 sake: to say "SLNH, third week running" the digest must know what it concluded
 LAST week, and a digest whose only stored output is prose would have to parse
-its own prose — which is aggregating posts, one level in. Measured over four
-weeks of real short-volume data, SLNH qualifies in weeks 2, 3 and 4. No daily
-post can see that. Neither can a renderer without this record.
+its own prose, which is aggregating posts, one level in. Measured over ten
+weeks of real short-volume data, NUAI qualifies in W22, W23, W26 and W28. No
+daily post can see that. Neither can a renderer without this record.
 
 CADENCE IS LOAD-BEARING
 -----------------------
@@ -334,10 +334,12 @@ SHOVOL_REACHBACK = 60
 def fetch_short_volume(span_start):
     """FINRA Reg SHO daily short sale volume for the span and its baseline.
 
-    Aggregated across market centres: FINRA reports per reporting facility
-    (ADF, the Nasdaq TRFs, the NYSE TRF), so one symbol-day arrives as several
-    rows and the quantities must be summed. Treating one row as the day's total
-    understates volume badly.
+    Rows are read by regsho_volume.parse, which sums a symbol-day across market
+    centres. THIS FUNCTION CARRIED ITS OWN COPY of that loop until 2026-12-22,
+    and the copy went on adding short exempt volume to short volume, which
+    already contains it, after regsho_volume stopped on 2026-09-10. Every
+    digest from 2026-W32 to 2026-W51 was built on the inflated ratios. Do not
+    inline the arithmetic again.
     """
     src = Source("short_volume")
     t0 = time.time()
@@ -357,19 +359,7 @@ def fetch_short_volume(span_start):
         src.seconds = time.time() - t0
         return src
 
-    series = defaultdict(dict)
-    for row in rows:
-        t = canonical(row.get("securitiesInformationProcessorSymbolIdentifier"))
-        day = str(row.get("tradeReportDate") or "")[:10]
-        total = float(row.get("totalParQuantity") or 0)
-        if not t or not day or total <= 0:
-            continue
-        short = (float(row.get("shortParQuantity") or 0)
-                 + float(row.get("shortExemptParQuantity") or 0))
-        bucket = series[t].setdefault(day, [0.0, 0.0])
-        bucket[0] += short
-        bucket[1] += total
-    src.data = {t: dict(v) for t, v in series.items()}
+    src.data = series = regsho_volume.parse(rows)
     days = sorted({d for v in series.values() for d in v})
     src.status = "ok"
     src.note = (f"{note}, {len(src.data)} tickers, "
@@ -710,16 +700,21 @@ def derive_short_volume(c, ctx, week, sessions):
     """Short volume as a share of reported volume, against each ticker's own
     trailing 20-session average.
 
-    THE RULE IS CALIBRATED, NOT CHOSEN. Measured over four consecutive weeks of
-    real FINRA data, 19 tickers:
+    THE RULE IS CALIBRATED, NOT CHOSEN. Measured over 2026-W22 to 2026-W31 of
+    real FINRA data, 19 tickers, mean tickers per week:
 
-        any single day |dev| >= 12 pts   12, 8, 9, 12 tickers   <- the shipped
-                                                                  single-day rule
-        same-sign |dev| >= 8 pts, 3 of 5   4, 4, 3, 3
-        that AND |week median| >= 1 SD     3, 2, 2, 1           <- this rule
+        any single day |dev| >= 12 pts     9.9   <- the shipped single-day rule
+        same-sign |dev| >= 8 pts, 3 of 5   4.4
+        that AND |week median| >= 1 SD     3.5   <- this rule
 
-    The first row is the firehose quantified: over half the roster, every week,
-    which is what a digest keyed on "did the component flag it" would inherit.
+    The first row is the firehose quantified: over half the roster in a typical
+    week, which is what a digest keyed on "did the component flag it" would
+    inherit.
+
+    RE-MEASURED 2026-12-22, because the original calibration read ratios that
+    counted short exempt volume twice. Correcting them left this rule at 35
+    ticker-weeks in the same ten weeks, so the 8 points stand. The alternatives
+    and the old figures are in docs/weekly-digest.md.
 
     BOTH CONDITIONS ARE REQUIRED. Points alone let a chronically noisy ticker
     qualify on ordinary noise; dispersion alone lets a very quiet one qualify on
