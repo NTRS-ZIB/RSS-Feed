@@ -86,11 +86,18 @@ def main():
     for name, data in (
             ("too few data lines", fails_file(hut, filler=500)),
             ("more than 1% of lines rejected", fails_file(hut, junk=200)),
-            ("no roster ticker anywhere", fails_file([]))):
+            ("no roster ticker anywhere", fails_file([])),
+            ("a roster quantity in another number format",
+             fails_file(hut + [("20261202", MARA, "MARA", "450,000")]))):
         code, after, posts, log = run({"202612a": data})
         check(f"{name}: fails, posts nothing, saves nothing",
               code == 1 and not posts and after["last_period"] == "202611b",
               next((x for x in log.split("\n") if "usable" in x), "no message"))
+    week = [("20261202", MARA, "MARA", 900)] * 150
+    code, after, posts, log = run(
+        {"202612a": fails_file(week + [("20261203", MARA, "MARA", ".")])})
+    check("one unreadable quantity in 151 is logged and does not block the file",
+          code == 0 and len(posts) == 1 and "1 unparsable" in log, log[-120:])
 
     print("\nA SPLIT BETWEEN TWO FILES")
     split = {"202612a": fails_file([("20261202", NEW, "HUT", 900)])}
@@ -111,6 +118,14 @@ def main():
     moved = f.track_cusips(last, {"HUT": [("20261203", 5, OLD)]})
     check("fails draining off a retired pin are not a split",
           moved == {} and last == {"HUT": NEW})
+    unpinned = "44812J999"
+    last, said = {"HUT": NEW}, []
+    for date, cusip in (("20261203", unpinned), ("20261217", NEW),
+                        ("20270104", unpinned)):
+        said.append(f.track_cusips(last, {"HUT": [(date, 5, cusip)]}))
+    check("nor when the new CUSIP is not pinned yet: said once, and kept",
+          said == [{"HUT": (NEW, unpinned)}, {}, {}] and last == {"HUT": unpinned},
+          said)
     refused = next(iter(f.REFUSED_CUSIPS))
     spcx = PINS["SPCX"][0]
     last = {"SPCX": refused}
@@ -122,7 +137,7 @@ def main():
     check("the newest row decides, not the last in the file", last == {"HUT": NEW})
 
     code, after, posts, log = run(
-        {"202612a": fails_file([("20261202", OLD, "HUT", 900)])}, {"HUT": MARA}, replay=1)
+        {"202612a": fails_file([("20261202", NEW, "HUT", 900)])}, {"HUT": OLD}, replay=1)
     check("a replay is not compared with the live CUSIP", "CUSIPs:" not in log)
 
     kept = f.STATE_FILE

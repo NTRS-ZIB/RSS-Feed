@@ -150,8 +150,9 @@ this section opens with.
 
 **The case where every company fails to resolve is caught.** `fetch_period()`
 refuses a file with fewer than `MIN_FILE_LINES` (10,000) data lines, more than
-1% of lines rejected, or no roster ticker at all, and the run fails without
-posting or saving. Seven files from 2009 to 2026 held 54,101 to 67,346 data
+1% of lines rejected, no roster ticker at all, or more than 1% of roster rows
+with a quantity it cannot parse, and the run fails without posting or saving.
+Seven files from 2009 to 2026 held 54,101 to 67,346 data
 lines and exactly three others: a header and two trailers. The
 [weekly digest](weekly-digest.md) shares the function and reports such a file as
 a period it could not read.
@@ -414,7 +415,9 @@ stored one gives the same warning and a line on the post:
 It is said once, on the period where it changed. A ticker with nothing stored
 gives no notice, so the first run only fills the record. Nor does one whose
 stored CUSIP is now in `REFUSED`, or a move back to an older pinned CUSIP, which
-is the tail of fails draining off a retired one. A rename can also bring a new
+is the tail of fails draining off a retired one. A stored CUSIP not pinned yet
+counts as newer than every pinned one, so that holds in the weeks after a split
+too. A rename can also bring a new
 CUSIP without a split, as DRK's did, which is why the line says "usually".
 
 The fix is to delete that ticker's entries from `ftd_state.json` so the
@@ -481,7 +484,7 @@ here: one period is one post.
   available and a literal `.` where not, and nothing here needs it.
 - **Rows are parsed defensively.** Header, trailer and any malformed line are
   skipped, and a roster row with an unparsable quantity is counted in the log.
-  Too many rejected lines fail the run, see
+  Too many of either fail the run, see
   [above](#absence-is-a-zero-not-a-gap).
 - **The half-month boundary is approximate.** The SEC describes the files as
   first half and second half, but a `b` file has been observed carrying a

@@ -103,7 +103,8 @@ MIN_FLAG_PERIODS = 4
 
 # What a file has to look like before a ticker's absence from it is believed.
 # Seven files from 2009 to 2026 held 54,101 to 67,346 data lines and exactly
-# three others: the header and two trailers.
+# three others: the header and two trailers. No quantity in six of them failed
+# to parse, so the same share bounds the roster rows whose quantity does not.
 MIN_FILE_LINES = 10_000
 MAX_REJECTED_SHARE = 0.01
 
@@ -306,10 +307,12 @@ def fetch_period(sess, url, cusips):
             else:
                 unlearned.setdefault(ticker, {})[cusip] = sym
 
+    read = sum(len(entries) for entries in rows.values())
     if (parsed < MIN_FILE_LINES or rejected > parsed * MAX_REJECTED_SHARE
-            or not rows):
+            or not rows or skipped > read * MAX_REJECTED_SHARE):
         raise ValueError(f"not a usable fails file: {parsed:,} data lines, "
-                         f"{rejected:,} rejected, {len(rows)} roster tickers")
+                         f"{rejected:,} rejected, {len(rows)} roster tickers, "
+                         f"{skipped} roster quantities unparsable")
 
     if refused_rows:
         for cu, n in sorted(refused_rows.items()):
@@ -514,18 +517,21 @@ def track_cusips(last, rows):
     Nothing is reported for a ticker with no stored CUSIP, or whose stored one
     has since been REFUSED: there is nothing of ours to compare with. A move
     back to an older pin is the tail of fails draining off a retired CUSIP, so
-    it is neither reported nor stored. The roster lists the current one first.
+    it is neither reported nor stored. The roster lists the current one first,
+    and one not pinned yet counts as newer than every pin: that is what a
+    CUSIP is in the weeks after a split.
     """
     moved = {}
     for ticker, entries in rows.items():
         cusip = max(entries, key=lambda e: e[0])[2]
         was = last.get(ticker)
-        pins = PINNED_BY_TICKER.get(ticker, [])
         if not cusip or cusip == was:
             continue
-        if was in pins and cusip in pins and pins.index(cusip) > pins.index(was):
-            continue
         if was and was not in REFUSED_CUSIPS:
+            pins = PINNED_BY_TICKER.get(ticker, [])
+            age = {c: i for i, c in enumerate(pins)}      # unpinned: -1, newest
+            if age.get(cusip, -1) > age.get(was, -1):
+                continue
             moved[ticker] = (was, cusip)
         last[ticker] = cusip
     return moved
