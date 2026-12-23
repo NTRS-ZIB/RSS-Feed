@@ -92,7 +92,7 @@ WITH THE GUARD REMOVED
 | Borrowed | From | Why not a local copy |
 |---|---|---|
 | `ALWAYS_POST_ITEMS`, `PRESS_RELEASE_ITEMS`, `ITEM_LABELS` | `press_monitor.py` | Carries measurements over 1,986 filings — 4.02 dropped ten times out of ten, 5.02 considered and excluded, never add 9.01 |
-| `MIN_TOTAL_VOLUME`, `BASELINE_DAYS` | `regsho_volume.py` | The floor and baseline width are that component's judgement |
+| `parse()`, `MIN_TOTAL_VOLUME`, `BASELINE_DAYS` | `regsho_volume.py` | The floor and baseline width are that component's judgement. `parse()` was a local copy until 2026-12-22, and the copy kept a double count its owner had fixed: see [below](#the-digest-kept-a-double-count-its-owner-had-fixed) |
 | `NOTABLE_CHANGE_PCT` | `short_interest.py` | |
 | `NOTABLE_STEP_PCT`, `SPLIT_DROP_PCT`, `observations()` | `dilution.py` | |
 | `fetch_period()`, `FLAG_MULTIPLE`, `MIN_FLAG_PERIODS` | `ftd_monitor.py` | **The three identity guards.** Reimplementing them is the most dangerous thing this file could do — see the SPCX case in [watchlist.md](watchlist.md) |
@@ -205,16 +205,17 @@ measured over.
 
 ### The short-volume rule is calibrated, not chosen
 
-Four consecutive weeks of real FINRA data, 19 tickers:
+2026-W22 to 2026-W31, real FINRA data, 19 tickers, corrected ratios:
 
-| rule | wk1 | wk2 | wk3 | wk4 |
-|---|---|---|---|---|
-| any single day \|dev\| >= 12 pts — **the shipped daily rule** | 12 | 8 | 9 | 12 |
-| same-sign \|dev\| >= 8 pts on 3 of 5 | 4 | 4 | 3 | 3 |
-| **that, AND \|week median\| >= 1 baseline SD** | **3** | **2** | **2** | **1** |
+| rule | ticker-weeks | per week |
+|---|---|---|
+| any single day \|dev\| >= 12 pts, **the shipped daily rule** | 99 | 9.9 |
+| same-sign \|dev\| >= 8 pts on 3 of 5 | 44 | 4.4 |
+| **that, AND \|week median\| >= 1 baseline SD** | **35** | **3.5** |
 
-The first row is the firehose quantified: over half the roster, every week,
-which is what a digest keyed on "did the component flag it" would inherit.
+The first row is the firehose quantified: over half the roster in a typical
+week, which is what a digest keyed on "did the component flag it" would
+inherit.
 
 **Both conditions are required.** Points alone let a chronically noisy ticker
 qualify on ordinary noise; dispersion alone lets a very quiet one qualify on a
@@ -224,6 +225,57 @@ the metric moved when its **baseline** moved, not when the companies did.
 Expressing the claim in the ticker's own dispersion is regime-aware by
 construction, and the baseline and its SD are carried into the record so the
 arithmetic can be disagreed with.
+
+### The digest kept a double count its owner had fixed
+
+Short exempt volume is already inside short volume. `regsho_volume.py` stopped
+adding the two on 2026-09-10, with the proof in
+[short sale volume](regsho-volume.md#known-quirks). This file had its own copy
+of that loop and went on adding them until 2026-12-22, so **every digest from
+2026-W32 to 2026-W51 was built on inflated short-volume ratios**. It now calls
+`regsho_volume.parse()`.
+
+`SHOVOL_POINTS` was set on the inflated ratios, so it was re-measured on
+2026-12-22 over the live API (12,491 rows, 2026-03-16 to 2026-12-22). Ticker-weeks
+passing the full rule, old arithmetic against corrected:
+
+| points | W22-W31 old | W22-W31 corrected | W32-W51 old | W32-W51 corrected |
+|---|---|---|---|---|
+| 5 | 51 | 47 | 104 | 113 |
+| 6 | 46 | 46 | 97 | 106 |
+| 7 | 40 | 44 | 91 | 94 |
+| **8** | **35** | **35** | **85** | **81** |
+| 9 | 27 | 29 | 75 | 72 |
+| 10 | 24 | 24 | 63 | 60 |
+| 12 | 18 | 19 | 38 | 37 |
+
+W22-W31 is ten weeks of the 19-company roster of the time; W32-W51 is twenty
+weeks of today's 22.
+
+**Kept at 8.** The rationale was a rule far quieter than the daily flag, and the
+corrected data gives the same 35 ticker-weeks in the calibration window. No
+other value is favoured by anything the original measurement argued. The rate
+survives because the rule compares a ticker with its own baseline, and both
+sides were inflated.
+
+**The rate survived; the names did not.** Over W32-W51 the old arithmetic
+reproduces the stored level and week median in 437 of 437 ticker-weeks, and the
+corrected one changes 32 verdicts: 18 published as notable that should not have
+been, 14 missed. Three published convergences lose their third family: APLD in
+W44, WULF in W45 and ABTC in W49. None is gained.
+
+**The published files are not rewritten**, because a week file is the record of
+what was asserted. No live comparison reads them: `produce()` re-derives the
+prior weeks in the same run, so "third week running" is always on one basis. It
+can therefore disagree with what an already-published week said. Anything
+comparing `digest/*.json` short-volume figures across W51 and W52 is comparing
+two different measures.
+
+Two limits. The four-week table that stood here until 2026-12-22 (12, 8, 9, 12
+/ 4, 4, 3, 3 / 3, 2, 2, 1) could not be reproduced on either arithmetic, so the
+ten-week window, which reproduces exactly at 35, replaced it. And the
+convergence threshold and pair table above were measured on the old ratios and
+have not been re-run, since that needs the Alpaca and EDGAR credentials.
 
 ## Filings: presence is useless, and the item-code route is rare
 
@@ -256,8 +308,8 @@ The claim only the stored record can make:
 DRK   threshold_list  5 weeks: W24, W25, W26, W27, W28
 NUAI  short_volume    4 weeks: W22, W23, W26, W28
 DRK   volume          4 weeks: W23, W24, W25, W31
-SLNH  short_volume    4 weeks: W26, W29, W30, W31
-IREN / GLXY / DGXX / BGDE / ABTC   short_volume   3 weeks each
+DGXX  short_volume    4 weeks: W23, W25, W27, W31
+IREN / BKKT / ABTC   short_volume   3 weeks each
 WYFI  volume          3 weeks
 ```
 

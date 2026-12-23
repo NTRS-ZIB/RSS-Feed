@@ -140,4 +140,8 @@ that machinery exists.
   for weeks and nothing objected, so `parse()` now checks the containment on
   every row and says so loudly when it breaks. Re-derive the numbers above
   against the live API, which needs no credentials.
+
+  The [weekly digest](weekly-digest.md) carried its own copy of this loop and
+  kept the double count until 2026-12-22. It now calls `parse()`, so a change
+  here changes both.
 - **Authentication is not required**, same as short interest.

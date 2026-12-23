@@ -1259,6 +1259,57 @@ def main():
           "this module and build_snapshot each had their own copy, in "
           "different orders, until 2026-09-10")
 
+    print("\nSHORT VOLUME IS READ BY regsho_volume.parse, NOT BY A COPY")
+    # Until 2026-12-22 fetch_short_volume had its own row loop, which kept
+    # adding short exempt to short after regsho_volume had stopped. Every row
+    # below carries a material exempt; a row without one cannot tell the two
+    # arithmetics apart.
+    def finra_row(sym, day, short, exempt, total):
+        return {"securitiesInformationProcessorSymbolIdentifier": sym,
+                "tradeReportDate": day, "shortParQuantity": short,
+                "shortExemptParQuantity": exempt, "totalParQuantity": total}
+
+    def fetched(rows):
+        saved = wd.finra_query
+        wd.finra_query = lambda *a: (rows, 1, "stub")
+        try:
+            return wd.fetch_short_volume(date(2026, 8, 3))
+        finally:
+            wd.finra_query = saved
+
+    vip_rows = [finra_row("VIP", "2026-08-03", 15426, 14926, 18106)]
+    s, t = fetched(vip_rows).data["VIP"]["2026-08-03"]
+    check("THE REAL VIP ROW IS 85.2% IN THE DIGEST TOO",
+          abs(s / t * 100 - 85.2) < 0.1,
+          f"got {s / t * 100:.1f}%; the digest's own copy gave 167.6%")
+
+    saved_parse = wd.regsho_volume.parse
+    wd.regsho_volume.parse = lambda rows: {"VIP": {"2026-08-03": [1.0, 2.0]}}
+    try:
+        tied = fetched(vip_rows).data
+    finally:
+        wd.regsho_volume.parse = saved_parse
+    check("changing regsho_volume.parse changes the digest",
+          tied == {"VIP": {"2026-08-03": [1.0, 2.0]}},
+          "a local copy would ignore it, however correct the copy is")
+
+    # The verdict, not only the ratio. Short is 40% on every day; in the week
+    # itself another 12% is marked exempt, inside that 40%. Nothing moved.
+    sv_c = next(c for c in wd.CONTRIBUTORS if c["key"] == "short_volume")
+    sv_monday = date(2026, 8, 3)
+    sv_rows = [finra_row("VIP", (sv_monday - timedelta(days=i)).isoformat(),
+                         40_000, 0, 100_000) for i in range(1, 21)]
+    sv_rows += [finra_row("VIP", d.isoformat(), 40_000, 12_000, 100_000)
+                for d in wd.week_sessions(sv_monday)]
+    # Two baseline days off 40% so the SD is not zero, which would block a
+    # notable verdict on either arithmetic.
+    sv_rows[0]["shortParQuantity"], sv_rows[1]["shortParQuantity"] = 42_000, 38_000
+    v = wd.derive_short_volume(sv_c, {"short_volume": fetched(sv_rows)},
+                               sv_monday, wd.week_sessions(sv_monday))["VIP"]
+    check("A WEEK OF EXEMPT VOLUME ALONE IS NOT A SHORT-VOLUME MOVE",
+          v["level"] == wd.ROUTINE and v["detail"]["week_median_dev"] == 0,
+          f"got {v['level']} at {v['figure']}; adding exempt makes it +12pts")
+
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")
     return 1 if bad else 0
