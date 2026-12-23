@@ -14,7 +14,7 @@ on:
     # 07:09 is a MECHANICAL STAGGER two minutes off the press monitor, not a
     # measured choice. The monitor's 07:07 is justified by a filing-time
     # distribution; there is no equivalent measurement for when volume spikes
-    # occur, and spike_state.json keeps only the current day, so no history
+    # occur, and spike_state.json keeps only one session, so no history
     # exists to derive one from. The cost of a late start here is also
     # different in kind: hourly bars cover the whole 4am-8pm ET extended
     # session, so a run starting late still SEES earlier premarket volume in
@@ -208,7 +208,14 @@ jobs:
             elif ! timeout 300 python -u volume_spike.py; then
               ok=0
               echo "::endgroup::"
-              echo "::warning::pass $passes exited non-zero or timed out; nothing persisted."
+              echo "::warning::pass $passes exited non-zero or timed out."
+              # Still persist. A pass can post one session and fail on the
+              # next, and the script saves only what it posted, so dropping
+              # the file here would repost the first one on the next pass.
+              if ! persist_state; then
+                fatal=1
+                echo "::error::pass $passes could not persist state. Stopping, because another pass would read the old state and could repost."
+              fi
             elif ! persist_state; then
               ok=0
               fatal=1

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for volume_spike's session series and peak selection. No network.
+"""Tests for volume_spike's series, peaks and choice of session. No network.
 
 WHY THIS EXISTS NOW. `volume_spike.py` had no suite at all, and on 2026-08-26
 it started losing alerts. `ratio_for` divides today's cumulative volume by the
@@ -8,7 +8,7 @@ denominator grows as the day advances whether or not the stock keeps trading:
 
     a stock reading R at hour h reads 1 + (R-1) * S(h)/S(h') at a later h'
 
-Nothing re-evaluated a past hour and state resets at ET midnight, so when
+Nothing re-evaluated a past hour, so when
 GitHub stopped delivering this workflow's morning fires the readings for those
 hours were never taken. Measured: the first look of a session moved from 09:09
 ET (19 of 19 sessions) to 12:49 ET (16 of 16), on distributions that do not
@@ -29,6 +29,7 @@ import json
 import os
 import sys
 import tempfile
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 # Refuses to load without them, and fetches nothing at import.
@@ -61,35 +62,76 @@ def metrics(series, hour, volume=None, close=100.0, prev=100.0):
             "hour": hour, "series": series, "close": close, "prev_close": prev}
 
 
-def run_main(series, dry, delivered=True):
-    """main() over one ticker, from yesterday's state. (state after, posts)."""
+# A Monday, the Tuesday after it, and the twelve weekdays before both.
+MON, TUE = date(2026, 12, 21), date(2026, 12, 22)
+HISTORY = [d for d in (date(2026, 12, 3) + timedelta(n) for n in range(18))
+           if d.weekday() < 5]
+MIDNIGHT = datetime(2026, 12, 22, 0, 47, tzinfo=vs.EASTERN)
+NOON = datetime(2026, 12, 22, 12, 30, tzinfo=vs.EASTERN)
+FRIDAY = {"date": "2026-12-18", "alerted": {"MARA": 3.0}}
+
+
+def alpaca(days, closes=None):
+    """{ET date: {ET hour: volume}} as the rows Alpaca serves."""
+    out = []
+    for day in sorted(days):
+        for hour, volume in sorted(days[day].items()):
+            ts = datetime(day.year, day.month, day.day, hour,
+                          tzinfo=vs.EASTERN).astimezone(timezone.utc)
+            out.append({"t": ts.strftime("%Y-%m-%dT%H:%M:%SZ"), "v": volume,
+                        "c": (closes or {}).get(day, 100.0)})
+    return out
+
+
+def with_history(days):
+    return dict(zip(HISTORY, FLAT)) | days
+
+
+def run_main(days, dry=False, delivered=(True, True), now=NOON, state=FRIDAY,
+             pages=None):
+    """main() over one ticker with the API, clock and webhook stubbed.
+
+    Returns (state after, embeds sent, log, exit message or None).
+    """
     path = Path(tempfile.mkdtemp()) / "spike_state.json"
-    path.write_text(json.dumps(YESTERDAY))
+    path.write_text(json.dumps(state))
+    answers = list(delivered)
+    pages = iter(pages or [{"bars": {"ABTC": alpaca(with_history(days))}}])
     posts = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    def post(embed):
+        posts.append(embed)
+        return answers.pop(0)
+
     fakes = {
         "KEY_ID": "k", "SECRET": "s", "WEBHOOK_URL": "hook",
-        "DRY_RUN": dry, "STATE_FILE": path,
-        "hourly_bars": lambda: {"ABTC": []},
-        "build_metrics": lambda bars: (
-            {"ABTC": dict(metrics(series, 12), base=130_000.0, sessions=12)},
-            {}),
-        "post": lambda embed: posts.append(embed) or delivered,
+        "DRY_RUN": dry, "STATE_FILE": path, "datetime": Clock,
+        "api": lambda _path, _params: next(pages), "post": post,
     }
     kept = {k: getattr(vs, k) for k in fakes}
     for k, v in fakes.items():
         setattr(vs, k, v)
+    log, stop = io.StringIO(), None
     try:
-        with contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(log):
             vs.main()
-    except SystemExit:
-        pass
+    except SystemExit as e:
+        stop = str(e.code)
     finally:
         for k, v in kept.items():
             setattr(vs, k, v)
-    return json.loads(path.read_text()), len(posts)
+    return json.loads(path.read_text()), posts, log.getvalue(), stop
 
 
-YESTERDAY = {"date": "2026-01-02", "alerted": {"MARA": 2.0}}
+def words(embed):
+    """Everything in the post a reader takes as prose."""
+    return " ".join([embed["title"], embed["description"],
+                     embed["footer"]["text"]])
 
 
 def main():
@@ -228,7 +270,8 @@ def main():
     print("\nEVALUATE ALERTS AT THE PEAK, NOT THE DECAYED READING")
     # Mutation: `best = peak_reading(m)` -> use ratio_for at m["hour"].
     state = {"date": "never", "alerted": {}}
-    alerts = vs.evaluate({"ABTC": metrics(s, 12, close=12.0, prev=10.0)}, state)
+    alerts = vs.evaluate({"ABTC": metrics(s, 12, close=12.0, prev=10.0)}, state,
+                         TUE)
     check("ONE ALERT, AT THE PEAK TIER", len(alerts) == 1
           and alerts[0]["tier"] == 3.0,
           f"got {[(a['tier'], round(a['ratio'], 2)) for a in alerts]}")
@@ -239,7 +282,8 @@ def main():
           f"got {alerts[0]['volume']:,.0f}")
 
     # Mutation: delete the `state["alerted"].get(symbol, 0) >= tier` guard.
-    again = vs.evaluate({"ABTC": metrics(s, 12, close=12.0, prev=10.0)}, state)
+    again = vs.evaluate({"ABTC": metrics(s, 12, close=12.0, prev=10.0)}, state,
+                         TUE)
     check("a second run at the same peak posts nothing", again == [],
           f"got {len(again)} alert(s)")
 
@@ -272,26 +316,149 @@ def main():
           "peak read at" not in embed2["footer"]["text"])
 
     print("\nWHAT A RUN SAVES")
-    quiet = vs.session_series({9: 40_000.0, 10: 30_000.0}, FLAT, FULL, 12)
+    quiet = {TUE: {9: 40_000.0, 10: 30_000.0}}
+    busy = {TUE: BURST}
+    fired = {"date": "2026-12-22", "alerted": {"ABTC": 3.0}}
     # Mutation: `if DRY_RUN:` in the quiet branch -> `if False:`. This is the
     # bug: the workflow commits the file, so a dry run published the reset.
-    check("A QUIET DRY RUN SAVES NOTHING",
-          run_main(quiet, dry=True) == (YESTERDAY, 0))
+    state, posts, _log, _stop = run_main(quiet, dry=True)
+    check("A QUIET DRY RUN SAVES NOTHING", (state, posts) == (FRIDAY, []))
     # Mutation: the same line -> `if True:`.
-    state, posts = run_main(quiet, dry=False)
-    check("a quiet live run saves the new day's reset",
-          state["date"] != YESTERDAY["date"] and state["alerted"] == {}
-          and posts == 0, f"got {state}")
+    state, posts, _log, _stop = run_main(quiet)
+    check("a quiet live run saves the new session's reset",
+          state == {"date": "2026-12-22", "alerted": {}} and posts == [],
+          f"got {state}")
     # Mutation: the alert branch's `if DRY_RUN:` -> `if False:`.
-    check("a dry run with an alert neither saves nor posts",
-          run_main(s, dry=True) == (YESTERDAY, 0))
+    state, posts, _log, _stop = run_main({MON: BURST, TUE: BURST}, dry=True)
+    check("a dry run with alerts on two sessions neither saves nor posts",
+          (state, posts) == (FRIDAY, []))
     # Mutation: delete save_state(state) after a successful post.
-    state, posts = run_main(s, dry=False)
+    state, posts, _log, _stop = run_main(busy)
     check("a live run with an alert posts and saves its tier",
-          state["alerted"] == {"ABTC": 3.0} and posts == 1, f"got {state}")
-    # Mutation: `if post(embed):` -> `if post(embed) or True:`.
-    check("a failed post saves nothing, so the next run retries",
-          run_main(s, dry=False, delivered=False) == (YESTERDAY, 1))
+          state == fired and len(posts) == 1, f"got {state}")
+    # Mutation: `if not post(embed):` -> `if not post(embed) and False:`.
+    state, posts, _log, stop = run_main(busy, delivered=(False,))
+    check("a failed post saves nothing and exits, so the next run retries",
+          state == FRIDAY and len(posts) == 1 and stop is not None,
+          f"got {state}, exit {stop}")
+
+    print("\nA RUN AFTER MIDNIGHT EVALUATES THE SESSION THAT CLOSED")
+    # Mutation: sessions_to_evaluate returns [datetime.now(EASTERN).date()].
+    state, posts, log, _stop = run_main({MON: BURST}, now=MIDNIGHT)
+    check("the finished session is alerted and recorded under its own date",
+          len(posts) == 1
+          and state == {"date": "2026-12-21", "alerted": {"ABTC": 3.0}},
+          f"{len(posts)} post(s), {state}")
+    said = words(posts[0]) if posts else ""
+    # Mutation: `finished = False` in build_embed.
+    check("THE POST NAMES ITS SESSION in the title and the footer",
+          said.count("Mon 21 Dec 2026") == 3, said)
+    check("and claims no reading taken now",
+          posts and "not now" not in said and "% through" not in said
+          and "00:47" not in said and "timestamp" not in posts[0], said)
+    check("its recovered row says which hour that day",
+          "10:00 ET that day" in said, said)
+    block = posts[0]["fields"][0]["value"].split("\n") if posts else ["x" * 99]
+    check("its rows are at or under 28 characters",
+          all(len(r) <= 28 for r in block), f"{[len(r) for r in block]}")
+    # Mutation: `if finished and ratio ==` -> `if False and ratio ==`.
+    # The strongest hour is the session's last, so nothing is recovered.
+    _state, posts, _log, _stop = run_main(
+        {MON: {9: 40_000.0, 10: 30_000.0, 11: 30_000.0, 12: 400_000.0}},
+        now=MIDNIGHT)
+    check("a peak that is the whole-session reading is not marked",
+          len(posts) == 1 and "*" not in posts[0]["fields"][0]["value"]
+          and "peak" not in posts[0]["footer"]["text"])
+
+    print("\nA FINISHED SESSION IS READ WHOLE, AGAINST ITS OWN PAST")
+    rows = {"ABTC": alpaca(with_history({MON: BURST, TUE: BURST}),
+                           {HISTORY[-1]: 10.0, MON: 12.0, TUE: 99.0})}
+    with contextlib.redirect_stdout(io.StringIO()):
+        built, _ex = vs.build_metrics(rows, MON, MIDNIGHT)
+    m = built.get("ABTC", {})
+    # Mutation: `END_OF_DAY if finished else now.hour` -> `now.hour`.
+    check("every hour is read, not the hours up to the clock",
+          (m.get("series") or [(0, 0)])[-1][:2] == (23, sum(BURST.values())),
+          f"got {(m.get('series') or [None])[-1]}")
+    # Mutation: `if d < session)` -> `if d != session)`.
+    check("the baseline is only the sessions before it",
+          m.get("base") == 130_000.0 and m.get("sessions") == 12,
+          f"base {m.get('base')}, {m.get('sessions')} sessions")
+    check("the close and previous close are its own",
+          (m.get("prev_close"), m.get("close")) == (10.0, 12.0),
+          f"got {m.get('prev_close')}, {m.get('close')}")
+
+    print("\nA PART-WATCHED SESSION IS FINISHED OFF, THEN TODAY")
+    both = {MON: BURST, TUE: BURST}
+    partial = {"date": "2026-12-21", "alerted": {"ABTC": 1.5}}
+    # Mutation: `MAX_SESSIONS = 2` -> `= 1`.
+    state, posts, _log, _stop = run_main(both, state=partial)
+    check("one post per session, the older first",
+          len(posts) == 2 and "Mon 21 Dec" in posts[0]["title"]
+          and posts[1]["title"] == "Unusual volume",
+          f"{[p['title'] for p in posts]}")
+    check("and the state ends on today", state == fired, f"got {state}")
+    # Mutation: `if state.get("date") != session.isoformat():` -> `if True:`.
+    _state, posts, _log, _stop = run_main(
+        both, state={"date": "2026-12-21", "alerted": {"ABTC": 3.0}})
+    check("TIERS ALREADY ALERTED FOR THE OLDER SESSION STAY QUIET, and do not "
+          "carry into today",
+          [p["title"] for p in posts] == ["Unusual volume"],
+          f"{[p['title'] for p in posts]}")
+    # Mutation: delete save_state(state) after a successful post.
+    state, posts, _log, stop = run_main(both, state=partial,
+                                        delivered=(True, False))
+    check("SECOND POST FAILS: the first session's tiers are saved, not today's",
+          state == {"date": "2026-12-21", "alerted": {"ABTC": 3.0}}
+          and len(posts) == 2 and stop is not None, f"got {state}")
+    # Mutation: the failed-post `sys.exit(` -> `return bool(`.
+    state, posts, _log, stop = run_main(both, state=partial,
+                                        delivered=(False, True))
+    check("FIRST POST FAILS: today is not saved over the session still owed",
+          state == partial and len(posts) == 1 and stop is not None,
+          f"got {state}, {len(posts)} post(s)")
+
+    print("\nWHICH SESSIONS")
+    # Mutation: `return seen[-1:]` -> `return seen[-2:]`.
+    for blank in ({"date": "", "alerted": {}}, {"date": "never", "alerted": {}}):
+        _state, posts, _log, _stop = run_main(both, state=blank)
+        check(f"date {blank['date']!r} evaluates only the newest session",
+              [p["title"] for p in posts] == ["Unusual volume"],
+              f"{[p['title'] for p in posts]}")
+    # Mutation: `if d >= last]` -> `if True]`.
+    ahead = {"date": "2026-12-22", "alerted": {"ABTC": 1.5}}
+    state, posts, log, stop = run_main({MON: BURST}, now=MIDNIGHT, state=ahead)
+    check("THE DATE NEVER MOVES BACKWARDS", state == ahead and posts == [],
+          f"got {state}, {len(posts)} post(s)")
+    # Mutation: `if not evaluated:` -> `if False:`.
+    check("and that run says nothing was evaluated, not that nothing fired",
+          "Nothing evaluated" in log and "Nothing above threshold" not in log
+          and stop is None)
+    # Mutation: `for d in due[:-MAX_SESSIONS]:` -> `for d in []:`.
+    _state, _posts, log, _stop = run_main(both)
+    check("a session too old to evaluate is named in the log",
+          "Fri 18 Dec 2026: older than" in log)
+
+    print("\nTHE BAR FETCH")
+    page = {"bars": {"ABTC": alpaca(with_history(busy))}}
+    more = dict(page, next_page_token="t")
+    # Mutation: the bar fetch's `sys.exit(...)` -> `break`.
+    state, posts, log, stop = run_main(busy, pages=[more, None])
+    check("A PAGE FAILING PARTWAY FAILS THE PASS, posting and saving nothing",
+          stop is not None and "page 2" in stop
+          and (state, posts) == (FRIDAY, []), f"exit {stop}, {state}")
+    check("and does not blame the page limit", "WARNING" not in log)
+    limit, vs.MAX_PAGES = vs.MAX_PAGES, 2
+    try:
+        # Mutation: `if token:` after the loop -> `if pages >= MAX_PAGES:`.
+        _state, _posts, log, _stop = run_main(busy, pages=[more, page])
+        check("a last page landing exactly on the limit does not warn",
+              "WARNING" not in log)
+        # Mutation: the same line -> `if False:`.
+        _state, _posts, log, _stop = run_main(busy, pages=[more, more])
+        check("more data past the limit does", "2-page limit" in log)
+    finally:
+        vs.MAX_PAGES = limit
 
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")

@@ -50,10 +50,44 @@ component measures happens inside it.
 ## Alert tiers
 
 `1.5x`, `3x`, `5x`, `10x` of the 30-day average. A ticker alerts **once per
-tier per day**, so something running hot escalates as it climbs rather than
+tier per session**, so something running hot escalates as it climbs rather than
 spamming every 15 minutes or going quiet after the first alert.
-`spike_state.json` records the highest tier reached per ticker and resets on a
-new Eastern date.
+`spike_state.json` records the last session evaluated and the highest tier
+reached per ticker in it, and resets when a newer session is evaluated.
+
+## Which session a run evaluates
+
+**The sessions that exist in the bars, not the calendar date.** Each run
+evaluates, oldest first, the last two sessions at most that are dated on or
+after `state["date"]`:
+
+| The run lands | It evaluates |
+|---|---|
+| once a new session has opened | the previous one if the state is still on it, then today |
+| after midnight ET, before the first bar | the session that just closed |
+| with no readable date in the state file | the newest session only |
+
+Until 2026-12-22 it evaluated the current Eastern date and nothing else.
+GitHub had begun delivering the last fire of the day after midnight ET, so
+those runs looked at a day with no bars, logged "Nothing above threshold" and
+finished green. **Six of the fifteen weekdays from 1 to 21 December were never
+evaluated**, 11 December among them, when the recap showed SLNH at 24.3x.
+
+- **The previous session is finished off first.** It may have been only
+  part-watched. Its recorded tiers still suppress repeats, so evaluating it
+  again posts only what is new.
+- **A finished session is read whole**: every hour, against the sessions before
+  it, with its own close and previous close.
+- **One post per session.** A post about a finished session carries its date in
+  the title, the description and the footer, and prints no read time and no
+  percentage through the day.
+- **State is saved after each successful post.** A failed post ends the run,
+  because saving a later session would leave the failed one behind
+  `state["date"]`. The workflow persists the file even when the run fails, or
+  the session that did post would be posted again on the next pass.
+- **"Nothing evaluated" is not "Nothing above threshold".** The first means no
+  ticker had a usable session, the second that they were measured and quiet.
+- A session older than the last two is not evaluated, and the log names it.
 
 ## Why IEX data is valid here but not in the recap
 
@@ -136,7 +170,9 @@ At time of writing BGDE and DRK are excluded by the first floor.
 - **Pagination.** `MAX_PAGES` guards the bar fetch. If it is ever hit with data
   still pending, the log warns explicitly — a truncated baseline understates
   the average and overstates every ratio, which otherwise looks like normal
-  output. Observed requirement is 8 pages; the cap is 40.
+  output. Observed requirement is 8 pages; the cap is 40. The warning means
+  the cap and nothing else: a page that **fails** ends the run with an error,
+  and nothing is alerted or saved from the pages before it.
 - **Thresholds are untested against a real event.** Tune after observing a
   genuine earnings or news day rather than in advance.
 
@@ -145,10 +181,11 @@ At time of writing BGDE and DRK are excluded by the first floor.
 **A run after the close is the most complete reading of the day, not a
 degraded one.** It matters after a missed evening, so it is written down.
 
-`today` is an **Eastern** date and the IEX day ends at 15:59, so any run from
-16:00 onward sums a complete session against complete baselines — and from
-10:00 the two sides are normalised to the same elapsed fraction, which at the
-close is all of it. The footer says `the complete 09:00-16:00 IEX day`.
+The IEX day ends at 15:59 ET, so any run from 16:00 onward sums a complete
+session against complete baselines. From 10:00 the two sides are normalised to
+the same elapsed fraction, which at the close is all of it. The footer says
+`the complete 09:00-16:00 IEX day`, or `complete session of` the date once
+midnight ET has passed.
 
 So after an outage, **dispatch it rather than writing the day off.**
 
@@ -208,7 +245,8 @@ without moving the current reading.
 **A recovered row is marked `*` and the footer says which hour it was read at.**
 The row was 27 characters against a 28 ceiling, so the marker fits without a
 column going. The ratio on a marked row is a fact about that earlier hour; the
-close and the percent move on the same row are facts about now.
+close and the percent move on the same row are facts about now, or about that
+session's close when the post is for a finished session.
 
 ## The gate, and why it is not just a floor
 

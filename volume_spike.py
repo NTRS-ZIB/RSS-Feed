@@ -117,6 +117,13 @@ LOOKBACK_DAYS = 50
 # means the baseline is truncated, which the log now says explicitly.
 MAX_PAGES = 40
 
+# Sessions one run will evaluate. Two, so a session that was only part-watched
+# is finished off after the next one has opened. See sessions_to_evaluate().
+MAX_SESSIONS = 2
+
+# The hour a finished session is read at: past every bar it can hold.
+END_OF_DAY = 23
+
 # ------------------------------------------------------------------ RUNTIME
 
 KEY_ID = os.environ.get("ALPACA_KEY_ID", "").strip()
@@ -186,7 +193,11 @@ def hourly_bars():
             params["page_token"] = token
         data = api("/bars", params)
         if not data:
-            break
+            # The pages in hand are missing whole tickers, or one ticker's
+            # newest bars, and neither shows downstream. Nothing is alerted
+            # or saved from them; the next pass re-reads everything.
+            sys.exit(f"Bar fetch failed on page {pages + 1}; nothing "
+                     f"evaluated, posted or saved.")
         for symbol, rows in (data.get("bars") or {}).items():
             bars[symbol].extend(rows)
         token = data.get("next_page_token")
@@ -269,7 +280,10 @@ def cumulative_through(day_slots, hour):
 
 
 def session_series(today_slots, past_slots, full_base, upto_hour):
-    """[(hour, volume, ratio, basis)] — what each elapsed hour would have read.
+    """[(hour, volume, ratio, basis)] for each elapsed hour of one session.
+
+    "Today" below is the session being evaluated. For a finished one
+    `upto_hour` is END_OF_DAY, so the last entry is the whole session.
 
     THE COMPONENT SAMPLES, AND SINCE 2026-08-26 IT SAMPLES LATE. `ratio_for`
     divides today's cumulative volume by the baseline's cumulative volume
@@ -282,8 +296,8 @@ def session_series(today_slots, past_slots, full_base, upto_hour):
 
     at a later hour h', where S is the baseline's volume through an hour. A
     5.0x at 10:00 ET first looked at by 12:51 ET reads about 3.0x, and a 1.5x
-    disappears under TIERS[0] entirely. Nothing re-evaluated a past hour, and
-    state resets at ET midnight, so those readings were simply never taken.
+    disappears under TIERS[0] entirely. Nothing re-evaluated a past hour, so
+    those readings were simply never taken.
 
     MEASURED: GitHub stopped delivering this workflow's morning fires on
     2026-08-26, and the first look of a session moved from 09:09 ET (19 of 19
@@ -351,31 +365,65 @@ def ratio_for(volume, hour, slot_base, full_base):
     return (volume / full if full else 0), "full-session"
 
 
-def build_metrics(bars):
-    """Per ticker: today's volume, baseline, latest close, previous close.
+def session_label(session):
+    return f"{session:%a %d %b %Y}"
+
+
+def sessions_to_evaluate(bars, state):
+    """The session dates this run should evaluate, oldest first.
+
+    TAKEN FROM THE BARS, NOT FROM THE CLOCK. This used to be the current
+    Eastern date, and once the late cron began landing after midnight ET that
+    was a day with no bars: six of the fifteen weekdays from 1 to 21 December
+    2026 were never evaluated, on green runs reading "Nothing above threshold".
+
+    state["date"] is the last session evaluated, and it may have been only
+    part-watched, so it is evaluated again with its recorded tiers still
+    suppressing repeats. Nothing older is returned, so the date never moves
+    backwards. With no readable date there is nothing to resume from and only
+    the newest session is returned.
+    """
+    seen = sorted({d for rows in bars.values() for d in daily_totals(rows)})
+    try:
+        last = date.fromisoformat(state.get("date") or "")
+    except (TypeError, ValueError):
+        return seen[-1:]
+    due = [d for d in seen if d >= last]
+    for d in due[:-MAX_SESSIONS]:
+        print(f"  {session_label(d)}: older than the last {MAX_SESSIONS} "
+              f"sessions, not evaluated")
+    return due[-MAX_SESSIONS:]
+
+
+def build_metrics(bars, session, now):
+    """Per ticker: the session's volume, baseline, close and previous close.
+
+    A session before `now`'s Eastern date is finished and is read whole; the
+    current one is read through the wall-clock hour. The baseline is only ever
+    the sessions before `session`.
 
     Returns (metrics, excluded) so the caller can distinguish a ticker that is
     missing data from one deliberately filtered out for illiquidity.
     """
-    today = datetime.now(EASTERN).date()
+    finished = session < now.date()
+    hour = END_OF_DAY if finished else now.hour
     out, excluded = {}, {}
     for symbol, rows in bars.items():
         totals = daily_totals(rows)
-        if today not in totals:
-            print(f"  {symbol}: no bars yet today")
+        if session not in totals:
+            print(f"  {symbol}: no bars for this session")
             continue
 
-        history = sorted(d for d in totals if d < today)
+        history = sorted(d for d in totals if d < session)
         past = history[-BASELINE_DAYS:]
         if len(past) < MIN_BASELINE_BARS:
             print(f"  {symbol}: only {len(past)} baseline session(s) — skipping")
             continue
 
-        volume, close = totals[today]
+        volume, close = totals[session]
         base = sum(totals[d][0] for d in past) / len(past)
-        # The per-slot baseline for the hour this fire lands in. Built from
-        # the same bars already in hand; see slot_totals().
-        hour = datetime.now(EASTERN).hour
+        # The per-slot baseline for the hour being read. Built from the same
+        # bars already in hand; see slot_totals().
         slots = slot_totals(rows)
         slot_base = [elapsed_through(slots.get(d, {}), hour) for d in past]
         slot_base = [v for v in slot_base if v > 0]
@@ -393,11 +441,12 @@ def build_metrics(bars):
             "slot_base": slot_base,
             "full_base": full_base,
             "hour": hour,
+            "finished": finished,
             # EVERY ELAPSED HOUR, not just this one. The bars are already here;
             # see session_series for why the hours nobody watched are the ones
             # that matter. The last entry reproduces the reading this component
             # has always taken, so wiring this in moved no published number.
-            "series": session_series(slots.get(today, {}),
+            "series": session_series(slots.get(session, {}),
                                      [slots.get(d, {}) for d in past],
                                      full_base, hour),
             "close": close,
@@ -408,12 +457,12 @@ def build_metrics(bars):
 
 
 def peak_reading(m):
-    """The strongest hour today that clears its own floors, or None.
+    """The strongest hour of the session that clears its own floors, or None.
 
     THE FLOORS ARE APPLIED PER HOUR, against that hour's own volume, and that
     is the part it would be easy to get wrong. `MIN_ALERT_VOLUME` exists
     because "3x of almost nothing is still almost nothing"; testing it against
-    today's FINAL volume would let an afternoon's trading qualify a ratio that
+    the session's FINAL volume would let an afternoon's trading qualify a ratio that
     was measured at 10:00 on a fraction of it. Each entry is a complete
     evaluation as of its own hour or it is not evidence about that hour.
 
@@ -439,23 +488,29 @@ def tier_for(ratio):
     return max(crossed) if crossed else None
 
 
-def evaluate(metrics, state):
-    """Return alerts worth posting, updating state as it goes."""
-    today = datetime.now(EASTERN).date().isoformat()
-    if state.get("date") != today:
-        state["date"] = today
+def evaluate(metrics, state, session):
+    """Return one session's alerts, updating state as it goes.
+
+    The caller must save `state` only once the alerts have been posted.
+    """
+    if state.get("date") != session.isoformat():
+        state["date"] = session.isoformat()
         state["alerted"] = {}
 
     alerts = []
     for symbol, m in metrics.items():
         # THE SESSION'S PEAK, NOT THIS INSTANT'S READING. The floors are
         # applied inside, per hour, so each candidate is a complete evaluation
-        # as of its own hour. `peak_reading` returns None when nothing today
+        # as of its own hour. `peak_reading` returns None when nothing that day
         # cleared them, which is the same answer the old volume checks gave.
         best = peak_reading(m)
         if best is None:
             continue
         peak_hour, volume, ratio, basis = best
+        # On a finished session, a peak equal to the whole-session reading IS
+        # that reading, whichever hour's bar happened to be the last.
+        if m.get("finished") and ratio == m["series"][-1][2]:
+            peak_hour = m["hour"]
         m["basis"] = basis
         m["ratio"] = ratio
         m["peak_hour"] = peak_hour
@@ -463,7 +518,7 @@ def evaluate(metrics, state):
         if tier is None:
             continue
         if state["alerted"].get(symbol, 0) >= tier:
-            continue          # already alerted at this level or higher today
+            continue          # already alerted at this level or higher
 
         state["alerted"][symbol] = tier
         prev = m.get("prev_close")
@@ -477,7 +532,8 @@ def evaluate(metrics, state):
             # The hour the peak was read at, against the hour this run is
             # reading. When they differ the row is a recovered reading rather
             # than a live one, and build_embed says so: the ratio is a fact
-            # about `peak_hour`, while close and pct are facts about now.
+            # about `peak_hour`, while close and pct are facts about now, or
+            # about the close when the session is finished.
             "peak_hour": peak_hour,
             "read_hour": m["hour"],
             "close": close,
@@ -534,7 +590,10 @@ def session_position(now=None):
     return now.strftime("%H:%M"), max(0.0, min(1.0, elapsed / span))
 
 
-def build_embed(alerts):
+def build_embed(alerts, session=None, now=None):
+    """One session's post. No `session` means the current one."""
+    now = now or datetime.now(EASTERN)
+    finished = session is not None and session < now.date()
     # Kept under ~28 chars: Discord mobile wraps code blocks past that.
     # The IEX share count is deliberately omitted — it is a fraction of
     # consolidated volume and would invite misreading. The ratio is the signal.
@@ -552,7 +611,7 @@ def build_embed(alerts):
         mark = "*" if a.get("peak_hour") != a.get("read_hour") else " "
         lines.append(f"{a['symbol']:<5}{a['ratio']:>5.1f}x{mark}"
                      f"{a['close']:>8.2f}{move:>8}")
-    clock, pct = session_position()
+    clock, pct = session_position(now)
     bases = {a.get("basis", "full-session") for a in alerts}
     basis_note = ("same-hour averages" if bases == {"normalised"}
                   else "full-session averages" if bases == {"full-session"}
@@ -584,10 +643,26 @@ def build_embed(alerts):
         recovered = (f" · * peak read at {early[0]:02d}:00-{early[-1]:02d}:00 "
                      f"ET, not now")
 
-    return {
-        "title": "Unusual volume",
+    title, lead = "Unusual volume", ""
+    read = f"read {clock} ET, {elapsed}"
+    if finished:
+        # NOTHING HERE IS ABOUT NOW. The clock and the live percentage belong
+        # to a different day from the figures, so neither is printed.
+        label = session_label(session)
+        title = f"Unusual volume, {label}"
+        lead = f"**The finished session of {label}, not a live reading.** "
+        read = f"complete session of {label}"
+        if early:
+            hours = f"{early[0]:02d}:00"
+            if len(early) > 1:
+                hours += f"-{early[-1]:02d}:00"
+            recovered = (f" · * peak read at {hours} ET that day, "
+                         f"lower by the close")
+
+    embed = {
+        "title": title,
         "description": (
-            "Session volume vs each ticker's own 30-day average, "
+            f"{lead}Session volume vs each ticker's own 30-day average, "
             "including extended hours. Ratio is the signal — IEX share "
             "counts are far below consolidated volume."
         ),
@@ -602,10 +677,14 @@ def build_embed(alerts):
         # the full-session one compares it against their totals and therefore
         # understates. Before 10:00 ET, and wherever the slot baseline is too
         # thin, the second is used — see ratio_for().
-        "footer": {"text": f"Alpaca IEX feed · read {clock} ET, {elapsed}, "
+        "footer": {"text": f"Alpaca IEX feed · {read}, "
                            f"against {basis_note}{recovered}"},
-        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+    # Discord prints this beside the footer, where it would read as the time
+    # of a finished session's figures.
+    if not finished:
+        embed["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return embed
 
 
 def post(embed):
@@ -633,17 +712,44 @@ def main():
     if not bars:
         sys.exit("No bar data returned.")
 
-    metrics, excluded = build_metrics(bars)
-    print(f"  {len(metrics)} ticker(s) with today's volume and a baseline")
-
+    # One clock for the whole run, so a pass that straddles midnight ET cannot
+    # evaluate a session as live and post it as finished.
+    now = datetime.now(EASTERN)
     state = load_state()
-    alerts = evaluate(metrics, state)
+    evaluated = 0
+    for session in sessions_to_evaluate(bars, state):
+        evaluated += run_session(bars, session, now, state)
+    if not evaluated:
+        # NOT "Nothing above threshold", which is a measurement. This is the
+        # absence of one, and the two shared a line while whole sessions were
+        # being missed.
+        print(f"\nNothing evaluated: no ticker has a usable session on or "
+              f"after {state.get('date') or 'any date'}. State not saved.")
+
+
+def run_session(bars, session, now, state):
+    """Evaluate, post and save one session. False if it had no metrics.
+
+    SAVES AFTER ITS OWN POST, so when a second session's post fails the first
+    one's tiers are already on disk and its own are not. A failed post exits
+    rather than moving on: saving a later session would put this one behind
+    state["date"], where it is never looked at again.
+    """
+    finished = session < now.date()
+    print(f"\nSession {session_label(session)}"
+          f"{' (finished)' if finished else ''}:")
+    metrics, excluded = build_metrics(bars, session, now)
+    print(f"  {len(metrics)} ticker(s) with volume and a baseline")
+    if not metrics:
+        return False
+
+    alerts = evaluate(metrics, state, session)
 
     # Always show the full picture in the log, not just what alerted.
     # PEAK, not current, since the backfill landed. evaluate() writes the
     # session's strongest qualifying reading back onto each metric, so a
     # heading saying "current" would have described the wrong number.
-    print("\nPeak ratio today (IEX day, 09:00-15:59 ET):")
+    print("\nPeak ratio (IEX day, 09:00-15:59 ET):")
     firing = {a["symbol"] for a in alerts}
     for symbol in TICKERS:
         m = metrics.get(symbol)
@@ -668,7 +774,7 @@ def main():
         # a reader no way to tell them apart.
         ratio = m.get("ratio")
         if ratio is None:
-            # No hour today cleared the volume floors, so there is no peak to
+            # No hour that day cleared the volume floors, so there is no peak to
             # report. Labelled rather than quietly shown as though it were one.
             ratio = m["volume"] / m["base"]
             detail = "full-session, no hour above the alert floors"
@@ -682,28 +788,29 @@ def main():
 
     if not alerts:
         print("\nNothing above threshold.")
-        # evaluate() resets the state on a new ET date, so a quiet run has
+        # evaluate() resets the state on a new session, so a quiet run has
         # something to save too, and the workflow commits whatever is on disk.
         # Until 2026-12-22 a dry run saved here and committed that reset.
         if DRY_RUN:
             print("Dry run — state not saved.")
         else:
             save_state(state)
-        return
+        return True
 
-    embed = build_embed(alerts)
+    embed = build_embed(alerts, session, now)
     print(f"\n{len(alerts)} alert(s):")
     print(embed["fields"][0]["value"])
 
     if DRY_RUN:
         print("Dry run — state not saved, nothing posted.")
-        return
+        return True
 
-    if post(embed):
-        save_state(state)
-        print(f"Posted {len(alerts)} alert(s).")
-    else:
-        sys.exit("Post failed; state not saved so it retries next run.")
+    if not post(embed):
+        sys.exit(f"Post for {session_label(session)} failed; its tiers were "
+                 f"not saved, so it retries next run.")
+    save_state(state)
+    print(f"Posted {len(alerts)} alert(s).")
+    return True
 
 
 if __name__ == "__main__":
