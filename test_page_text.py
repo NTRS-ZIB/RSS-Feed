@@ -7,7 +7,9 @@ strings with whitespace can manufacture a date that appears in neither.
 """
 
 import sys
+from datetime import date
 
+import earnings_dates as ed
 import page_text as pt
 
 PASS, FAIL = "PASS", "FAIL"
@@ -209,6 +211,38 @@ def main():
           "should be recovered" in pt.extract_text(
               '<p>visible</p><script id="x" type="application/json">'
               '["should be recovered"]</script>'))
+
+    print("\nHTML ENTITIES")
+    # Mutation: `unescape(TAG.sub(" ", stripped))` -> `TAG.sub(" ", stripped)`.
+    check("a date spelled with a non-breaking space is read",
+          pt.extract_text("<p>on November&nbsp;12, 2026</p>")
+          == "on November 12, 2026")
+    release = ("<p>Results on November&nbsp;12, 2026.</p>"
+               "<p>Replay until November 26, 2026.</p>")
+    check("A REPLAY DATE IS NOT TAKEN FOR THE REPORTING DATE",
+          ed.date_from_body(pt.extract_text(release), date(2026, 11, 2),
+                            date(2026, 11, 2)) == (None, "several"),
+          "undecoded, the replay date is the only one found and is stored")
+    # Mutation: `TAG.sub(" ", stripped)` and `unescape(` swapped, so tags are
+    # removed from decoded text.
+    check("an escaped bracket is text, not a tag",
+          pt.extract_text("<p>EPS &lt; $1 on May 5, 2026 and &gt; $0</p>")
+          == "EPS < $1 on May 5, 2026 and > $0")
+    # Mutation: `unescape(` -> `unescape(unescape(` on the visible half, with
+    # its closing bracket.
+    check("decoding happens once",
+          pt.extract_text("<p>May&amp;nbsp;5, 2026</p>") == "May&nbsp;5, 2026",
+          "the page shows those characters, so it shows no date")
+    # Mutation: `unescape(s).split()` -> `s.split()`.
+    check("a payload string is decoded too, before the whitespace gate",
+          pt.extract_text('<script type="application/json">'
+                          '["November&nbsp;12,&nbsp;2026"]</script>')
+          == "November 12, 2026")
+    # Mutation: PAYLOAD_SEP -> `" "`.
+    check("entities cannot join two payload strings into a date",
+          ed.DATE_RE.search(pt.extract_text(
+              '<script type="application/json">'
+              '["grew in August&nbsp;", "&nbsp;4, 2026 was"]</script>')) is None)
 
     print("\nFALSY INPUT")
     # Unreachable from announcement_body, since bytes.decode always returns a

@@ -62,7 +62,57 @@ def feed_item(ticker, raw, published, title="T"):
         "is_edgar": False}])[0]
 
 
-def full_run(state, ir_items, post_ok=True):
+GLXY_CARD = """<li class="post-list2__item grid__item {cls} newsroom">
+  <a class="card2__link" href="{href}"><figure></figure>
+  <p class="card2__eyebrow">{when}</p><h3 class="card2__title">{title}</h3></a>
+  </li>"""
+
+
+def galaxy_items(cards, feed=()):
+    """collect_ir() over a stubbed newsroom page and GLXY feed.
+
+    `cards` is (class, href, published, title); an empty `feed` is a refusal.
+    """
+    page = "".join(GLXY_CARD.format(
+        cls=c, href=h, title=t,
+        when=time.strftime("%B %d, %Y", time.gmtime(p)))
+        for c, h, p, t in cards)
+    none = lambda: []
+    stubs = {
+        "requests": types.SimpleNamespace(
+            RequestException=pm.requests.RequestException,
+            get=lambda *a, **k: types.SimpleNamespace(status_code=200,
+                                                      text=page)),
+        "scrape_hut8": none, "read_dgxx": none, "read_abtc": none,
+        "IR_FEEDS": {"GLXY": "https://investor.galaxy.com/f"},
+        "parse_feed": lambda url: (pm.FeedRead(list(feed), 200) if feed
+                                   else pm.FeedRead([], 403)),
+    }
+    saved = {k: getattr(pm, k) for k in stubs}
+    try:
+        for k, v in stubs.items():
+            setattr(pm, k, v)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return pm.collect_ir()[0]
+    finally:
+        for k, v in saved.items():
+            setattr(pm, k, v)
+
+
+def edgar_items(filings):
+    """collect_all() over {ticker: [index row]}, with no request made."""
+    saved = pm.company_filings
+    by_cik = {str(n): rows for n, rows in enumerate(filings.values(), 1)}
+    pm.company_filings = by_cik.get
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return pm.collect_all({t: (str(n), t) for n, t in
+                                   enumerate(filings, 1)})
+    finally:
+        pm.company_filings = saved
+
+
+def full_run(state, ir_items, post_ok=True, edgar=([], [])):
     """pm.main() with every fetch, post and second file stubbed.
 
     Returns (titles posted, the state it saved). requests is replaced with
@@ -86,10 +136,11 @@ def full_run(state, ir_items, post_ok=True):
         path.write_text(json.dumps(state))
         stubs = {
             "STATE_FILE": path, "DRY_RUN": False,
-            "WEBHOOK_URL": "stub", "INSIDER_WEBHOOK_URL": "",
+            "WEBHOOK_URL": "stub",
+            "INSIDER_WEBHOOK_URL": "stub" if edgar[1] else "",
             "OPS_WEBHOOK_URL": "", "SEC_USER_AGENT": "stub",
             "requests": NoNetwork(), "post": fake_post,
-            "collect_all": lambda resolved: ([], []),
+            "collect_all": lambda resolved: (list(edgar[0]), list(edgar[1])),
             "collect_ir": lambda: (ir_items, {}),
             "record_disclosed_dates": lambda items, uids: None,
         }
@@ -374,12 +425,26 @@ def main():
           "a branch real data has never reached; do not simplify it away")
 
     print("\nFORM LABELS AND TITLES")
-    # No two FORM_LABELS keys currently form a prefix pair, so form_label's
-    # longest-first sort is real code no live data exercises. Do not fake a
-    # test for it by inventing a key; check what is actually true.
+    # "NT " and "NT 10-K" are the one prefix pair among the keys.
+    # Mutation: `key=len, reverse=True` -> `key=len`.
     check("a late-notice form gets its specific label",
-          pm.form_label("NT 10-K") != "",
-          "NT is not itself a label key, so this must not fall through")
+          "annual report" in pm.form_label("NT 10-K"), pm.form_label("NT 10-K"))
+    # Mutation: delete the `"NT ": ` entry.
+    check("a foreign filer's late notice says it is one",
+          "LATE FILING NOTICE" in pm.form_label("NT 20-F"))
+    # Mutations: delete each entry in turn.
+    check("both spellings of 13D carry the same label",
+          pm.form_label("SCHEDULE 13D") == pm.form_label("SC 13D") != "")
+    check("both spellings of 13G carry the passive label",
+          pm.form_label("SCHEDULE 13G/A") == pm.form_label("SC 13G/A")
+          == "Passive stake disclosure (>5%) (amended)")
+    check("S-1 is labelled", pm.form_label("S-1/A") != "")
+    check("S-3 is labelled", "Shelf" in pm.form_label("S-3ASR"))
+    # So a form added to FORM_TYPES cannot arrive unlabelled.
+    # Mutation: delete any one FORM_LABELS entry above.
+    check("every tracked form has a label",
+          [f for f in pm.FORM_TYPES if not pm.form_label(f)] == [],
+          str([f for f in pm.FORM_TYPES if not pm.form_label(f)]))
     check("an amendment is labelled as one",
           pm.form_label("10-Q/A").endswith("(amended)"))
     # Was DEF 14A until proxies became tracked. A check that names an
@@ -744,6 +809,49 @@ def main():
           pm.sale_title({"seller": "Jane Roe", "shares": "10",
                          "outstanding": "0"}) == "Proposed sale — Jane Roe: 10 sh")
 
+    # RIOT 0001415889-23-009032, filed 2023-06-01, read off EDGAR on
+    # 2026-12-22 and cut to the elements read here. One sale, two brokers.
+    def notice(*blocks):
+        return ("<edgarSubmission><formData><issuerInfo>"
+                "<nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold>J Roe"
+                "</nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold>"
+                "</issuerInfo>" + "".join(
+                    "<securitiesInformation>"
+                    f"<securitiesClassTitle>{c}</securitiesClassTitle>"
+                    f"<noOfUnitsSold>{n}</noOfUnitsSold>"
+                    f"<aggregateMarketValue>{v}</aggregateMarketValue>"
+                    f"<noOfUnitsOutstanding>{o}</noOfUnitsOutstanding>"
+                    "</securitiesInformation>" for c, n, v, o in blocks)
+                + "</formData></edgarSubmission>")
+
+    def titled(*blocks):
+        return pm.sale_title(pm.parse_144(notice(*blocks)))
+
+    two = titled(("Common Stock", "258196", "3103515.92", "3333268"),
+                 ("Common Stock", "16500", "199125.8", "3316768"))
+    # Mutation: `if len(blocks) > 1:` -> `if len(blocks) > 9:`.
+    check("A SALE SPLIT ACROSS TWO BROKERS IS ADDED UP",
+          "274,696 sh" in two and "$3.30M" in two, two)
+    check("and the title says it was filed in blocks", "in 2 blocks" in two)
+    # Mutation: `if len(stated) == 1 else None` -> `if stated else None`.
+    check("two different share counts give no percentage",
+          "%" not in two, two)
+    same = titled(("Common", "100", "10", "1000"), ("Common", "300", "30", "1000"))
+    # Mutation: `out["outstanding"] = stated.pop()[1] if` -> `None if`.
+    check("one shared count still gives the percentage of the total",
+          "40.000% of shares out" in same, same)
+    # Mutation: `r.get("securitiesClassTitle"), ` -> ``.
+    classes = titled(("Class A", "100", "10", "1000"),
+                     ("Class B", "300", "30", "1000"))
+    check("two share classes give no percentage", "%" not in classes, classes)
+    # Mutation: `None if None in numbers else sum(numbers)`
+    #        -> `sum(x or 0 for x in numbers)`.
+    gap = titled(("Common", "100", "10", "1000"), ("Common", "", "30", "1000"))
+    check("a block with no share count leaves the total out",
+          " sh" not in gap and "$40" in gap and "2 blocks" in gap, gap)
+    # Mutation: `if len(blocks) > 1:` -> `if blocks:`.
+    check("a single block says nothing about blocks", "block" not in line, line)
+
     print("\nPROXY: A PROPOSAL TO RAISE THE SHARE CEILING")
     # The strings below are REAL, from the proxies named, via
     # probe_proxy_shares.py run 31730368424. Invented proposal text would
@@ -1075,6 +1183,146 @@ def main():
         post_ok=False)
     check("a failed post is un-marked under its company key",
           "VIP:9700" not in state["seen"], "so the next run retries it")
+
+    print("\nGALAXY RELEASES LINKED FROM ITS NEWSROOM")
+    ir = "https://investor.galaxy.com/news-releases/detail/"
+    www = ("newsroom-announcements", "/newsroom/a", now - 60 * day, "An old one")
+    own = ("newsroom-media", ir + "helios?utm=x", now - day, "Helios &amp; ERCOT")
+    page = [www, own,
+            ("newsroom-media", "https://www.example.com/x", now - day, "Theirs"),
+            ("newsroom-our-stories", ir + "story", now - day, "A story")]
+    got = galaxy_items(page)
+    # Mutations: `and not ir_card:` -> `:`; `ir_card = ("newsroom-media" in
+    # cls` -> `ir_card = (True`; `== GLXY_IR_HOST)` -> `!= "")`.
+    check("ONLY GALAXY'S OWN HOST IS KEPT FROM THE MEDIA CARDS",
+          sorted(i["title"] for i in got) == ["An old one", "Helios & ERCOT"],
+          str([i["title"] for i in got]))
+    posts, after = full_run(stored([]), got)
+    # Mutation: `now - MAX_AGE_DAYS * 86400` -> `0`.
+    check("the first run posts the recent card and no backlog",
+          posts == ["Helios & ERCOT"], str(posts))
+    check("a second pass posts nothing",
+          full_run(after, galaxy_items(page))[0] == [])
+    old = galaxy_items([www, own[:2] + (now - 9 * day, "Nine days old")])
+    check("a card older than the age floor is recorded and not posted",
+          full_run(stored([]), old)[0] == [])
+    # Mutation: `cards = suppress_cross_host(cards, items, "GLXY IR cards")`
+    #        -> `cards = cards`.
+    both = galaxy_items([("newsroom-announcements", "/newsroom/h", now - day,
+                          "Helios &amp; ERCOT"), own])
+    check("a release with an announcement and a card arrives once",
+          len(both) == 1, str([i["uid"] for i in both]))
+    # Mutation: `return cards` -> `return []` after the parse failure.
+    check("cards survive a page whose announcements vanished",
+          len(galaxy_items([own])) == 1)
+
+    def feed_entry(link=ir + "helios/", title="Helios & ERCOT", when=now - day):
+        return {"id": "9800", "title": title, "link": link,
+                "published_parsed": time.gmtime(when)}
+
+    # Mutation: `scraped = [i for i in scraped if not i.get("ir_card")]`
+    #        -> `scraped = scraped`.
+    healthy = galaxy_items(page, [feed_entry()])
+    check("the cards stand down when the feed answers",
+          sorted(i["uid"] for i in healthy)
+          == ["GLXY:9800", "GLXY:https://www.galaxy.com/newsroom/a"],
+          str([i["uid"] for i in healthy]))
+    # Mutation: the `item.get("twins", ())` test in is_unseen -> `()`.
+    posts, _s = full_run(after, healthy)
+    check("A RETURNING FEED DOES NOT REPOST WHAT A CARD POSTED",
+          posts == [], str(posts))
+    # Card gone from the page and retitled, so only the link can match.
+    # Mutation: `twins = {link_key(item["link"])} if item["link"] else set()`
+    #        -> `twins = set()`.
+    posts, _s = full_run(after, galaxy_items(
+        [www], [feed_entry(title="Retitled")]))
+    check("nor when the card has left the page", posts == [], str(posts))
+    # Other link, same title and week.
+    # Mutation: `twins.add(card["uid"])` -> `pass`.
+    posts, _s = full_run(after, galaxy_items(
+        page, [feed_entry(link="https://investor.galaxy.com/node/9800")]))
+    check("nor when the feed spells the link differently", posts == [],
+          str(posts))
+    # Mutation: `<= CROSS_HOST_DAYS * 86400):` -> `<= 1e12):`.
+    far = galaxy_items(page, [feed_entry(
+        link="https://investor.galaxy.com/node/9800",
+        when=now - 9 * day)])
+    check("a title shared more than a week apart is not a twin",
+          all(own[1].split("?")[0] not in t for i in far for t in i["twins"]),
+          str([i["twins"] for i in far]))
+    # Posted from the feed, which is then refused again.
+    # Mutation: the twins loop's `if uid not in seen:` -> `if False:`.
+    posts, fed = full_run(stored([]), healthy)
+    check("the feed copy posts when the feed carries it first",
+          posts == ["Helios & ERCOT"], str(posts))
+    posts, _s = full_run(fed, got)
+    check("A NEW REFUSAL DOES NOT REPOST WHAT THE FEED POSTED", posts == [],
+          str(posts))
+    # Mutation: `unmark = lost | {` -> `unmark = lost or {`.
+    _posts, unsent = full_run(stored([]), healthy, post_ok=False)
+    check("a failed feed post is retried despite its twin",
+          full_run(unsent, healthy)[0] == ["Helios & ERCOT"])
+
+    print("\nONE FILING LISTED UNDER TWO COMPANIES")
+    today = time.strftime("%Y-%m-%d", time.gmtime(now))
+
+    def row(form, number, accession="0000950170-25-114068"):
+        return {"form": form, "accession": accession, "filed": today,
+                "accepted": "", "items": "", "description": "",
+                "file_number": number}
+
+    # The two real pairs, with the file numbers EDGAR gives each side.
+    stake = edgar_items({"HUT": [row("SCHEDULE 13D", "")],
+                         "ABTC": [row("SCHEDULE 13D", "005-91050")]})
+    posts, state = full_run(stored([]), [], edgar=stake)
+    # Mutation: `fresh = one_per_filing(fresh)` -> `fresh = fresh`.
+    check("A STAKE FILING UNDER BOTH COMPANIES POSTS ONCE", len(posts) == 1,
+          str(posts))
+    # Mutation: `item.get("subject") and not prior.get("subject")` -> `False`.
+    kept = pm.one_per_filing(stake[0])
+    check("the copy kept is the company it is about",
+          [i["ticker"] for i in kept] == ["ABTC"], str(kept))
+    check("and the filing is recorded, so the other copy cannot follow",
+          full_run(state, [], edgar=stake)[0] == [])
+    # Mutation: the holder-form title suffix -> `if False and`.
+    check("the filer's own copy does not read as a stake in the filer",
+          [i["title"] for i in stake[0]]
+          == ["Activist stake disclosure (>5%), in another company",
+              "Activist stake disclosure (>5%)"],
+          str([i["title"] for i in stake[0]]))
+    # On Section 16 forms EDGAR numbers the filer's side instead.
+    # Mutations: `("3", "4", "5")` -> `()`;
+    # `insider_fresh = one_per_filing(insider_fresh)` -> `... = insider_fresh`.
+    form3 = edgar_items({"HUT": [row("3", "001-39096")],
+                         "ABTC": [row("3", "")]})
+    check("a Form 3 is kept for the issuer, not the holder",
+          [i["ticker"] for i in pm.one_per_filing(form3[1])] == ["ABTC"])
+    posts, _s = full_run(
+        stored([], insider_forms={f: "2026-07-01"
+                                  for f in pm.INSIDER_ALLOWED_FORMS}),
+        [], edgar=form3)
+    check("an insider filing under both companies posts once",
+          len(posts) == 1, str(posts))
+    # ABTC added today: its copy is suppressed, HUT's still posts, as before.
+    # Mutation: move the two one_per_filing() calls above baseline_companies().
+    abtc = pm.EXTRA_CIKS["ABTC"][0].zfill(10)
+    newly = {c: d for c, d in established.items() if c.zfill(10) != abtc}
+    posts, _s = full_run(dict(stored([]), companies=newly), [], edgar=stake)
+    check("A COMPANY ADDED TODAY DOES NOT TAKE THE OTHER'S FILING WITH IT",
+          posts == ["Activist stake disclosure (>5%), in another company"],
+          str(posts))
+
+    # The index field itself has to reach collect_all.
+    # Mutation: `"file_number": file_numbers[i]` -> `"file_number": ""[i:]`.
+    saved = pm.sec_get_json
+    pm.sec_get_json = lambda *a, **k: {"filings": {"recent": {
+        "form": ["8-K"], "accessionNumber": ["1"], "filingDate": [today],
+        "fileNumber": ["001-1"]}}}
+    try:
+        check("company_filings carries the file number",
+              pm.company_filings("1")[0]["file_number"] == "001-1")
+    finally:
+        pm.sec_get_json = saved
 
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")

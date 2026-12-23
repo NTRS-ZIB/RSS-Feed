@@ -388,6 +388,10 @@ its amendments:
 | `SC 13D` + `SCHEDULE 13D` | Activist / >5% stake disclosures. **Both spellings are required** — see below |
 | `NT ` | Late filing notices under Rule 12b-25 — `NT 10-K`, `NT 10-Q`, `NT 20-F`, `NT 40-F`. Rare, high signal |
 
+A 13D/G that a roster company filed about somebody else is listed under the
+filer too, so its title ends `in another company`. EDGAR's file number tells
+the two apart; see `is_subject()`.
+
 Form 4 is deliberately absent; it has its own channel. Note that earnings news
 arrives as an 8-K Item 2.02 press release, typically before the 10-Q, so the
 10-Q gets you the statements rather than the announcement.
@@ -668,6 +672,20 @@ former symbol.
 `MAX_AGE_DAYS`. The busiest seven days since August added about 330, so the
 oldest id is about three weeks old at worst and usually about three months.
 A prefix does not change the count.
+
+### One filing listed under two roster companies posts once
+
+EDGAR lists a filing under every party to it, so one by HUT about ABTC arrives
+from both indexes with the same accession number. `one_per_filing()` keeps one
+copy, for the company the filing is about. EDGAR gives a file number to one
+side only: on a 13D/G or a 144 that is the company concerned, on Forms 3 and 4
+it is the filer. Read on 2026-12-22 across all 22 indexes, where two filings of
+tracked forms are listed twice: a `SCHEDULE 13D` and a Form 3, both HUT about
+ABTC. Both copies share one id, so recording either records both.
+
+It runs **after** the first-run suppression. If the company concerned was added
+that day, its copy is suppressed and the other company's still posts. The other
+order would lose the filing from both.
 
 ### A filter change only ever applies forward
 
@@ -1101,6 +1119,12 @@ quietly, or when a STALE warning turns out to be a false positive:
 gh workflow run "Calibrate staleness"
 ```
 
+It measures every feed and every site reader the monitor uses, and
+`test_calibrate_staleness.py` fails if the monitor gains one it does not. A
+source that did not answer is named as not measured. **If no control answered,
+no multiple reads `OK`**; it reads `?`, because nothing was there to be missed.
+Until 2026-12 that case printed `OK` with `controls missed: none`.
+
 It is read-only, dispatch-only and needs no secrets. It carries the dead
 GlobeNewswire feed as a permanent control in `KNOWN_DEAD` — a detector that
 stops firing on that is broken, and one control is thin, so a second dead source
@@ -1296,27 +1320,40 @@ card sat at byte 93,171 and an `August 07, 2026` card at 99,430 — the older on
 first, because a media block precedes the release list. `rows[0]` was a newest
 item that day by luck.
 
-**Only `/newsroom/<slug>` is collected**, out of four kinds of card:
+**Announcements are collected, and media cards that link to Galaxy's own IR
+host:**
 
 | | kept |
 |---|---|
 | `/newsroom/<slug>` | **yes** — the releases |
 | `/newsroom/videos/<slug>` | no — excluded by the slug pattern, not a list |
 | `/insights/research/<slug>` | no — weekly research briefs, editorial |
-| external wire URLs | no — a `newsroom-media` block linking out to prnewswire |
+| `newsroom-media` card on `investor.galaxy.com` | **yes**, when the IR feed did not answer |
+| `newsroom-media` card on any other host | no, another outlet's article or a wire copy |
 
-**The last one is a real judgement call rather than an obvious exclusion.**
-That block holds at least one item this repo actively wants — *"Galaxy
-Completes ERCOT Interconnection Studies … 830 Megawatts at Helios"* — so
-excluding it is not free. It is excluded because the cards are a
-media-coverage list, `data-newsroom-media-type="Article"`, mixing Galaxy's own
-wire-hosted releases with third-party write-ups about Galaxy, and **nothing in
-the markup separates the two**. Posting another outlet's article as a company
-release is the worse failure, and material items reach EDGAR as 8-Ks anyway.
+**The media block mixes Galaxy's own releases with write-ups about Galaxy, and
+the link's host is what separates them.** Posting another outlet's article as a
+company release is the worse failure, so every other host stays out. Until
+2026-12 the whole block was skipped because the IR feed carries those releases.
+That feed has refused this client since 2026-10-09, so for that time neither
+route delivered them.
 
-So the run logs the skipped count — `7 items (scraped), 10 non-release cards
-skipped` — rather than leaving it implicit. A reader seeing seven items and no
-count would reasonably conclude the page holds seven.
+**The cards are a stand-in for the feed, never a second copy of it.** When the
+feed answers, the cards stand down. Each release has two ids, a number in the
+feed and a link on the card, and `mark_ir_twins()` has both recorded whichever
+one posts. So a feed that returns does not repost what a card posted, and one
+that is refused again does not hand its last week back to the cards. The two
+are matched by link, or by exact title within seven days. That the feed spells
+its links the way the cards do has not been checked against a live feed. If it
+does not, one double post is possible, for a release under a week old whose
+card has already left the page.
+
+**No backlog on the first run.** The cards are new ids for an established
+company, so the first-run rule does not cover them. `MAX_AGE_DAYS` does: a card
+more than seven days old is recorded and not posted.
+
+The run logs how many cards of each kind it skipped, so a short list is not
+read as a short page.
 
 ### Hut 8 is scraped
 
@@ -1493,6 +1530,15 @@ The 144 reports `noOfUnitsOutstanding` in the same filing, so the fraction is
 free, and it is the only figure comparable across a roster whose share counts
 run from 78 million to over a billion. A bare share count invites the reader to
 supply a baseline from intuition.
+
+**A notice can cover several blocks, and the title adds them up.** The whole
+securities section repeats per broker or per class. RIOT
+`0001415889-23-009032`, read on 2026-12-22, sells 258,196 shares through one
+broker and 16,500 through another; the first block alone would have understated
+it. The title gives the totals and `in 2 blocks`. A figure missing from any
+block is left out. The percentage appears only when every block states the same
+class and the same shares outstanding, which that filing does not. It was the
+one such notice among 32 read, four each from eight companies.
 
 **Two things to know before parsing one.** The seller is nested inside
 `issuerInfo`, beside an `issuerName`, and the broker has a field literally

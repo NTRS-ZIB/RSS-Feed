@@ -29,6 +29,7 @@ import requests
 
 import watchlist
 import earnings_dates as ed
+import filing_subject
 import first_run
 import page_text
 # ------------------------------------------------------------------ CONFIG
@@ -86,6 +87,9 @@ HUT_PAGE = "https://www.hut8.com/news-insights/press-releases"
 # and the host roots were all tried on 2026-08-08 — and a newsroom that comes
 # back complete in a plain fetch. Scraped, see scrape_galaxy().
 GLXY_PAGE = "https://www.galaxy.com/newsroom"
+# Where Galaxy's own investor releases live. The newsroom links to them from
+# cards that otherwise point at other publishers, so the host is the test.
+GLXY_IR_HOST = "investor.galaxy.com"
 
 # DGXX publishes no feed anywhere — not on its own domain, and not on either
 # wire it has used. Its newsroom is a Next.js shell backed by a PUBLIC Strapi
@@ -568,9 +572,16 @@ GENERIC_ITEMS = {"9.01"}
 
 # Plain-English names for the other forms, longest prefix wins.
 FORM_LABELS = {
+    "NT ": "LATE FILING NOTICE",
     "NT 10-K": "LATE FILING NOTICE — annual report",
     "NT 10-Q": "LATE FILING NOTICE — quarterly report",
+    # Both spellings, for the reason given in FORM_TYPES.
     "SC 13D": "Activist stake disclosure (>5%)",
+    "SCHEDULE 13D": "Activist stake disclosure (>5%)",
+    "SC 13G": "Passive stake disclosure (>5%)",
+    "SCHEDULE 13G": "Passive stake disclosure (>5%)",
+    "S-1": "Registration statement",
+    "S-3": "Shelf registration",
     "424": "Prospectus supplement — offering",
     "10-Q": "Quarterly report",
     "10-K": "Annual report",
@@ -841,6 +852,7 @@ def company_filings(cik):
     dates = recent.get("filingDate") or []
     items = recent.get("items") or []
     descriptions = recent.get("primaryDocDescription") or []
+    file_numbers = recent.get("fileNumber") or []
     # The time EDGAR took the filing, alongside the date it is credited to.
     # Both are carried because they answer different questions: see the
     # horizon note in collect_all() for why the two are not interchangeable.
@@ -861,6 +873,7 @@ def company_filings(cik):
             "accepted": accepted[i] if i < len(accepted) else "",
             "items": items[i] if i < len(items) else "",
             "description": descriptions[i] if i < len(descriptions) else "",
+            "file_number": file_numbers[i] if i < len(file_numbers) else "",
             "primary": primaries[i] if i < len(primaries) else "",
         })
     return out
@@ -925,6 +938,49 @@ def filed_time(datestr, accepted=None):
         return 0
 
 
+def is_subject(form, file_number):
+    """Whether a filing is about the company whose index it was read from.
+
+    EDGAR lists one filing under every party to it. It gives a file number to
+    one side only, and WHICH side depends on the form. Read on 2026-12-22 from
+    the recent index of all 22 companies: on 13D/G and 144 the company the
+    filing is about has the number, on Forms 3 and 4 the filer has it. The two
+    filings of tracked forms listed under two roster companies, both HUT about
+    ABTC, show one of each:
+
+        0000950170-25-114068  SCHEDULE 13D  ABTC has it, HUT does not
+        0001104659-25-089589  3             HUT has it, ABTC does not
+
+    Only a tie-break between two copies, and a title on 13D/G. A wrong answer
+    here costs a label, never a post.
+    """
+    numbered = filing_subject.on_own_docket(file_number)
+    if form.split("/")[0] in ("3", "4", "5"):
+        return not numbered
+    return numbered
+
+
+def one_per_filing(items):
+    """One copy of each uid, preferring the company the filing is about.
+
+    A filing by one roster company about another arrives once from each index
+    with the same accession number, and both copies pass is_unseen() because
+    neither has been recorded yet.
+
+    RUN IT AFTER THE FIRST-RUN SUPPRESSION, NOT BEFORE. If the company the
+    filing is about was added today, its copy is suppressed and the other
+    company's is not. Choosing first would keep the copy about to be
+    suppressed and lose the filing from both. Both copies share one uid, so
+    recording either records both.
+    """
+    kept = {}
+    for item in items:
+        prior = kept.get(item["uid"])
+        if prior is None or (item.get("subject") and not prior.get("subject")):
+            kept[item["uid"]] = item
+    return list(kept.values())
+
+
 def collect_all(resolved):
     """One submissions request per company; returns (press, insider)."""
     press, insider = [], []
@@ -971,8 +1027,14 @@ def collect_all(resolved):
                 # than the index entry: Form 144 detail, proxy proposals.
                 "cik": cik,
                 "primary": f.get("primary", ""),
+                "subject": is_subject(form, f.get("file_number")),
             }
             title = filing_title(form, f["items"], f["description"])
+            # RIOT's own 13Ds about Bitfarms are listed under RIOT. Without
+            # this the label reads as somebody taking a stake in RIOT.
+            if (form.startswith(filing_subject.HOLDER_FORMS)
+                    and not base["subject"]):
+                title = f"{title}, in another company"
 
             if form in INSIDER_ALLOWED_FORMS:
                 ins += 1
@@ -1279,10 +1341,12 @@ def scrape_galaxy():
     company announcement and one of the most relevant items on the roster,
     sits in the media bucket beside third-party write-ups.
 
-    **That exclusion is only harmless because investor.galaxy.com has its own
-    feed**, found on 2026-08-08, which carries those releases directly. If that
-    feed is ever removed this filter silently stops covering GLXY's material
-    announcements, and nothing here would say so.
+    **So a media card is kept when its link is on investor.galaxy.com**, and
+    skipped on every other host. Until 2026-12 all of them were skipped, on
+    the reasoning that the IR host's own feed carries those releases. That
+    feed has refused this client since 2026-10-09, and nothing here said the
+    exclusion had stopped being harmless. The kept cards carry `ir_card`, and
+    collect_ir() uses them only on a run where the feed did not answer.
 
     Selecting on the class rather than on a `/newsroom/<slug>` path match is
     deliberate — the class survives a change to the slug scheme. **The two are
@@ -1315,7 +1379,7 @@ def scrape_galaxy():
         print(f"  GLXY: HTTP {r.status_code}")
         return []
 
-    items, seen, skipped = [], set(), Counter()
+    items, cards, seen, skipped = [], [], set(), Counter()
     for cls, body in re.findall(
             r'(?is)<li[^>]*class="([^"]*post-list2__item[^"]*)"[^>]*>'
             r'(.*?)</li>', r.text):
@@ -1330,21 +1394,24 @@ def scrape_galaxy():
         title = part("title")
         if not title:
             continue
-        if "newsroom-announcements" not in cls:
+        href = re.search(r'href="([^"]+)"', body)
+        link = urljoin(GLXY_PAGE, href.group(1)) if href else ""
+        ir_card = ("newsroom-media" in cls
+                   and urlparse(link).hostname == GLXY_IR_HOST)
+        if "newsroom-announcements" not in cls and not ir_card:
             kind = next((k for k in ("newsroom-media", "newsroom-our-stories",
                                      "newsroom-video", "research")
                          if k in cls), "other")
             skipped[kind] += 1
             continue
 
-        href = re.search(r'href="([^"]+)"', body)
         if not href:
             skipped["no href"] += 1
             continue
-        link = urljoin(GLXY_PAGE, href.group(1))
-        if link in seen:
+        uid = link_key(link) if ir_card else link
+        if uid in seen:
             continue
-        seen.add(link)
+        seen.add(uid)
 
         # The eyebrow carries an optional category span before the date, so the
         # date is extracted from the text rather than being the whole of it.
@@ -1357,14 +1424,15 @@ def scrape_galaxy():
                 published = timegm(time.strptime(d.group(0), "%B %d, %Y"))
             except ValueError:
                 pass
-        items.append({
-            "uid": link,
+        (cards if ir_card else items).append({
+            "uid": uid,
             "ticker": "GLXY",
             "source": "GLXY \u00b7 IR newsroom",
             "title": html.unescape(title),
             "link": link,
             "published": published,
             "is_edgar": False,
+            "ir_card": ir_card,
         })
 
     if not items:
@@ -1372,12 +1440,19 @@ def scrape_galaxy():
               f"{sum(skipped.values())} other cards. This page lists ~6 "
               f"historical announcements and never empties, so this is the "
               f"markup moving, not a quiet week.")
-        return []
+        return cards
+
+    # A release can have both an announcement and a card. The announcement
+    # wins, as it does over the feed.
+    if cards:
+        cards = suppress_cross_host(cards, items, "GLXY IR cards")
+    items += cards
 
     # Observed, not defensive: see the docstring. An older card really does
     # come first in this page's markup.
     items.sort(key=lambda i: i["published"], reverse=True)
-    print(f"  GLXY: {len(items)} items (scraped); skipped "
+    print(f"  GLXY: {len(items)} items (scraped), {len(cards)} of them on "
+          f"{GLXY_IR_HOST}; skipped "
           + ", ".join(f"{v} {k}" for k, v in sorted(skipped.items())))
     check_staleness("GLXY", [i["published"] for i in items])
     return items
@@ -1684,6 +1759,37 @@ def norm_title(t):
     t = re.sub(r"&[a-z]+;|&#\d+;", " ", (t or "").lower())
     t = re.sub(r"[^a-z0-9 ]+", " ", t)
     return re.sub(r"\s+", " ", _TITLE_STOP.sub(" ", t)).strip()
+
+
+def link_key(link):
+    """A link reduced to host and path, so two copies of it compare equal."""
+    p = urlparse(link or "")
+    return f"https://{(p.hostname or '').lower()}{p.path.rstrip('/')}"
+
+
+def mark_ir_twins(feed_items, cards):
+    """Give each GLXY feed item the uid its newsroom card has, as `twins`.
+
+    THE SAME RELEASE HAS TWO IDS, a number in the feed and a link on the card,
+    and the feed comes and goes. Without this a release posted from its card
+    while the feed was refused would post again when the feed answered, and one
+    posted from the feed again from its card at the next refusal. main()
+    records the twins beside the uid, and is_unseen() looks them up.
+
+    By link always, which needs no card on the page. By exact title within
+    CROSS_HOST_DAYS as well, because that the two links are spelled the same
+    has not been checked against a live feed: it has refused this client since
+    before this was written. Neither drops anything on its own.
+    """
+    for item in feed_items:
+        twins = {link_key(item["link"])} if item["link"] else set()
+        for card in cards:
+            if (norm_title(card["title"]) == norm_title(item["title"])
+                    and card["published"] and item["published"]
+                    and abs(card["published"] - item["published"])
+                    <= CROSS_HOST_DAYS * 86400):
+                twins.add(card["uid"])
+        item["twins"] = sorted(twins)
 
 
 def suppress_cross_host(feed_items, newsroom_items, label):
@@ -2049,7 +2155,14 @@ def collect_ir():
             "is_edgar": False,
         } for entry in entries]
         if label == "GLXY":
-            batch = suppress_cross_host(batch, glxy_newsroom, label)
+            # The feed answered, so it is the source for everything on its
+            # own host and the newsroom's cards for that host stand down.
+            cards = [i for i in glxy_newsroom if i.get("ir_card")]
+            mark_ir_twins(batch, cards)
+            scraped = [i for i in scraped if not i.get("ir_card")]
+            batch = suppress_cross_host(
+                batch, [i for i in glxy_newsroom if not i.get("ir_card")],
+                label)
         items += batch
 
     return key_by_company(items + scraped), feed_ok
@@ -2074,6 +2187,9 @@ def key_by_company(items):
     Without it a rename would change every key at once and repost that
     company's last week, which the bare ids were immune to.
 
+    `twins`, set by mark_ir_twins(), are other ids of the same release and are
+    keyed here too.
+
     An item with no id keeps none, rather than becoming "BKKT:None", which
     would look like a real key shared by every such item.
     """
@@ -2084,6 +2200,7 @@ def key_by_company(items):
             continue
         item["feed_id"] = raw
         item["former_uids"] = [f"{t}:{raw}" for t in alternates.get(ticker, [])]
+        item["twins"] = [f"{ticker}:{t}" for t in item.get("twins", [])]
         item["uid"] = f"{ticker}:{raw}"
     return items
 
@@ -2160,6 +2277,8 @@ def is_unseen(item, seen_uids, accessions, keyed_from=0):
     if not item["uid"] or item["uid"] in seen_uids:
         return False
     if any(u in seen_uids for u in item.get("former_uids", ())):
+        return False
+    if any(u in seen_uids for u in item.get("twins", ())):
         return False
     if (item.get("feed_id") in seen_uids
             and (item.get("published") or 0) < keyed_from):
@@ -2294,8 +2413,41 @@ F144_FIELDS = {
 }
 
 
+def _leaf(node):
+    return node.tag.split("}", 1)[-1]
+
+
+def _sum_blocks(blocks):
+    """The size of a sale filed as several securitiesInformation blocks.
+
+    A NOTICE REPEATS THE WHOLE BLOCK PER BROKER OR PER CLASS. Read off a real
+    one on 2026-12-22, RIOT 0001415889-23-009032: 258,196 shares through one
+    broker and 16,500 through another, so the sale is their sum. The first
+    block alone understated it by 6%.
+
+    A figure missing from any block is left out rather than totalled short.
+    `outstanding` survives only when every block gives the same class and the
+    same number, because a fraction over two different denominators is not a
+    fraction of anything. That filing gives 3,333,268 and 3,316,768.
+    """
+    rows = [{_leaf(n): (n.text or "").strip() for n in b.iter()}
+            for b in blocks]
+    out = {"blocks": len(rows)}
+    for leaf, key in (("noOfUnitsSold", "shares"),
+                      ("aggregateMarketValue", "value")):
+        numbers = [_as_number(r.get(leaf)) for r in rows]
+        out[key] = None if None in numbers else sum(numbers)
+    stated = {(r.get("securitiesClassTitle"), r.get("noOfUnitsOutstanding"))
+              for r in rows}
+    out["outstanding"] = stated.pop()[1] if len(stated) == 1 else None
+    return out
+
+
 def parse_144(xml_text):
     """{seller, relationship, shares, value, outstanding, sale_date} or {}.
+
+    With `blocks` as well, and totals for the figures, when the notice covers
+    more than one block. See _sum_blocks().
 
     Never raises. A 144 that will not parse must still post as a bare filing
     line rather than taking down the run: the fact that an affiliate filed an
@@ -2307,10 +2459,12 @@ def parse_144(xml_text):
         return {}
     out = {}
     for node in root.iter():
-        leaf = node.tag.split("}", 1)[-1]
-        key = F144_FIELDS.get(leaf)
+        key = F144_FIELDS.get(_leaf(node))
         if key and key not in out and (node.text or "").strip():
             out[key] = node.text.strip()
+    blocks = [n for n in root.iter() if _leaf(n) == "securitiesInformation"]
+    if len(blocks) > 1:
+        out.update(_sum_blocks(blocks))
     return out
 
 
@@ -2336,6 +2490,8 @@ def sale_title(details):
     outstanding = _as_number(details.get("outstanding"))
     if shares is not None and outstanding:
         bits.append(f"{shares / outstanding * 100:.3f}% of shares out")
+    if details.get("blocks"):
+        bits.append(f"in {details['blocks']} blocks")
     who = seller.title() if seller.isupper() else seller
     relationship = details.get("relationship")
     if relationship:
@@ -2786,6 +2942,13 @@ def main():
         print(f"{rekeyed} feed item(s) already recorded under an older id, "
               f"now under TICKER:id.")
 
+    # The other id of a release read two ways, whichever copy was posted.
+    for item in ir_items:
+        for uid in item.get("twins", ()):
+            if uid not in seen:
+                seen.add(uid)
+                state["seen"].append(uid)
+
     # A company appearing for the first time posts nothing at all, press or
     # insider. This runs AFTER the marking above, so its items are recorded as
     # seen exactly like any other suppressed item and cannot return next run.
@@ -2836,6 +2999,11 @@ def main():
     if insider_blocked:
         insider_fresh = [i for i in insider_fresh
                          if i["uid"] not in insider_blocked]
+
+    # One filing listed under two roster companies posts once. AFTER both
+    # suppressions above, see one_per_filing().
+    fresh = one_per_filing(fresh)
+    insider_fresh = one_per_filing(insider_fresh)
 
     # An item with no readable date is about to be dropped by the age floor
     # below, having already been marked seen, so it can never return. Report
@@ -2992,7 +3160,10 @@ def main():
     # Without this, a rate-limited item is lost permanently.
     if failed:
         lost = set(failed)
-        state["seen"] = [u for u in state["seen"] if u not in lost]
+        # With its twins, or the retry would be refused as already seen.
+        unmark = lost | {t for i in to_post if i["uid"] in lost
+                         for t in i.get("twins", ())}
+        state["seen"] = [u for u in state["seen"] if u not in unmark]
         print(f"{len(lost)} item(s) failed to post; will retry next run.")
 
     save_state(state, len(all_items))

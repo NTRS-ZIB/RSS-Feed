@@ -51,6 +51,15 @@ KNOWN_DEAD = {
                       "zgLApiCrgUf6P184m_M8NA=="),
 }
 
+# The readers collect_ir() calls beside the feeds. By name, so a test can stub
+# them. test_calibrate_staleness.py compares this list with collect_ir() and
+# fails when the monitor gains a reader this does not measure. GLXY has its own
+# label because its feed is measured separately, under "GLXY".
+READERS = (("HUT", "scrape", "scrape_hut8"),
+           ("GLXY-news", "scrape", "scrape_galaxy"),
+           ("DGXX", "cms", "read_dgxx"),
+           ("ABTC", "cms", "read_abtc"))
+
 CANDIDATE_MULTIPLES = (2, 3, 4, 5, 6, 8, 10, 12)
 
 
@@ -87,14 +96,29 @@ def gather():
     """Every source the monitor reads, plus the known-dead controls."""
     out = []
     for label, url in pm.IR_FEEDS.items():
-        entries = pm.parse_feed(url)
+        entries = pm.parse_feed(url).entries
         out.append((label, "feed", [pm.entry_time(e) for e in entries]))
-    out.append(("HUT", "scrape", [i["published"] for i in pm.scrape_hut8()]))
-    out.append(("DGXX", "cms", [i["published"] for i in pm.read_dgxx()]))
+    for label, kind, reader in READERS:
+        out.append((label, kind,
+                    [i["published"] for i in getattr(pm, reader)()]))
     for label, url in KNOWN_DEAD.items():
-        entries = pm.parse_feed(url)
+        entries = pm.parse_feed(url).entries
         out.append((label, "control", [pm.entry_time(e) for e in entries]))
     return out
+
+
+def judge(multiple, live, dead):
+    """(verdict, false positives, controls missed) for one multiple.
+
+    "?" WHEN NO CONTROL WAS MEASURED. With `dead` empty nothing can be missed,
+    so a control feed that failed to load used to read as one that passed, and
+    a multiple too loose to catch anything printed OK.
+    """
+    fp = [l for l, c in live if c[4] > multiple]
+    missed = [l for l, c in dead if c[4] <= multiple]
+    if fp or missed:
+        return "no", fp, missed
+    return ("OK" if live and dead else "?"), fp, missed
 
 
 def main():
@@ -124,13 +148,20 @@ def main():
     print("=" * 82)
     print("  Every live source is publishing, so anything that fires is a")
     print("  FALSE POSITIVE. Every control must fire.\n")
+    measured = {l for l, _ in live + dead}
+    absent = [l for l, _, _, _ in rows if l not in measured]
+    if absent:
+        print(f"  NOT MEASURED, so not covered by any verdict below: "
+              f"{', '.join(absent)}")
+    if not dead:
+        print("  NO CONTROL WAS MEASURED, so no multiple can be called OK.\n")
     for k in CANDIDATE_MULTIPLES:
-        fp = [l for l, c in live if c[4] > k]
-        missed = [l for l, c in dead if c[4] <= k]
-        verdict = "OK" if not fp and not missed else "no"
+        verdict, fp, missed = judge(k, live, dead)
+        shown = (', '.join(missed) if missed else 'none') if dead \
+            else 'not measured'
         print(f"  x{k:<3} {verdict:<4} false positives: "
               f"{', '.join(fp) if fp else 'none':<34}"
-              f"controls missed: {', '.join(missed) if missed else 'none'}")
+              f"controls missed: {shown}")
 
     if live and dead:
         worst = max(live, key=lambda t: t[1][4])

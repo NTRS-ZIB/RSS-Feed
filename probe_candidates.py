@@ -296,14 +296,14 @@ def feeds():
         found = []
         for url in urls:
             time.sleep(GAP)
-            entries = pm.parse_feed(url)
+            entries = pm.parse_feed(url).entries
             note = ""
             if not entries:
                 # Not a feed itself: ask whether the PAGE advertises one.
                 discovered = pm.discover_feed(url)
                 if discovered and discovered != url:
                     time.sleep(GAP)
-                    entries = pm.parse_feed(discovered)
+                    entries = pm.parse_feed(discovered).entries
                     note = f"  (via discovered {discovered})"
                     if entries:
                         url = discovered
