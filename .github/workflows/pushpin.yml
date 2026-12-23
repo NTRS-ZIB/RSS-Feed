@@ -29,7 +29,7 @@ on:
         type: string
         default: ""
       max_deletes:
-        description: "Most messages this run may delete, oldest first. Blank uses 4000."
+        description: "Most messages this run may delete, oldest first. Blank uses 200, which is also the ceiling."
         type: string
         default: ""
 
@@ -88,8 +88,8 @@ jobs:
           fi
 
       - name: Sweep
-        # An ordinary night is a few minutes. Draining a backlog is hours,
-        # because each message costs up to five requests. pushpin.py stops
+        # At most 200 deletes a run, about 10 minutes at 3 seconds each. The
+        # room above that is for a slow Discord. pushpin.py stops
         # itself at PUSHPIN_TIME_BUDGET_MIN=300 and saves; this has to stay
         # above that, and under the 360 minutes a hosted job may run.
         timeout-minutes: 330

@@ -129,9 +129,11 @@ The second, 20 hours or more later, deletes. Bound it, and read its log:
 gh workflow run "Pushpin" -f dry_run=false -f max_deletes=200
 ```
 
-Then stage 3. The rest of the backlog drains oldest first over several nights:
-the reaction check alone took about 3 seconds a message on 2026-12-22, and a
-run stops itself after 5 hours.
+Then stage 3. No run deletes more than 200, by the owner's decision on
+2026-12-23, and about 125 messages a day newly pass the threshold. So the
+backlog of 10,917 shrinks by only about 75 a night and takes roughly five
+months to clear, oldest first. **While it does, messages well past 31 days are
+still in the channel, and that is the limit working rather than a fault.**
 
 ## Configuration
 
@@ -144,7 +146,7 @@ run stops itself after 5 hours.
 | `PUSHPIN_GRACE_DAYS` | 1 | Buys a human time to mark near the boundary. |
 | `PUSHPIN_CONDEMN_HOURS` | 20 | Buys the operator time to notice. Floored at 1. |
 | `PUSHPIN_MAX_NEW` | 1000 | The emergency stop. Halts a live run that would newly condemn more than this. |
-| `PUSHPIN_MAX_DELETES` | 4000 | Most one run deletes, oldest first. The rest waits. |
+| `PUSHPIN_MAX_DELETES` | 200 | Most one run deletes, oldest first. The rest waits. 200 is also the ceiling: a larger value is cut to it. |
 | `PUSHPIN_TIME_BUDGET_MIN` | 300 | Stops deleting after this long and saves. Must stay under the step timeout. |
 | `PUSHPIN_DRY_SAMPLE` | 25 | How many a dry run puts through the reaction check. |
 

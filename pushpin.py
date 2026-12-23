@@ -111,7 +111,9 @@ MAX_NEW = env_int("PUSHPIN_MAX_NEW", 1000)
 # The most one run may delete, oldest first. The rest stays condemned for the
 # next run, so reaching this is progress rather than a fault. max(0, ...)
 # because it is a slice bound, and a negative one would mean "all but a few".
-MAX_DELETES = max(0, env_int("PUSHPIN_MAX_DELETES", 4000))
+# 200 is the owner's limit, set 2026-12-23, and a CEILING: a dispatch can ask
+# for fewer and never for more.
+MAX_DELETES = max(0, min(200, env_int("PUSHPIN_MAX_DELETES", 200)))
 
 # Minutes the delete loop may run. Every candidate costs up to five requests,
 # so a backlog takes hours. Must stay under the Sweep step's timeout in

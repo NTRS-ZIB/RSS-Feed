@@ -28,6 +28,7 @@ A mutation that CRASHES the suite has shown nothing: the sweep reports those
 separately rather than counting them as a demonstration.
 """
 
+import importlib.util
 import io
 import json
 import os
@@ -484,6 +485,29 @@ def aged(n, start=60.0, **kw):
     return out
 
 
+def delete_ceiling():
+    print("\nthe per-run delete limit")
+
+    def limit(raw):
+        was = os.environ.pop("PUSHPIN_MAX_DELETES", None)
+        try:
+            if raw is not None:
+                os.environ["PUSHPIN_MAX_DELETES"] = raw
+            spec = importlib.util.spec_from_file_location(
+                "pushpin_limit", pushpin.__file__)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod.MAX_DELETES
+        finally:
+            os.environ.pop("PUSHPIN_MAX_DELETES", None)
+            if was is not None:
+                os.environ["PUSHPIN_MAX_DELETES"] = was
+
+    check("a scheduled run deletes at most 200", limit("") == 200)
+    check("a dispatch cannot raise the limit", limit("4000") == 200)
+    check("a dispatch can lower it", limit("50") == 50)
+
+
 def whole_runs():
     print("\nwhole runs, against a fake channel")
     names = ("call", "preflight", "ops", "CHANNEL_ID", "STATE_FILE", "DRY_RUN",
@@ -859,6 +883,15 @@ MUTATIONS = [
     ("condemn floor removed",
      'CONDEMN_HOURS = max(1, env_int("PUSHPIN_CONDEMN_HOURS", 20))',
      'CONDEMN_HOURS = env_int("PUSHPIN_CONDEMN_HOURS", 0)'),
+    ("a dispatch can raise the delete limit",
+     "max(0, min(200, env_int(\"PUSHPIN_MAX_DELETES\", 200)))",
+     "max(0, env_int(\"PUSHPIN_MAX_DELETES\", 200))"),
+    ("the delete limit cannot be lowered",
+     "max(0, min(200, env_int(\"PUSHPIN_MAX_DELETES\", 200)))",
+     "200"),
+    ("the default delete limit is not 200",
+     "env_int(\"PUSHPIN_MAX_DELETES\", 200)",
+     "env_int(\"PUSHPIN_MAX_DELETES\", 100)"),
     ("env_int returns the wrong value for an empty variable",
      '    if not raw:\n        return default',
      '    if not raw:\n        return 0'),
@@ -1050,6 +1083,7 @@ def main():
     hash_key()
     reaction_store()
     env_ints()
+    delete_ceiling()
     whole_runs()
     configuration()
 
