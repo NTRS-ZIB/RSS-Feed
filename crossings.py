@@ -21,6 +21,13 @@ It is a closing price beyond the extreme of the prior 252 sessions. It is not
 an intraday touch, and it is not adjusted for anything except splits and
 dividends, which Alpaca handles via adjustment=all.
 
+EVERY CLOSE IS GRADED ONCE, IN ORDER
+Scheduled runs arrive up to hours late, so the newest daily bar can belong to
+a session still trading: runs on 2026-12-02 and 2026-12-15 graded mid-session
+prices as closes. completed() drops today's bar until the close is available,
+and ungraded() then hands over every session since the last one recorded, so
+the day a late run missed is graded by the next one, as its own run would have.
+
 Note what these companies actually do: single-session moves of +112% (DRK),
 +94% (SLNH) and +84% (NUAI) all occur inside the measured window, none of them
 at a split date. A 52-week high here is a lower bar than it would be for an
@@ -52,8 +59,15 @@ caveated.
 import json
 import os
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
+try:
+    from zoneinfo import ZoneInfo
+    EASTERN = ZoneInfo("America/New_York")
+except Exception:
+    # No tzdata: assume EST. In summer that waits an hour too long, where
+    # assuming EDT would grade an open session as closed all winter.
+    EASTERN = timezone(timedelta(hours=-5))
 
 import requests
 
@@ -89,6 +103,13 @@ MIN_BARS = 60
 # trading halt.
 STALE_SESSIONS = 3
 
+# Most sessions one run will catch up on, per ticker, newest kept. One trading
+# week. Bounded because a crossing is news: a ticker whose symbol is repaired
+# after three months would otherwise announce months of old closes at once,
+# and enough of them would overflow the embed and fail on every retry. The
+# longest gap in 96 saved states, 2026-07-31 to 2026-12-21, was two sessions.
+CATCHUP_SESSIONS = 5
+
 STATE_FILE = Path(os.environ.get("CROSSINGS_STATE", "crossings_state.json"))
 
 # ----------------------------------------------------------------- RUNTIME
@@ -105,6 +126,7 @@ DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
 ALPACA_BARS = "https://data.alpaca.markets/v2/stocks/bars"
 ALPACA_FEED = "sip"
 ALPACA_DELAY_MINUTES = 20
+SESSION_CLOSE = dtime(16, 0)   # Eastern. An early close only waits longer.
 
 GREEN, RED, GREY = 0x3FB950, 0xF85149, 0x5A6672
 
@@ -122,7 +144,24 @@ def load_state():
 
 
 def save_state(state):
-    STATE_FILE.write_text(json.dumps(state, indent=1, sort_keys=True))
+    """Written whole or not at all: the workflow persists after a failed run."""
+    tmp = STATE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=1, sort_keys=True))
+    tmp.replace(STATE_FILE)
+
+
+def save_stale_record(state):
+    """After a failed crossings post, keep only what ops was already told.
+
+    The stale-price notice went out before the crossings post, so losing its
+    record would repeat it every run. Everything else stays as it is on disk,
+    which is what makes the next run grade and post the same sessions again.
+    """
+    disk, told = load_state(), state.get("stale", {})
+    if disk.get("stale", {}) == told:
+        return
+    disk["stale"] = told
+    save_state(disk)
 
 
 # ------------------------------------------------------------------- FETCH
@@ -176,12 +215,40 @@ def fetch(symbols):
 # ---------------------------------------------------------------- ANALYSIS
 
 
+def completed(series, now):
+    """`series` without bars from a session whose close is not available yet.
+
+    A daily bar for an open session looks exactly like a finished one. The
+    feed is asked for data up to ALPACA_DELAY_MINUTES ago, so today's bar is
+    not a close until that long after 16:00 Eastern. `now` must be taken
+    BEFORE the fetch, or a fetch at 16:19 could be judged at 16:20.
+    """
+    at = (now - timedelta(minutes=ALPACA_DELAY_MINUTES)).astimezone(EASTERN)
+    today = now.astimezone(EASTERN).date()
+    closed = at.date() == today and at.time() >= SESSION_CLOSE
+    return {sym: [r for r in rows if r[0] < today or (closed and r[0] == today)]
+            for sym, rows in series.items()}
+
+
+def ungraded(rows, last_seen):
+    """(indexes into rows still to grade, oldest first; how many were dropped).
+
+    With no recorded session only the newest close is graded: anything older
+    predates the watch, and announcing it would assert an event nobody saw.
+    """
+    if not last_seen:
+        return [len(rows) - 1], 0
+    todo = [i for i, (d, _) in enumerate(rows) if d.isoformat() > last_seen]
+    kept = todo[-CATCHUP_SESSIONS:]
+    return kept, len(todo) - len(kept)
+
+
 def measured_tickers(tickers, young, missing):
     """Tickers this run actually assessed — the ones that reached setdefault.
 
-    The loop has four `continue` paths and no other exit, so the survivors are
-    exactly the roster minus the young and the unusable. `young` is
-    [(ticker, bars)], `missing` is a flat list.
+    The survivors are the roster minus the young and the unusable. `young` is
+    [(ticker, bars)], `missing` is a flat list. main() also takes out the
+    tickers with no close for the newest session, which are not graded either.
 
     A ticker below MIN_BARS is the case that matters, and it is not a fault:
     the component has simply not seen enough of it to say anything. Recording
@@ -337,9 +404,9 @@ def check_stale(tickers, series, state):
 
 
 def assess(rows):
-    """Where today's close sits against the prior WINDOW sessions.
+    """Where the last close in `rows` sits against the prior WINDOW sessions.
 
-    The window EXCLUDES today, or today's close would be compared against
+    The window EXCLUDES that session, or its close would be compared against
     itself and no crossing could ever be detected.
     """
     today, close = rows[-1]
@@ -381,7 +448,7 @@ def build_table(rows):
     return "\n".join(out)
 
 
-def build_embed(rows, missing, young=()):
+def build_embed(rows, missing, young=(), behind=()):
     highs = [r for r in rows if r["m"]["crossed"] == "H"]
     lows = [r for r in rows if r["m"]["crossed"] == "L"]
     lines = [f"```\n{build_table(rows)}\n```"]
@@ -389,13 +456,15 @@ def build_embed(rows, missing, young=()):
     for r in rows:
         m = r["m"]
         if m["crossed"] == "H":
-            lines.append(f"**{r['ticker']}** closed {m['close']:.2f}, above its "
-                         f"52-week high of {m['hi']:.2f} set {m['ago']} "
-                         f"session(s) ago")
+            lines.append(f"**{r['ticker']}** closed {m['close']:.2f} on "
+                         f"{m['date'].isoformat()}, above its 52-week "
+                         f"high of {m['hi']:.2f} set {m['ago']} session(s) "
+                         f"earlier")
         else:
-            lines.append(f"**{r['ticker']}** closed {m['close']:.2f}, below its "
-                         f"52-week low of {m['lo']:.2f} set {m['ago']} "
-                         f"session(s) ago")
+            lines.append(f"**{r['ticker']}** closed {m['close']:.2f} on "
+                         f"{m['date'].isoformat()}, below its 52-week "
+                         f"low of {m['lo']:.2f} set {m['ago']} session(s) "
+                         f"earlier")
 
     short = [r["ticker"] for r in rows if r["m"]["short"]]
     if short:
@@ -412,6 +481,10 @@ def build_embed(rows, missing, young=()):
             + ".")
     if missing:
         lines.append(f"No data this run: {', '.join(sorted(missing))}")
+    if behind:
+        lines.append("Not graded, no close for the newest session: "
+                     + ", ".join(f"**{t}** last {d.isoformat()}"
+                                 for t, d in sorted(behind)))
 
     lines.append(
         f"_Closing prices, split-adjusted. Re-arms only once a ticker returns "
@@ -462,9 +535,14 @@ def main():
 
     tickers = watchlist.tickers()
     print(f"Fetching {FETCH_DAYS} days of bars for {len(tickers)} tickers...")
+    now = datetime.now(timezone.utc)
     series = fetch(tickers)
     if series is None:
         sys.exit("No data from Alpaca. Not posting.")
+    series = completed(series, now)
+    # The roster's own bars are the calendar, as in sessions_behind().
+    newest = max((rows[-1][0] for rows in series.values() if rows), default=None)
+    print(f"Newest completed session: {newest}")
 
     state = load_state()
     for old, new in migrate_tickers(state, watchlist.alt_by_ticker()):
@@ -481,7 +559,7 @@ def main():
         print("\n" + backfill_note("crossings", len(tickers)))
     # The summary moved BELOW the loop: it now names only tickers this run
     # actually measured, and that set does not exist yet here.
-    crossed, missing, young, rearmed = [], [], [], []
+    crossed, missing, young, rearmed, behind = [], [], [], [], []
 
     for ticker in sorted(tickers):
         rows = series.get(ticker, [])
@@ -500,6 +578,13 @@ def main():
             print(f"  {ticker}: no bars returned")
             missing.append(ticker)
             continue
+        if rows[-1][0] < newest:
+            # A 52-week window sliding past a frozen price moves its position
+            # with no trade behind it, so neither the crossing nor the re-arm
+            # would be real. If the bar is only late, the next run catches up.
+            print(f"  {ticker}: newest close is {rows[-1][0]}, not graded")
+            behind.append((ticker, rows[-1][0]))
+            continue
         m = assess(rows)
         if not m:
             # Unreachable while assess() and classify() share MIN_BARS, and
@@ -511,27 +596,43 @@ def main():
 
         st = state.setdefault(ticker,
                               initial_flags(ticker, newly_watched, m["crossed"]))
+        # A company this component has only now started watching gets the
+        # newest close and no catch-up, whatever an entry left under its
+        # ticker says: the older sessions predate the watch.
+        todo, dropped = ungraded(
+            rows, None if ticker in newly_watched else st.get("last_seen"))
+        if dropped:
+            print(f"  {ticker}: {dropped} session(s) after {st['last_seen']} "
+                  f"NOT graded, over the {CATCHUP_SESSIONS}-session catch-up")
+        if not todo:
+            print(f"  {ticker}: {m['close']:>8.2f}  {m['pos']:>5.1f}% of range  "
+                  f"already graded {st['last_seen']}")
 
-        # Re-arm first: a ticker that has come back through the middle of its
-        # range is eligible again, including on the same run it crosses.
-        if REARM_LOW <= m["pos"] <= REARM_HIGH:
-            if not (st["armed_hi"] and st["armed_lo"]):
-                rearmed.append(ticker)
-            st["armed_hi"] = st["armed_lo"] = True
+        for i in todo:
+            m = assess(rows[:i + 1])
+            if not m:
+                continue
+            # Re-arm first: a ticker that has come back through the middle of
+            # its range is eligible again, including on the session it crosses.
+            if REARM_LOW <= m["pos"] <= REARM_HIGH:
+                if (not (st["armed_hi"] and st["armed_lo"])
+                        and ticker not in rearmed):
+                    rearmed.append(ticker)
+                st["armed_hi"] = st["armed_lo"] = True
 
-        fires = False
-        if m["crossed"] == "H" and st["armed_hi"]:
-            fires, st["armed_hi"] = True, False
-        elif m["crossed"] == "L" and st["armed_lo"]:
-            fires, st["armed_lo"] = True, False
+            fires = False
+            if m["crossed"] == "H" and st["armed_hi"]:
+                fires, st["armed_hi"] = True, False
+            elif m["crossed"] == "L" and st["armed_lo"]:
+                fires, st["armed_lo"] = True, False
 
-        flag = m["crossed"] or "-"
-        note = "ALERT" if fires else ("suppressed" if m["crossed"] else "")
-        print(f"  {ticker}: {m['close']:>8.2f}  {m['pos']:>5.1f}% of range  "
-              f"{flag}  {note}")
-        if fires:
-            crossed.append({"ticker": ticker, "m": m})
-        st["last_seen"] = m["date"].isoformat()
+            flag = m["crossed"] or "-"
+            note = "ALERT" if fires else ("suppressed" if m["crossed"] else "")
+            print(f"  {ticker}: {m['date']} {m['close']:>8.2f}  "
+                  f"{m['pos']:>5.1f}% of range  {flag}  {note}")
+            if fires:
+                crossed.append({"ticker": ticker, "m": m})
+            st["last_seen"] = m["date"].isoformat()
 
     # A TICKER THIS RUN DID NOT MEASURE IS NOT ESTABLISHED, and here that is
     # not hypothetical: SPCX was recorded on 2026-08-14 while sitting at 46 of
@@ -540,7 +641,8 @@ def main():
     # `newly_watched`, and SPCX was no longer in it. It would have announced a
     # 52-week crossing that predates the watch, which is the one assertion
     # this component must never make.
-    measured = measured_tickers(tickers, young, missing)
+    measured = (measured_tickers(tickers, young, missing)
+                - {t for t, _ in behind})
     cik_of = {t: c for t, (c, _) in watchlist.ciks().items()}
     # A ticker with armed flags has been assessed before, so a run where its
     # bars fail to arrive must not un-establish it.
@@ -583,10 +685,14 @@ def main():
         # company; this one says "these crossed", which stays true. So it is
         # named and the run continues.
         print(f"  no usable data: {', '.join(missing)}")
+    if behind:
+        print("  not graded, no close for the newest session: "
+              + ", ".join(f"{t} last {d}" for t, d in behind))
 
     check_stale(tickers, series, state)
 
-    crossed.sort(key=lambda r: (r["m"]["crossed"], -abs(r["m"]["margin"])))
+    crossed.sort(key=lambda r: (r["m"]["date"], r["m"]["crossed"],
+                                -abs(r["m"]["margin"])))
 
     print()
     if not crossed:
@@ -599,7 +705,7 @@ def main():
         return 0
 
     print(build_table(crossed))
-    embed = build_embed(crossed, missing, young)
+    embed = build_embed(crossed, missing, young, behind)
 
     if DRY_RUN:
         print(f"\nDry run: would post {len(crossed)} crossing(s). "
@@ -607,7 +713,8 @@ def main():
         return 0
 
     if not post({"embeds": [embed]}, WEBHOOK_URL):
-        print("Post failed — state not saved, will retry next run.")
+        save_stale_record(state)
+        print("Post failed. Nothing graded was saved, will retry next run.")
         return 1
 
     save_state(state)

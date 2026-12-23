@@ -1791,7 +1791,7 @@ window to the cadence.
 | `press_monitor.py` | `MAX_AGE_DAYS` 7d | **yes** | Shortest window against its cadence, discrete events, and the only one that marks-then-drops inside a single run |
 | `comment_letters.py` | `LOOKBACK_DAYS` 180d | no | Twenty-five times the margin; a missed run only delays |
 | `threshold_list.py` | per-day file | lesser | An add or remove episode inside a gap is invisible, but the daily files persist and can be back-read |
-| `crossings.py` | armed flags | lesser | A crossing on a day it does not run is never detected; the bars remain available and it does not look back |
+| `crossings.py` | armed flags | lesser | A missed run only delays, up to `CATCHUP_SESSIONS` (5) sessions; a crossing older than that is never announced |
 | `short_interest.py` | `last_settlement` | no | Posts `max(by_date)` only, so an older period is skipped by design |
 | `regsho_volume.py` | `last_trade_date` | no | Same shape; a skipped day is a stale snapshot, not a lost event |
 | `dilution.py` | last share count | no | A missed run delays; the XBRL history persists |

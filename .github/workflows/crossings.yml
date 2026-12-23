@@ -4,7 +4,8 @@ on:
   schedule:
     # 21:45 UTC weekdays, after the close in both DST states and 15 minutes
     # after the recap. Uses daily closing bars, so there is nothing to gain
-    # from running intraday — and Alpaca's free tier restricts recency anyway.
+    # from running intraday: a run that lands mid-session grades the sessions
+    # already closed and leaves today's to the next one.
     - cron: "45 21 * * 1-5"
   workflow_dispatch:
     inputs:
@@ -72,11 +73,18 @@ jobs:
         # Last writer wins, which is correct: each run recomputes state as
         # everything-seen-before plus whatever it just saw, so the later file is
         # a superset.
+        #
+        # always(), because a failed crossings post exits 1 having saved only
+        # the stale-price notice record. Skipping this step would lose it and
+        # ops would get the same notice every night.
+        if: ${{ always() && !inputs.dry_run }}
         run: |
           if [[ -z "$(git status --porcelain crossings_state.json)" ]]; then
             echo "No state change."
             exit 0
           fi
+          python -c "import json; json.load(open('crossings_state.json'))" \
+            || { echo "crossings_state.json is not readable JSON, refusing to commit" >&2; exit 1; }
           git config user.name "crossings"
           git config user.email "actions@github.com"
           cp crossings_state.json "$RUNNER_TEMP/crossings_state.json"
