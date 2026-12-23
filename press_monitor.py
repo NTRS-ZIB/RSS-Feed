@@ -1853,9 +1853,9 @@ def baseline_companies(state, roster, items, today=None):
 
     NOT "the company has no ids in `seen`", and the reason is measurable.
     `seen` is capped at max(1000, items_this_run * 3) and is SATURATED at
-    exactly 1000 today, so ids are actively being evicted; and a uid is a bare
-    accession number carrying no company, so the question cannot be asked of
-    the file at all. A company whose ids had aged out would look brand new and
+    exactly 1000 today, so ids are actively being evicted; and an EDGAR uid is
+    a bare accession number carrying no company, so the question cannot be
+    asked of the file at all. A company whose ids had aged out would look brand new and
     have its real backlog suppressed without a word — the exact failure this
     exists to prevent, arriving through the mechanism meant to prevent it.
 
@@ -1995,7 +1995,8 @@ def _ops_notice(text):
 
 def collect_ir():
     """(items, feed_ok) — feed_ok maps each configured feed to whether it
-    yielded anything this run. Scrapers and CMS reads are not included: they
+    yielded anything this run. Items leave here keyed by company, see
+    key_by_company(). Scrapers and CMS reads are not included: they
     fail differently and have not been measured."""
     feed_ok = {}
     items = []
@@ -2051,7 +2052,40 @@ def collect_ir():
             batch = suppress_cross_host(batch, glxy_newsroom, label)
         items += batch
 
-    return items + scraped, feed_ok
+    return key_by_company(items + scraped), feed_ok
+
+
+def key_by_company(items):
+    """Turn each source's own id into "TICKER:id". Mutates and returns items.
+
+    A FEED'S ID IS UNIQUE WITHIN THAT FEED AND NOWHERE ELSE. The platform
+    behind BKKT, BTDR, CIFR, GLXY, IREN and VIP numbers its releases, the
+    ranges overlap, and `seen` is one list for the whole roster. While ids were
+    stored bare, BTDR's 9446 entered the list on 2026-08-10 and Vulcan's own
+    9446 was then almost certainly taken for already posted, unlogged.
+
+    Applied once, to everything collect_ir returns, so a new reader cannot
+    forget it. EDGAR items do not pass through here and must not: an accession
+    number is globally unique, and one that concerns two roster companies is
+    one filing.
+
+    `feed_id` keeps the bare id for the changeover, see is_unseen().
+    `former_uids` is the same id under each symbol the company used to have.
+    Without it a rename would change every key at once and repost that
+    company's last week, which the bare ids were immune to.
+
+    An item with no id keeps none, rather than becoming "BKKT:None", which
+    would look like a real key shared by every such item.
+    """
+    alternates = watchlist.alt_by_ticker()
+    for item in items:
+        raw, ticker = item["uid"], item["ticker"]
+        if not raw:
+            continue
+        item["feed_id"] = raw
+        item["former_uids"] = [f"{t}:{raw}" for t in alternates.get(ticker, [])]
+        item["uid"] = f"{ticker}:{raw}"
+    return items
 
 
 def entry_time(entry):
@@ -2094,7 +2128,7 @@ def seen_accessions(seen_uids):
             for u in seen_uids if "accession-number=" in u}
 
 
-def is_unseen(item, seen_uids, accessions):
+def is_unseen(item, seen_uids, accessions, keyed_from=0):
     """Whether this item has never been posted, by uid OR by accession.
 
     Two independent identifiers, because either alone has a failure mode. A
@@ -2106,8 +2140,29 @@ def is_unseen(item, seen_uids, accessions):
     instead. `item["uid"]` is indexed rather than fetched with `.get` because
     every collector sets the key, and an item missing it is a bug in a
     collector that should be loud rather than silently filtered.
+
+    THE CHANGEOVER FROM BARE FEED IDS. Until 2026-12 a feed item was recorded
+    under its bare id, so ignoring those would repost every release of the last
+    MAX_AGE_DAYS at once. Honouring them for good keeps the bug for as long as
+    they last, which is long: the list holds 1,000 ids and takes in about ten a
+    day. So a bare id counts only for an item published before `keyed_from`,
+    the moment this file first ran with company keys. Anything published later
+    was never recorded bare, so a match on it can only be another company's.
+
+    It expires by itself. MAX_AGE_DAYS after `keyed_from`, nothing old enough
+    to be matched this way is young enough to post, however long its feed was
+    refused.
+
+    A dateless item reads as 0 and so counts as published before. That costs
+    no release, since within_age() drops it either way, and it stops the ops
+    channel being told again about an item recorded before the changeover.
     """
     if not item["uid"] or item["uid"] in seen_uids:
+        return False
+    if any(u in seen_uids for u in item.get("former_uids", ())):
+        return False
+    if (item.get("feed_id") in seen_uids
+            and (item.get("published") or 0) < keyed_from):
         return False
     return item.get("accession") not in accessions
 
@@ -2648,6 +2703,10 @@ def main():
     # Older state may hold ids in a different shape. Index by accession number
     # so a change of data source can't make every historical filing look new.
     accessions = seen_accessions(state["seen"])
+    # When feed ids became company keys, recorded by the first run that writes
+    # them rather than written here as a date: a constant that turned out to be
+    # earlier than the deploy would repost whatever was published in between.
+    keyed_from = state.setdefault("feed_ids_keyed_from", int(time.time()))
 
     resolved = {}
     if TICKERS:
@@ -2670,9 +2729,9 @@ def main():
         print("WEBHOOK_URL_INSIDER not set — skipping insider channel.")
 
     all_items = items + insider_items
-    fresh = [i for i in items if is_unseen(i, seen, accessions)]
+    fresh = [i for i in items if is_unseen(i, seen, accessions, keyed_from)]
     insider_fresh = [i for i in insider_items
-                     if is_unseen(i, seen, accessions)]
+                     if is_unseen(i, seen, accessions, keyed_from)]
     print(f"{len(all_items)} items seen, {len(fresh)} new, "
           f"{len(insider_fresh)} new insider.")
 
@@ -2713,6 +2772,20 @@ def main():
         seen.add(item["uid"])
         state["seen"].append(item["uid"])
 
+    # What is left was recognised by an old bare id or a former ticker. Record
+    # it under its current key too, or it stays recognised only by a rule that
+    # reads its date, and a feed that restamps an edited release would repost
+    # it. Once per item, about 180 at the changeover against a cap of 1,000.
+    rekeyed = 0
+    for item in ir_items:
+        if item["uid"] and item["uid"] not in seen:
+            seen.add(item["uid"])
+            state["seen"].append(item["uid"])
+            rekeyed += 1
+    if rekeyed:
+        print(f"{rekeyed} feed item(s) already recorded under an older id, "
+              f"now under TICKER:id.")
+
     # A company appearing for the first time posts nothing at all, press or
     # insider. This runs AFTER the marking above, so its items are recorded as
     # seen exactly like any other suppressed item and cannot return next run.
@@ -2733,8 +2806,8 @@ def main():
     # pruning on unmeasured-alone genuinely lost real events until `has_state`
     # was added. What is different is that those three can ASK whether they
     # have ever measured a company — a stored count, armed flags, an era floor
-    # — so `has_state` makes the prune safe. This component cannot: uids carry
-    # no company and `seen` is capped and evicting, which is the measured
+    # — so `has_state` makes the prune safe. This component cannot: EDGAR uids
+    # carry no company and `seen` is capped and evicting, which is the measured
     # reason `baselined` was never keyed off it. With no such question to ask,
     # a prune here is unmeasured-alone by construction, and that is the version
     # that loses items.
