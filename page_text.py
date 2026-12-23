@@ -11,6 +11,7 @@ the network, so they are separated.
 
 import json
 import re
+from html import unescape
 
 SCRIPT_OR_STYLE = re.compile(r"<(script|style)[^>]*>.*?</\1>", re.S | re.I)
 TAG = re.compile(r"<[^>]+>")
@@ -92,8 +93,19 @@ def extract_text(html, limit=None):
     that offers no date and one that offers exactly the right one.
     """
     stripped = SCRIPT_OR_STYLE.sub(" ", html or "")
-    visible = " ".join(TAG.sub(" ", stripped).split())
-    recovered = [" ".join(s.split()) for s in payload_strings(html)]
+    # ENTITIES ARE DECODED AFTER THE TAGS GO AND BEFORE WHITESPACE COLLAPSES.
+    # Before the tags, "&lt;" would become a bracket TAG then reads as markup,
+    # deleting the text after it. After the collapse, "&nbsp;" would leave a
+    # character no reader here expects. Undecoded, "November&nbsp;12, 2026" is
+    # invisible to the date parser, and a replay date written plainly beside it
+    # becomes the only date found.
+    #
+    # Once, never repeatedly: "&amp;nbsp;" is a page showing the characters
+    # "&nbsp;". And no date can be manufactured, because the visible text is
+    # what a browser shows, and each payload string is decoded on its own with
+    # PAYLOAD_SEP still between them.
+    visible = " ".join(unescape(TAG.sub(" ", stripped)).split())
+    recovered = [" ".join(unescape(s).split()) for s in payload_strings(html)]
     # Only recover strings containing whitespace. A date has the form
     # "Month D, YYYY", which requires whitespace, so this filter cannot lose
     # a date; it drops URLs, UUIDs, base64 blobs and single-word tokens that

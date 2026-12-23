@@ -52,9 +52,10 @@ the assumption that produced the nine embeds.
 
 STILL TO ADOPT THIS. `build_snapshot` labels by the same roster loop and
 publishes `issuers/RIOT/filings/SCHEDULE 13D count 9` to snapshot.json, a
-public file, where the true count is zero. `press_monitor` is NOT exposed: it
-claims only that a filing exists under a CIK, and "RIOT filed a SCHEDULE 13D"
-is true. The distinction is worth keeping: this module is needed wherever a
+public file, where the true count is zero. `press_monitor` claims only that a
+filing exists under a CIK, and "RIOT filed a SCHEDULE 13D" is true. Since its
+titles began saying "stake disclosure" it uses on_own_docket() to add "in
+another company" where that is the case. The distinction is worth keeping: this module is needed wherever a
 component converts presence in an index into a statement about ownership.
 """
 

@@ -106,7 +106,7 @@ jobs:
         env:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           WEBHOOK_URL_INSIDER: ${{ secrets.WEBHOOK_URL_INSIDER }}
-          # Feed-outage notices only. Same channel failure-notice.yml uses,
+          # Outages and lost posts only. Same channel failure-notice.yml uses,
           # which catches a failed run; this catches a source going dark
           # while the run keeps succeeding.
           WEBHOOK_URL_OPS: ${{ secrets.WEBHOOK_URL_OPS }}
@@ -168,7 +168,14 @@ jobs:
               cp earnings_dates.json "$RUNNER_TEMP/earnings_dates.json" || return 1
             fi
             for attempt in 1 2 3 4 5; do
-              git fetch -q origin "$GITHUB_REF_NAME" || return 1
+              # Retried like the push, not fatal: giving up here loses the
+              # record of what this pass just posted. Bounded because a stuck
+              # fetch has taken 300s, and five of those outlast the step.
+              if ! timeout 60 git fetch -q origin "$GITHUB_REF_NAME"; then
+                echo "Fetch failed (attempt $attempt). Retrying."
+                sleep $((attempt * 3))
+                continue
+              fi
               git reset -q --hard "origin/$GITHUB_REF_NAME" || return 1
               cp "$RUNNER_TEMP/state.json" state.json || return 1
               if [[ -f "$RUNNER_TEMP/earnings_dates.json" ]]; then
@@ -187,7 +194,7 @@ jobs:
                 echo "State pushed on attempt $attempt."
                 return 0
               fi
-              echo "Push rejected (attempt $attempt); another run pushed first. Retrying."
+              echo "Push failed (attempt $attempt): another run pushed first, or GitHub was unreachable. Retrying."
               sleep $((attempt * 3))
             done
             echo "Could not persist state.json after 5 attempts." >&2
@@ -229,11 +236,17 @@ jobs:
             # outside the group, so a bad pass is visible without expanding.
             echo "::group::pass $passes — $(date -u +%H:%M:%S)Z"
             ok=1
+            rc=0
             if ! refresh_state; then
               ok=0
               echo "::endgroup::"
               echo "::warning::pass $passes could not read current state; skipped without running."
-            elif ! timeout 780 python -u press_monitor.py; then
+            # 3 is press_monitor's EXIT_NOTHING_SENT: no post was confirmed and the
+            # state it saved is good, so persist it and fail the pass after.
+            # Anything else non-zero is a crash or a timeout and persists
+            # nothing.
+            elif timeout 780 python -u press_monitor.py || rc=$?;
+                 (( rc != 0 && rc != 3 )); then
               ok=0
               echo "::endgroup::"
               echo "::warning::pass $passes exited non-zero or timed out; nothing persisted."
@@ -242,6 +255,10 @@ jobs:
               fatal=1
               echo "::endgroup::"
               echo "::error::pass $passes posted but could not persist state. Stopping, because another pass would read the old state and repost."
+            elif (( rc == 3 )); then
+              ok=0
+              echo "::endgroup::"
+              echo "::error::pass $passes got no post confirmed by Discord. State was saved; the pass log says what is retried."
             else
               echo "::endgroup::"
             fi

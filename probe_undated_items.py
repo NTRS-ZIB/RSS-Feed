@@ -98,7 +98,7 @@ def sweep_feeds():
     """
     rows, losses, items = [], [], []
     for label, url in pm.IR_FEEDS.items():
-        entries = pm.parse_feed(url)
+        entries = pm.parse_feed(url).entries
         if not entries:
             # A dead feed is a different measurement and report_feed_health
             # already owns it. Recorded here so the table's totals are honest

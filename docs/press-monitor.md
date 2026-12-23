@@ -388,6 +388,10 @@ its amendments:
 | `SC 13D` + `SCHEDULE 13D` | Activist / >5% stake disclosures. **Both spellings are required** — see below |
 | `NT ` | Late filing notices under Rule 12b-25 — `NT 10-K`, `NT 10-Q`, `NT 20-F`, `NT 40-F`. Rare, high signal |
 
+A 13D/G that a roster company filed about somebody else is listed under the
+filer too, so its title ends `in another company`. EDGAR's file number tells
+the two apart; see `is_subject()`.
+
 Form 4 is deliberately absent; it has its own channel. Note that earnings news
 arrives as an 8-K Item 2.02 press release, typically before the 10-Q, so the
 10-Q gets you the statements rather than the announcement.
@@ -669,6 +673,20 @@ former symbol.
 oldest id is about three weeks old at worst and usually about three months.
 A prefix does not change the count.
 
+### One filing listed under two roster companies posts once
+
+EDGAR lists a filing under every party to it, so one by HUT about ABTC arrives
+from both indexes with the same accession number. `one_per_filing()` keeps one
+copy, for the company the filing is about. EDGAR gives a file number to one
+side only: on a 13D/G or a 144 that is the company concerned, on Forms 3 and 4
+it is the filer. Read on 2026-12-22 across all 22 indexes, where two filings of
+tracked forms are listed twice: a `SCHEDULE 13D` and a Form 3, both HUT about
+ABTC. Both copies share one id, so recording either records both.
+
+It runs **after** the first-run suppression. If the company concerned was added
+that day, its copy is suppressed and the other company's still posts. The other
+order would lose the filing from both.
+
 ### A filter change only ever applies forward
 
 Everything fresh is marked seen **up front**, before any filter runs. That is
@@ -801,7 +819,74 @@ platform's documented or permitted feed, relying on EDGAR alone and accepting
 that wire-only releases are missed, or asking the providers for access.
 `MARA`'s feed is separately **stale** (parses cleanly, newest item 84 days old)
 and `DGXX` returns 403 from its CMS API, so nine of nineteen IR sources are
-degraded.
+degraded. (DGXX answered again on 2026-12-16, after about seven weeks in which
+nobody was told. See the next section.)
+
+## What the ops channel is told
+
+Everything here goes to `WEBHOOK_URL_OPS`, never to the public channels.
+Written 2026-12-22, after a review found four ways of losing items that left a
+green run and at most a count in the log.
+
+| What happened | Rule |
+|---|---|
+| A source gave nothing on 2 runs in a row | One notice per episode. Everything that goes dark on the same run shares one message |
+| It answers again | One notice, naming what it published meanwhile that is now over 7 days old and will not post |
+| Items could not be posted to Discord | One notice per item, not per retry |
+| A post went out and Discord never answered | One notice asking you to look in the channel |
+
+**A source is a feed, a site reader or a company's EDGAR index.** Records are
+in `state.json` under `feeds`: `MARA`, `DGXX site`, `MARA EDGAR`. The site
+readers and EDGAR were left out until 2026-12-22, and DGXX then answered 403 on
+over 900 passes from 2026-10-28 to 2026-12-16 with no notice. New records start
+at zero, so the first run after that change could not raise anything. If EDGAR
+serves nobody, the message says so once and does not list twenty-two names,
+even if the outage began halfway through a sweep.
+
+**The EDGAR sweep stops after three companies in a row that could not be read**,
+and counts the rest as unread. A company that hangs costs 44 seconds, so asking
+all of them would outlast the 780 seconds a pass is allowed, and a killed pass
+saves no counters: the notice could never be sent in the case it is for.
+
+**A notice counts only once Discord has taken it.** An outage notice that fails
+is tried again on the next pass. So is a recovery notice, whose text is kept in
+`state.json` under `ops_pending`, last three only, because the releases it
+names cannot be worked out a second time.
+
+**EDGAR not answering is no longer "no filings returned".** `company_filings()`
+returns `None` for a failed read and `[]` for an answer that lists nothing, and
+a 429 or 503 is printed with its status. On 2026-11-20 MARA and CLSK were
+reported as having no filings when each had used up its retries.
+
+**The recovery notice names losses.** On 2026-11-03 seven feeds came back after
+682 failed reads and the log said `26 item(s) older than 7d`. Among them were
+the Q3 date announcements of IREN, BGDE, BKKT and BTDR. Now each is listed as
+ticker, date and title, newest first, as many as fit in Discord's 2,000
+characters and then a count; the log has all of them. Two things keep an
+already posted release off the list: only items absent from `seen` qualify,
+under either id form, and an item already over the limit when the source went
+dark is left out, because ids are evicted from `seen` and an old release then
+looks new. The second needs the start of the outage, which is recorded as
+`since` from this change on. For an outage already open at that point the
+notice says the start is unknown.
+
+GLXY is the exception to "never posted": an item its feed missed may have
+posted from its newsroom. One read from there since 2026-12-22 is matched by
+title and left off the list. For anything earlier the notice carries the caveat.
+
+**When Discord will not take posts.** `post()` tries three times, 2 and 4
+seconds apart, on a 5xx or a failed connection. After three posts in a row that
+Discord did not serve, the rest of the batch is left for the next run, because
+a pass killed at 780 seconds saves nothing. Failed items stay out of `seen`.
+**A read timeout is different.** The request had gone out, so it is not
+repeated, in this run or the next: it stays recorded and ops is asked to look.
+That is the one place posting risks a miss rather than a duplicate, and
+at most three posts per channel can end that way in one run.
+
+**A run in which Discord confirmed no post at all is marked failed**, which is what makes
+`failure-notice.yml` fire. The script saves state and exits with status 3, and
+the poll loop in `monitor.yml` commits the state on 3 as it does on 0, then
+counts the pass as failed. Any other status still persists nothing.
 
 ## Coverage
 
@@ -1044,6 +1129,11 @@ is about 2.6x that worst observed case — deliberately generous, because a
 warning that cries wolf gets ignored, which is the same reasoning that put the
 obsolete forms in `DRIFT_IGNORE`.
 
+Since 2026-12-22 there is a fourth, for rows that arrive and do not survive:
+`PARSE FAILURE: 25 row(s) arrived and none had a title`. Before it, a renamed
+title field printed `DGXX: 0 items (CMS API)` and nothing else. `read_abtc()`
+applies its floor of 5 to finished items the same way.
+
 **The hostname is the weak point.** `thankful-miracle-1ed8bdfdaf.strapiapp.com`
 is a Strapi Cloud default, not a contract on the company's own domain. A
 redeploy would move it and nothing would announce that — the same silent shape
@@ -1100,6 +1190,12 @@ quietly, or when a STALE warning turns out to be a false positive:
 ```bash
 gh workflow run "Calibrate staleness"
 ```
+
+It measures every feed and every site reader the monitor uses, and
+`test_calibrate_staleness.py` fails if the monitor gains one it does not. A
+source that did not answer is named as not measured. **If no control answered,
+no multiple reads `OK`**; it reads `?`, because nothing was there to be missed.
+Until 2026-12 that case printed `OK` with `controls missed: none`.
 
 It is read-only, dispatch-only and needs no secrets. It carries the dead
 GlobeNewswire feed as a permanent control in `KNOWN_DEAD` — a detector that
@@ -1296,27 +1392,45 @@ card sat at byte 93,171 and an `August 07, 2026` card at 99,430 — the older on
 first, because a media block precedes the release list. `rows[0]` was a newest
 item that day by luck.
 
-**Only `/newsroom/<slug>` is collected**, out of four kinds of card:
+**Announcements are collected, and media cards that link to Galaxy's own IR
+host:**
 
 | | kept |
 |---|---|
 | `/newsroom/<slug>` | **yes** — the releases |
 | `/newsroom/videos/<slug>` | no — excluded by the slug pattern, not a list |
 | `/insights/research/<slug>` | no — weekly research briefs, editorial |
-| external wire URLs | no — a `newsroom-media` block linking out to prnewswire |
+| `newsroom-media` card on `investor.galaxy.com` | **yes**, when the IR feed did not answer |
+| `newsroom-media` card on any other host | no, another outlet's article or a wire copy |
 
-**The last one is a real judgement call rather than an obvious exclusion.**
-That block holds at least one item this repo actively wants — *"Galaxy
-Completes ERCOT Interconnection Studies … 830 Megawatts at Helios"* — so
-excluding it is not free. It is excluded because the cards are a
-media-coverage list, `data-newsroom-media-type="Article"`, mixing Galaxy's own
-wire-hosted releases with third-party write-ups about Galaxy, and **nothing in
-the markup separates the two**. Posting another outlet's article as a company
-release is the worse failure, and material items reach EDGAR as 8-Ks anyway.
+**The media block mixes Galaxy's own releases with write-ups about Galaxy, and
+the link's host is what separates them.** Posting another outlet's article as a
+company release is the worse failure, so every other host stays out. Until
+2026-12 the whole block was skipped because the IR feed carries those releases.
+That feed has refused this client since 2026-10-09, so for that time neither
+route delivered them.
 
-So the run logs the skipped count — `7 items (scraped), 10 non-release cards
-skipped` — rather than leaving it implicit. A reader seeing seven items and no
-count would reasonably conclude the page holds seven.
+**The cards are a stand-in for the feed, never a second copy of it.** When the
+feed answers, the cards stand down.
+
+**One release can arrive three ways under three ids**: an announcement, a card
+and a feed item, each of which comes and goes. `mark_twins()` gives every copy
+its link and its exact title with its date as extra ids, and all of them are
+recorded whichever copy posts. So the second copy stays quiet in either order,
+whether or not the first is still on the page. **What still posts twice** is a
+copy that was retitled, is dated more than a day from the other, or has no
+readable date, unless the two links agree. That the feed spells its links the
+way the cards do has not been checked against a live feed.
+
+**No backlog on the first run.** The cards are new ids for an established
+company, so the first-run rule does not cover them. `MAX_AGE_DAYS` does: a card
+more than seven days old is recorded and not posted.
+
+**`GLXY site` is healthy only if an announcement was read.** Cards on their
+own mean the announcement markup moved, and ops is told.
+
+The run logs how many cards of each kind it skipped, so a short list is not
+read as a short page.
 
 ### Hut 8 is scraped
 
@@ -1417,7 +1531,10 @@ authorized shares, so posting all proxies would bury the seven that matter
 under one or two a year per company saying nothing. It **fails closed** —
 unfetchable or unreadable means no post — which is the opposite of
 `carries_press_release()`, because the failure here would be posting "Proxy
-statement" with no reason to read it.
+statement" with no reason to read it. But not for good: a proxy that could not
+be read is logged as unread, left out of `seen` and retried every run until
+the seven-day limit. Until 2026-12-22 it was logged as `proxy proposes no
+share-ceiling increase` and never tried again.
 
 **A reverse split is not a rise, and this is not a rare edge.** A reverse
 split cuts the issued count, so unissued headroom rises *relatively*, and
@@ -1493,6 +1610,15 @@ The 144 reports `noOfUnitsOutstanding` in the same filing, so the fraction is
 free, and it is the only figure comparable across a roster whose share counts
 run from 78 million to over a billion. A bare share count invites the reader to
 supply a baseline from intuition.
+
+**A notice can cover several blocks, and the title adds them up.** The whole
+securities section repeats per broker or per class. RIOT
+`0001415889-23-009032`, read on 2026-12-22, sells 258,196 shares through one
+broker and 16,500 through another; the first block alone would have understated
+it. The title gives the totals and `in 2 blocks`. A figure missing from any
+block is left out. The percentage appears only when every block states the same
+class and the same shares outstanding, which that filing does not. It was the
+one such notice among 32 read, four each from eight companies.
 
 **Two things to know before parsing one.** The seller is nested inside
 `issuerInfo`, beside an `issuerName`, and the broker has a field literally
@@ -1654,6 +1780,7 @@ baseline.
   seen before posting, so a dropped post would be lost permanently. `post()`
   honours Discord's `retry_after` (capped at 30s, one retry), and anything
   still failing is removed from `state["seen"]` so the next run retries it.
+  See [what the ops channel is told](#what-the-ops-channel-is-told).
   Rate limiting is most likely during earnings season — exactly when the items
   matter most. Do not simplify this into a fire-and-forget POST.
 - **Don't add a `pull_request` trigger.** Only `schedule` and
@@ -1688,6 +1815,10 @@ Lines worth reacting to:
 | `WEBHOOK_URL_INSIDER not set — skipping insider channel` | Either intentional, or the secret isn't mapped into the workflow's `env:` block. An unmapped secret reads as empty, which is indistinguishable from disabled. |
 | `HTTP 404` on one feed | Usually an IR site replatforming, not a removed feed. Check the platform before giving up. |
 | `ReadTimeout` | A WAF stalling the request. Check the browser headers are still being sent. |
+| `READ FAILED, EDGAR did not serve this company` | The status is on the line above. Ops is told after two runs in a row. |
+| `N item(s) missed while dark` | A source came back; these are past the age limit and will not post. |
+| `proxy statement(s) COULD NOT BE READ` | Retried every run until seven days old. If it persists, open the link. |
+| `DISCORD CONFIRMED NO POST` | Check the webhook first. State was saved. Items that failed are retried; items sent without an answer are not, so look for those in the channel. |
 | `NO FEED` | Autodiscovery found nothing on that URL. |
 | `Not found on EDGAR` | Only possible for `TICKERS` entries; pin the company by CIK in `EXTRA_CIKS` instead. |
 | `rate limited, waiting Ns` | Discord 429. Normal during heavy bursts; the item is retried automatically. |
@@ -1799,11 +1930,12 @@ changes what it serves.** `read_dgxx()` asks for 25 of the 197 releases its
 CMS holds, and a default that moved would make the other 172 unseen, old and
 eligible at once. Feeds do it too — BGDE's serves 20 where most serve 10.
 
-The cost is worth stating rather than leaving implicit: an outage longer than
-seven days would drop everything older than the window, silently. That has
-never happened — it needs seven days of silence against a measured maximum gap
-of about five hours — and an absent run is visible in the run history in a way
-a suppressed post is not. Kept on that trade.
+The cost is worth stating rather than leaving implicit: a source dark for
+longer than seven days loses everything it published before the last week. This
+section used to say that had never happened. It had not for the workflow, whose
+longest gap is about five hours, but it has for single sources, first on
+2026-11-03. The limit is kept and the loss is now named: see
+[what the ops channel is told](#what-the-ops-channel-is-told).
 
 ### `audit_pending.py` was deleted with this change
 
