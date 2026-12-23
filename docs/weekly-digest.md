@@ -274,7 +274,7 @@ two different measures.
 Two limits. The four-week table that stood here until 2026-12-22 (12, 8, 9, 12
 / 4, 4, 3, 3 / 3, 2, 2, 1) could not be reproduced on either arithmetic, so the
 ten-week window, which reproduces exactly at 35, replaced it. The
-`CONVERGENCE_THRESHOLD` of 3 and the co-occurrence table below were also set on
+`CONVERGENCE_THRESHOLD` of 3 and the co-occurrence table above were also set on
 inflated short volume. A `backfill=10` run on each arithmetic (W42-W51,
 2026-12-22) gives 20 convergences old and 18 corrected, so 3 stands. The
 co-occurrence table itself has not been redone.
