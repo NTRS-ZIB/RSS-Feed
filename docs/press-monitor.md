@@ -217,8 +217,10 @@ more than 24 hours late would read as 24 hours too early, and the maxima sit
 close enough to 1440 that a few in early December may be. Eight workflows have
 one unclaimed slot each, on 2 or 3 December: a fire was lost there, but which
 one is not knowable. For an hourly cron the subtraction means nothing, since a
-run arriving at 01:10 could belong to any fire of the evening. Runs are missing
-from this only if GitHub has deleted them.
+run arriving at 01:10 could belong to any fire of the evening. GitHub returns
+at most 1000 runs per filtered query whatever `--limit` says, newest first and
+without an error; this window held 794. Split a longer one by date, as
+`--created "2026-08-01..2026-09-15"`, and check each part is under 1000.
 
 **What it replaced.** On 2026-08-04, over the 30 scheduled runs the repo had
 then, lateness was 51 to 173 minutes: a mean of 134 for crons at 05:00 to 15:59
