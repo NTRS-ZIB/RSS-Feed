@@ -1,9 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411083",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411078",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411074",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411073",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-411070",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-411065",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-411064",
@@ -999,7 +995,13 @@
   "GLXY:2026-09-09 galaxy provides update ercot batch zero large load classifications",
   "GLXY:https://investor.galaxy.com/news-releases/news-release-details/bank-leumi-partners-galaxy-be-first-bank-israel-offer-digital",
   "GLXY:2026-08-14 bank leumi partners galaxy be first bank israel offer digital asset trading",
-  "GLXY:2026-08-15 bank leumi partners galaxy be first bank israel offer digital asset trading"
+  "GLXY:2026-08-15 bank leumi partners galaxy be first bank israel offer digital asset trading",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-132444",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-132452",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-132446",
+  "urn:tag:sec.gov,2008:accession-number=0001595888-26-000180",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012630",
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005439"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,22 +1010,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
   "BKKT": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
   "BTDR": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
   "CIFR": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
@@ -1032,12 +1034,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
   "IREN": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
@@ -1058,7 +1060,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 3,
+   "fails": 4,
    "alerted": true,
    "since": 1798057869
   },
