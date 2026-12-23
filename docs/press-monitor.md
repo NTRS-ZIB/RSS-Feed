@@ -626,6 +626,49 @@ Two different outcomes, easily confused:
 - **Failed to post** — un-marked and retried on the next run. Also deliberate;
   see the rate limiting note below.
 
+### A feed id is recorded with its company
+
+Feed and site-reader items are stored in `seen` as `TICKER:id`, for example
+`VIP:9651`. EDGAR items stay as bare accession strings: those are unique
+everywhere, and one that concerns two roster companies is one filing.
+
+**Until 2026-12 feed ids were stored bare, and it almost certainly lost a
+release.** The platform behind BKKT, BTDR, CIFR, GLXY, IREN and VIP numbers its
+releases, and the ranges overlap. BTDR's `9446` was recorded on 2026-08-10.
+Vulcan's own `9446` came out between about 10 and 18 August, matched it, and
+did not post, with nothing in the log. Which company each id belonged to is
+worked out from the order of ids in old versions of `state.json`, because the
+run log has expired.
+
+**The changeover.** About 345 bare feed ids were still in the list, which takes
+in about ten new ids a day, so they leave slowly. A bare id counts only for an
+item published before `feed_ids_keyed_from`, a time `state.json` records on the
+first run with the new keys:
+
+- Nothing already posted is reposted, because it was published before then.
+- A release published later cannot be swallowed, because it was never recorded
+  bare and any match belongs to another company.
+- `MAX_AGE_DAYS` later the rule has no effect on posting. A feed that was
+  refused for weeks and answers again is limited by the age floor alone, and
+  what it posted before the outage is too old to post twice.
+- The gap that is left: a release published before that time and first read
+  after it can still match another company's bare id, for `MAX_AGE_DAYS`.
+- An item with no date counts as published before. It could not post anyway.
+
+A release recognised by its bare id is recorded again under its new key, so
+the first run logs about 180 items `already recorded under an older id`. A feed
+that answers again later logs its own.
+
+**A rename does not repost anything**, provided the old symbol is moved into
+`alt_symbols` in the same edit that changes `ticker`, as
+[watchlist.md](watchlist.md) already asks. The id is also looked up under each
+former symbol.
+
+**The cap still fits.** `seen` keeps at least 1,000 ids and has to cover
+`MAX_AGE_DAYS`. The busiest seven days since August added about 330, so the
+oldest id is about three weeks old at worst and usually about three months.
+A prefix does not change the count.
+
 ### A filter change only ever applies forward
 
 Everything fresh is marked seen **up front**, before any filter runs. That is
@@ -1699,8 +1742,8 @@ file is an output.
 
 *The company has no ids in `seen`* is the obvious test and it cannot be used.
 `seen` is capped at `max(1000, items_this_run * 3)` and is **saturated at
-exactly 1000**, so ids are actively evicted; and a uid is a bare accession
-number carrying no company, so the question cannot be asked of the file at all
+exactly 1000**, so ids are actively evicted; and an EDGAR uid is a bare
+accession number carrying no company, so the question cannot be asked of the file at all
 — only of an intersection with the current run, which an eviction silently
 empties. **A company whose ids had aged out would look brand new and its real
 backlog would be suppressed without a word** — the exact failure the rule

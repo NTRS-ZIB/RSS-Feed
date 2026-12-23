@@ -16,7 +16,11 @@ what stop it quietly ceasing to.
 
 import contextlib
 import io
+import json
+import pathlib
 import sys
+import tempfile
+import time
 import types
 
 sys.modules.setdefault("feedparser", types.ModuleType("feedparser"))
@@ -48,6 +52,57 @@ def health_run(state, feed_ok):
     finally:
         pm.OPS_WEBHOOK_URL = saved
     return buf.getvalue()
+
+
+def feed_item(ticker, raw, published, title="T"):
+    """One item the way collect_ir returns it: built bare, then keyed."""
+    return pm.key_by_company([{
+        "uid": raw, "ticker": ticker, "source": f"{ticker} IR",
+        "title": title, "link": "", "published": published,
+        "is_edgar": False}])[0]
+
+
+def full_run(state, ir_items, post_ok=True):
+    """pm.main() with every fetch, post and second file stubbed.
+
+    Returns (titles posted, the state it saved). requests is replaced with
+    something that raises, so a path nobody stubbed fails here instead of
+    reaching a real webhook.
+    """
+    posted = []
+
+    class NoNetwork:
+        RequestException = pm.requests.RequestException
+
+        def __getattr__(self, name):
+            raise AssertionError(f"requests.{name} reached from a test")
+
+    def fake_post(item, webhook, color=None):
+        posted.append(item["title"])
+        return post_ok
+
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d) / "state.json"
+        path.write_text(json.dumps(state))
+        stubs = {
+            "STATE_FILE": path, "DRY_RUN": False,
+            "WEBHOOK_URL": "stub", "INSIDER_WEBHOOK_URL": "",
+            "OPS_WEBHOOK_URL": "", "SEC_USER_AGENT": "stub",
+            "requests": NoNetwork(), "post": fake_post,
+            "collect_all": lambda resolved: ([], []),
+            "collect_ir": lambda: (ir_items, {}),
+            "record_disclosed_dates": lambda items, uids: None,
+        }
+        saved = {k: getattr(pm, k) for k in stubs}
+        try:
+            for k, v in stubs.items():
+                setattr(pm, k, v)
+            with contextlib.redirect_stdout(io.StringIO()):
+                pm.main()
+            return posted, json.loads(path.read_text())
+        finally:
+            for k, v in saved.items():
+                setattr(pm, k, v)
 
 
 def main():
@@ -899,6 +954,127 @@ def main():
     check("REFUSED names the statuses discovery must not retry",
           403 in pm.REFUSED and 200 not in pm.REFUSED,
           f"REFUSED = {pm.REFUSED}")
+
+    print("\nFEED IDS BELONG TO ONE COMPANY")
+    # THE INCIDENT. BTDR's 9446 was recorded on 2026-08-10, and Vulcan's own
+    # 9446, published days later, was then taken for already posted.
+    # Mutation: `item["uid"] = f"{ticker}:{raw}"` -> `item["uid"] = raw`.
+    now = time.time()
+    hour, day = 3600, 86400
+    btdr = feed_item("BTDR", "9446", now)
+    vip = feed_item("VIP", "9446", now)
+    check("ONE COMPANY'S ID DOES NOT HIDE ANOTHER'S RELEASE",
+          pm.is_unseen(vip, {btdr["uid"]}, set(), 0), vip["uid"])
+    # Mutation: `item["uid"] in seen_uids` -> `False` in is_unseen.
+    check("the same company's id still counts as seen",
+          not pm.is_unseen(feed_item("BTDR", "9446", now), {btdr["uid"]},
+                           set(), 0))
+    # Mutation: `if not raw:` -> `if False:`.
+    check("an item with no id does not become BKKT:None",
+          not pm.is_unseen(feed_item("BKKT", None, now), set(), set(), 0),
+          "it could not be told from any other item with no id")
+    # Mutation: `alternates.get(ticker, [])` -> `[]`.
+    check("A RENAME DOES NOT REPOST THE LAST WEEK",
+          not pm.is_unseen(feed_item("DRK", "9446", now), {"ANY:9446"},
+                           set(), 0),
+          "DRK was ANY until 2026-09-16; the old symbol is in alt_symbols")
+
+    # Every reader leaves collect_ir keyed, feeds and scrapers alike.
+    # Mutation: `key_by_company(items + scraped)`
+    #        -> `key_by_company(items) + scraped`.
+    names = ("scrape_hut8", "scrape_galaxy", "read_dgxx", "read_abtc",
+             "parse_feed", "IR_FEEDS")
+    saved = {n: getattr(pm, n) for n in names}
+
+    def raw_item(ticker, uid):
+        return {"uid": uid, "ticker": ticker, "title": uid, "published": now}
+
+    try:
+        pm.scrape_hut8 = lambda: [raw_item("HUT", "https://h/1")]
+        pm.scrape_galaxy = lambda: [raw_item("GLXY", "https://g/1")]
+        pm.read_dgxx = lambda: [raw_item("DGXX", "dgxx:1")]
+        pm.read_abtc = lambda: [raw_item("ABTC", "abtc:1")]
+        pm.parse_feed = lambda url: pm.FeedRead([{"id": "9446"}], 200)
+        pm.IR_FEEDS = {"BTDR": "https://b/f", "VIP": "https://v/f"}
+        with contextlib.redirect_stdout(io.StringIO()):
+            got, _ok = pm.collect_ir()
+    finally:
+        for n, v in saved.items():
+            setattr(pm, n, v)
+    check("collect_ir keys every feed and every site reader",
+          sorted(i["uid"] for i in got) == [
+              "ABTC:abtc:1", "BTDR:9446", "DGXX:dgxx:1", "GLXY:https://g/1",
+              "HUT:https://h/1", "VIP:9446"], str([i["uid"] for i in got]))
+
+    print("\nTHE CHANGEOVER FROM BARE IDS")
+    cut = now - 2 * day
+    # Mutation: `< keyed_from` -> `< 0`.
+    check("a bare id still covers what was published before the changeover",
+          not pm.is_unseen(feed_item("VIP", "9651", cut - hour), {"9651"},
+                           set(), cut),
+          "ignoring them would repost a week of releases at once")
+    # Mutation: `< keyed_from` -> `< float("inf")`.
+    check("A BARE ID DOES NOT COVER WHAT WAS PUBLISHED AFTER IT",
+          pm.is_unseen(feed_item("VIP", "9651", cut + hour), {"9651"},
+                       set(), cut),
+          "it can only be another company's")
+    # Mutation: `(item.get("published") or 0) < keyed_from`
+    #        -> `0 < (item.get("published") or 0) < keyed_from`.
+    check("a dateless item matching a bare id stays seen",
+          not pm.is_unseen(feed_item("VIP", "9651", 0), {"9651"}, set(), cut),
+          "it could not post anyway, and would raise the ops notice again")
+
+    print("\nTHE SAME, THROUGH A WHOLE RUN")
+    established = {c: "2026-07-01" for c, _ in pm.EXTRA_CIKS.values()}
+
+    def stored(seen, **extra):
+        return {"seen": list(seen), "initialized": True,
+                "companies": established,
+                "forms": {f: "2026-07-01" for f in pm.FORM_TYPES}, **extra}
+
+    # The first run under the new keys, over a list holding only bare ids.
+    # Mutation: `[i for i in items if is_unseen(i, seen, accessions,
+    # keyed_from)]` loses its `keyed_from`.
+    posts, state = full_run(stored(["9446", "9651"]), [
+        feed_item("VIP", "9651", now - day, "already posted"),
+        feed_item("VIP", "9700", now - hour, "new")])
+    check("THE CHANGEOVER RUN REPOSTS NOTHING", posts == ["new"], str(posts))
+    check("a new release is recorded under its company",
+          "VIP:9700" in state["seen"] and "9700" not in state["seen"])
+    # Mutation: the rekey loop's `if item["uid"] and ...` -> `if False and`.
+    check("a release known by its bare id is recorded under its key too",
+          state["seen"].count("VIP:9651") == 1, str(state["seen"]))
+    # Mutation: `state.setdefault("feed_ids_keyed_from", int(time.time()))`
+    #        -> `state["feed_ids_keyed_from"] = int(time.time())`.
+    kept = state["feed_ids_keyed_from"] - day
+    _posts, later = full_run(dict(state, feed_ids_keyed_from=kept), [])
+    check("the changeover moment is recorded once and then kept",
+          later["feed_ids_keyed_from"] == kept,
+          "moving it every run would honour bare ids for good")
+
+    # Edited after the changeover, on a feed that restamps edits.
+    # Same mutation as the rekey check above.
+    posts, _s = full_run(dict(state, feed_ids_keyed_from=now - 2 * hour),
+                         [feed_item("VIP", "9651", now - hour, "edited")])
+    check("an edited, restamped release is not reposted", posts == [],
+          str(posts))
+
+    # A feed refused since before the changeover answers again three weeks on.
+    # Mutation: `< keyed_from` -> `< float("inf")`, or the age floor removed.
+    posts, _s = full_run(
+        stored(["9446", "9651"], feed_ids_keyed_from=now - 21 * day), [
+            feed_item("VIP", "9651", now - 40 * day, "posted before outage"),
+            feed_item("VIP", "9655", now - 15 * day, "missed, too old"),
+            feed_item("VIP", "9446", now - day, "new, BTDR's old number")])
+    check("A RETURNING FEED POSTS ONLY WHAT IS NEW AND RECENT",
+          posts == ["new, BTDR's old number"], str(posts))
+
+    # Mutation: `if u not in lost]` -> `]` where failures are un-marked.
+    _posts, state = full_run(stored([]), [
+        feed_item("VIP", "9700", now - hour, "refused by Discord")],
+        post_ok=False)
+    check("a failed post is un-marked under its company key",
+          "VIP:9700" not in state["seen"], "so the next run retries it")
 
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")
