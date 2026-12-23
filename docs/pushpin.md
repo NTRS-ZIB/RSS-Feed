@@ -16,9 +16,10 @@ what an operator needs.
 which keeps it clear of the two poll-loop workflows that hold a runner for
 about 45 minutes each between 07:00 and 23:59.
 
-Punctuality does not matter here, which is unusual for this repo. Scheduled runs
-land 51 to 173 minutes late, measured. Against a 30-day threshold that is 0.2%
-of the window, and a dropped run means a message dies tomorrow instead of today.
+Punctuality does not matter here, which is unusual for this repo. Its runs
+landed 1 to 23 hours late over the eight weeks to 2026-12-22, a median of 8.
+Against a 30-day threshold a full day is 3% of the window, and a dropped run
+means a message dies tomorrow instead of today.
 
 ## How to keep a message
 

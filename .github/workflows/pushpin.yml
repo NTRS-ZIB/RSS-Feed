@@ -7,14 +7,14 @@ on:
     # minutes each between 07:00 and 23:59.
     #
     # PUNCTUALITY DOES NOT MATTER HERE and that is unusual for this repo.
-    # Scheduled runs on this repo land 51-173 minutes late, measured. Against a
-    # 30-day threshold that is 0.2% of the window, and a dropped run means a
-    # message dies tomorrow instead of today.
+    # This one landed 1 to 23 hours late over the eight weeks to 2026-12-22, a
+    # median of 8. Against a 30-day threshold a full day is 3% of the window,
+    # and a dropped run means a message dies tomorrow instead of today.
     #
-    # It does interact with PUSHPIN_CONDEMN_HOURS=20, and the margin was
-    # checked rather than assumed: worst case is a very late run followed by an
-    # early one, 24h - 173m + 51m = 21h58m between fires, which still clears
-    # 20h. A shorter cron interval would not.
+    # It does interact with PUSHPIN_CONDEMN_HOURS=20. A very late run followed
+    # by an earlier one can fall inside 20h (2 of 55 gaps in that window, the
+    # shortest 15h), and then a condemned message waits for the next run. It
+    # is never deleted early. A shorter cron interval would do that routinely.
     - cron: "40 3 * * *"
   workflow_dispatch:
     inputs:

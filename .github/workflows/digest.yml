@@ -13,11 +13,11 @@ name: Weekly digest
 # have used for months to post twice a month off a daily check.
 #
 # 17:00 UTC, AND THE HOUR IS OFF THE DELAY DISTRIBUTION RATHER THAN
-# CONVENIENCE. Scheduled runs here are never on time and the lateness is
-# bimodal: 83-173 minutes in the 05:00-15:59 UTC window against 51-71 in the
-# 16:00-23:59 one (docs/press-monitor.md). Firing in the afternoon regime costs
-# about an hour and a half less drift, and drift is drop exposure. 17:00 lands
-# around 17:51-18:11.
+# CONVENIENCE. Scheduled runs here are never on time, and crons from 16:00 UTC
+# on run less late than earlier ones: by about 70 minutes when this was chosen,
+# by about 2h45m over the eight weeks to 2026-12-22 (docs/press-monitor.md).
+# In those weeks 17:00 landed 1.5 to 21 hours later, a median of 6, so a fire
+# can start on the next UTC day.
 #
 # SATURDAY IN NEW YORK IS THE FIRST ELIGIBLE DAY, and that falls out of the
 # gate rather than the cron: recent_weeks() only returns a week once its Friday

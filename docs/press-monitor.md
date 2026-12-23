@@ -141,23 +141,15 @@ Inside an active run coverage is 100% for every half hour from 10:00 to 15:00 �
 23:07 fire is credited for reaching past midnight, which the simulation did not
 model.
 
-**Extending the window end is the only thing that reaches it, and it is
-deliberately deferred.** There is no delay measurement below 05:00 UTC at all —
-the morning regime was measured from 05:00 and the evening to 23:59 — so
-choosing an end time now would be reasoning from a distribution nobody has
-measured, which is the same error the 10:00 start was built on.
+**That simulation used the August delays and no longer describes delivery.**
+Over the eight weeks to 2026-12-22 the press monitor got 2.3 runs a weekday, and
+27 of its 96 started between 00:00 and 06:00 UTC: late evening fires now land
+in the block they were expected to miss. The window end is unchanged, because
+with fires this late and this few, moving a nominal time decides very little.
 
-The measurement arrives on its own: the new `07:07` and `08:07` fires sit in a
-span that previously had no data, so about a week of them gives something to
-reason from.
-
-**A heartbeat is deferred for the same reason.** The failure notice below
-catches failures, not absences, and absence is the more common failure here — a
-dropped scheduled run produces no event at all. A heartbeat that complains when
-no run has been seen in N hours is the thing that would catch it, but N is
-unmeasured for a third of the day, and a heartbeat with a guessed threshold
-either cries wolf or sleeps through the thing it exists for. **Deferred pending
-the small-hours delay data, not overlooked.**
+**A heartbeat was measured and rejected**, see [rejected.md](rejected.md). The
+failure notice below catches failures, not absences: a dropped scheduled run
+produces no event at all.
 
 ### Why the granularity moved off the cron and into the job
 
@@ -171,50 +163,78 @@ reliable somewhere GitHub cannot drop it.
 
 ### Measured: scheduled runs on this repo are never on time
 
-Measured 2026-08-04 across all 30 scheduled runs the repo had produced, comparing
-each run's creation time against its own cron:
+**Re-measured 2026-12-22, and it is hours now, not minutes.** All 627 runs of
+the fifteen once-a-day and weekly crons from 2026-10-27 to 2026-12-22:
 
 ```
-n=30   min=51m   median=70m   mean=95m   max=173m
-within GitHub's documented 15-25 min drift: 0 of 30
+n=627   min=41m   median=425m   mean=499m   max=1424m
+inside the 173m ceiling measured in August: 9 of 627
 ```
 
-**The delay is bimodal by time of day**, and the split is not subtle:
+| arrived | n | median | max |
+|---|---|---|---|
+| 27 Oct to 15 Nov | 223 | 322 | 611 |
+| 16 to 30 Nov | 156 | 472 | 769 |
+| 1 to 13 Dec | 142 | **803** | 1424 |
+| 14 to 22 Dec | 106 | 379 | 1303 |
 
-| regime | n | delay |
-|---|---|---|
-| 05:00–15:59 UTC (US morning) | 14 | 83–173 min, mean **134** |
-| 16:00–23:59 UTC (US afternoon/evening) | 16 | 51–71 min, mean **61** |
+It moves by the week, so read any one figure with its dates. The daily median
+peaked at 1391 on 3 December and was 195 to 274 from 17 to 20 December. **The
+hour still matters, less than it did**: crons from 16:00 UTC on ran a median 322
+late, 05:00 to 15:59 ran 488, and Pushpin at 03:40 ran 500.
 
-Per workflow, delay of each run in minutes:
+Per workflow, minutes late:
 
-| workflow | cron | delays |
-|---|---|---|
-| threshold | `15 5 * * 2-6` | 142, 152 |
-| snapshot | `0 11 * * 1-5` | 153, 113 |
-| earnings | `30 12 * * 1` | 173 |
-| ftd | `0 13 * * *` | 134, 83, 85, 159, 140 |
-| letters | `30 13 * * 1-5` | 154, 147 |
-| dilution | `0 15 * * 1-5` | 132, 116 |
-| monitor | `7 10-23 * * 1-5` | 52 |
-| spikes | `9 10-22 * * 1-5` | 51 |
-| btc | `15 21 * * 1-5` | 63, 60, 61 |
-| grid | `20 21 * * 1-5` | 66, 69 |
-| recap | `30 21 * * 1-5` | 64, 61, 62 |
-| crossings | `45 21 * * 1-5` | 55, 53 |
-| shortinterest | `0 22 * * 1-5` | 60, 61 |
-| regsho | `0 23 * * 1-5` | 63, 71 |
+| workflow | cron | n | min | median | max |
+|---|---|---|---|---|---|
+| pushpin | `40 3 * * *` | 56 | 67 | 500 | 1405 |
+| threshold | `15 5 * * 2-6` | 40 | 41 | 501 | 1423 |
+| snapshot | `0 11 * * 1-5` | 40 | 121 | 510 | 1281 |
+| earnings | `30 12 * * 1` | 8 | 522 | 653 | 1303 |
+| ftd | `0 13 * * *` | 56 | 150 | 477 | 1350 |
+| letters | `30 13 * * 1-5` | 40 | 151 | 496 | 1347 |
+| holder events | `45 13 * * 1-5` | 40 | 139 | 485 | 1334 |
+| dilution | `0 15 * * 1-5` | 40 | 127 | 452 | 1319 |
+| digest | `0 17 * * *` | 56 | 93 | 355 | 1274 |
+| btc | `15 21 * * 1-5` | 42 | 189 | 331 | 1424 |
+| grid | `20 21 * * 1-5` | 42 | 193 | 330 | 1421 |
+| recap | `30 21 * * 1-5` | 42 | 188 | 323 | 1414 |
+| crossings | `45 21 * * 1-5` | 42 | 179 | 312 | 1405 |
+| shortinterest | `0 22 * * 1-5` | 42 | 180 | 311 | 1401 |
+| regsho | `0 23 * * 1-5` | 41 | 173 | 300 | 1380 |
+
+**The two hourly crons have no lateness figure, only a delivery count.** Over
+41 weekdays the press monitor got 96 runs, 2.3 a weekday of the 17 asked for
+(2.6 to 30 November, 2.0 in December), and Volume spikes 71, 1.7 of 11.
+
+**Method.** `gh run list --event schedule --created ">=2026-10-27" --limit 3000
+--json workflowName,createdAt`, each run's creation time less the latest nominal
+slot of its own cron at or before it. No cron changed in the window.
+
+**Limits.** A run does not say which slot it belongs to. For a daily cron the
+rule is safe while lateness stays under a day: no slot was claimed twice. A run
+more than 24 hours late would read as 24 hours too early, and the maxima sit
+close enough to 1440 that a few in early December may be. Eight workflows have
+one unclaimed slot each, on 2 or 3 December: a fire was lost there, but which
+one is not knowable. For an hourly cron the subtraction means nothing, since a
+run arriving at 01:10 could belong to any fire of the evening. Runs are missing
+from this only if GitHub has deleted them.
+
+**What it replaced.** On 2026-08-04, over the 30 scheduled runs the repo had
+then, lateness was 51 to 173 minutes: a mean of 134 for crons at 05:00 to 15:59
+UTC and 61 from 16:00. Reasoning elsewhere that quotes 51, 61, 83 or 173
+minutes was built on that, and nothing was retuned when this was re-measured.
 
 Three consequences worth carrying:
 
-1. **A nominal time is not a real time.** `7 10-23` means the first check of the
-   day lands somewhere between 11:00 and 13:00 UTC, not 10:07. The intended
-   06:00 Eastern opening is really 07:00 Eastern at best.
-2. **The morning half of this window is the slow half**, which is also when
-   filings actually arrive.
+1. **A nominal time is not a real time.** An evening cron can land the next
+   morning, and a Friday one on Saturday. A component must take its date from
+   the data or from New York, never from the hour it was scheduled for.
+2. **A daily fire is late far more often than it is lost**: 8 lost in eight
+   weeks across fifteen workflows. The hourly ones mostly never arrive.
 3. **The old `*/15` "hit rate" was probably never a hit rate.** If every fire is
-   delayed 50–170 minutes, pending fires coalesce and survivors emerge roughly
-   one an hour. "48 asked, 3 arrived" is what that looks like counted as a rate.
+   delayed by more than its interval, pending fires coalesce and few survive.
+   "48 asked, 3 arrived" is what that looks like counted as a rate.
 
 ### Supersession: the concurrency group already keeps the newest run
 
@@ -243,9 +263,9 @@ question, so a late start asks the same question with better data.
 This is why a low cancellation rate is routine rather than a fault, and why
 `failure-notice.yml` never reports `cancelled`. The rate was ~3% when
 `BUDGET_MIN` was 55 and fires arrived hourly. Since the 2026-08-26 delivery
-collapse fires arrive a median 3.64h apart and a 165-minute job still finishes
-inside that gap, so cancellation stays low for a different reason than it used
-to. It returns in force if delivery recovers to hourly; see below.
+collapse fires arrive further apart than a 165-minute job lasts (never under
+191 minutes in the eight weeks to 2026-12-22), so cancellation stays low for a
+different reason than it used to. It returns in force if delivery recovers to hourly; see below.
 
 ### Registration lag when a cron changes
 
@@ -262,7 +282,7 @@ The loop runs one pass immediately and one on each fifteen-minute boundary until
 `BUDGET_MIN` minutes have elapsed **since the job started**.
 
 It was originally "run until the top of the next hour", which is wrong here for
-exactly the reason above: a fire nominally at `:07` arrives near `:59`, so a
+exactly the reason above: a fire nominally at `:07` can arrive near `:59`, so a
 wall-clock-hour deadline granted it seconds rather than an hour. On 2026-08-04 a
 live run started its step at 17:00:04 and ran four passes; six seconds earlier it
 would have run one, and printed `1 pass(es), 0 failed` while doing it.
@@ -308,7 +328,9 @@ before:
 
 Every fire that did arrive succeeded, so `failure-notice.yml` never fired: an
 undelivered scheduled run emits no `workflow_run` event at all. The daily and
-weekly crons are unaffected.
+weekly crons were unaffected then. They are not now: they still arrive, but
+hours late, and the hourly ones have thinned further, to 2.3 and 1.7 fires a
+weekday. See [never on time](#measured-scheduled-runs-on-this-repo-are-never-on-time).
 
 `BUDGET_MIN` is the one lever that answers this, and it is the rare fix that
 asks GitHub for **fewer** events rather than more. 165 minutes covers 76% of
@@ -474,7 +496,9 @@ exhibit filter.
 
 `audit_8k_items.py` prints the whole distribution from live EDGAR data,
 reading `ALWAYS_POST_ITEMS` and `PRESS_RELEASE_ITEMS` from `press_monitor` at
-runtime so it stays honest if the sets change:
+runtime so it stays honest if the sets change. Rates recorded before 2026-12-22
+divided by a fixed 19 months, so those from the 2026-09-09 run read about 7%
+high:
 
 ```bash
 gh workflow run "Audit 8-K items"
@@ -1766,8 +1790,9 @@ baseline.
 
 - **Scheduled workflows are disabled after 60 days of repo inactivity.** GitHub
   emails first. The `state.json` commits normally keep this from triggering.
-- **Cron drift.** Scheduled jobs are queued at low priority; `*/15` is
-  realistically 15–25 minutes and can be skipped under peak load.
+- **Cron drift.** Scheduled jobs are queued at low priority. Daily ones arrive
+  hours late here and most hourly ones never do; see
+  [never on time](#measured-scheduled-runs-on-this-repo-are-never-on-time).
 - **IR feeds behind WAFs.** Some IR platforms stall non-browser User-Agents
   instead of returning an error, which surfaces as `ReadTimeout`. The script
   sends browser-like headers to the IR hosts for this reason. SEC still gets

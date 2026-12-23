@@ -36,6 +36,7 @@ import os
 import sys
 import time
 from collections import Counter, defaultdict
+from datetime import date, datetime, timezone
 
 import requests
 
@@ -51,6 +52,9 @@ OLDER = "https://data.sec.gov/submissions/{name}"
 # tells you nothing; it is called out separately rather than ranked.
 STRUCTURAL = {"9.01"}
 
+# Start of the window the per-month rates are measured over.
+SINCE = date(2025, 1, 1)
+
 
 def sec_get(url):
     time.sleep(0.2)
@@ -58,6 +62,15 @@ def sec_get(url):
                                    "Accept-Encoding": "gzip, deflate"},
                      timeout=(10, 60))
     return r.json() if r.status_code == 200 else None
+
+
+def months_since(start, today):
+    """Months from `start` to `today`, counting part of a month as a fraction.
+
+    Taken from the clock because the window's end moves: a literal 19 here was
+    right in August 2026 and overstated every rate by a quarter by December.
+    """
+    return (today - start).days / (365.25 / 12)
 
 
 def filings():
@@ -131,14 +144,15 @@ def main():
     print("\n" + "=" * 92)
     print(f"WHAT THE CURRENT SET RESCUES — {sorted(pm.ALWAYS_POST_ITEMS)}")
     print("=" * 92)
-    recent = [r for r in rows if r[1] >= "2025-01-01"]
+    recent = [r for r in rows if r[1] >= SINCE.isoformat()]
+    months = months_since(SINCE, datetime.now(timezone.utc).date())
     resc_all = [r for r in rows
                 if (r[3] & pm.ALWAYS_POST_ITEMS) and not (r[3] & pm.PRESS_RELEASE_ITEMS)]
     resc_rec = [r for r in recent
                 if (r[3] & pm.ALWAYS_POST_ITEMS) and not (r[3] & pm.PRESS_RELEASE_ITEMS)]
     print(f"  full history : {len(resc_all)} filing(s) now post that previously did not")
     print(f"  since 2025   : {len(resc_rec)} filing(s), "
-          f"~{len(resc_rec)/19:.1f}/month")
+          f"~{len(resc_rec)/months:.1f}/month over {months:.1f} months")
     print("\n  most recent rescued filings:")
     for ticker, date, form, codes in sorted(resc_rec, key=lambda r: r[1],
                                             reverse=True)[:8]:
@@ -158,7 +172,7 @@ def main():
         by_co = Counter(t for t, _, _, codes in rows
                         if code in codes and not (codes & pm.PRESS_RELEASE_ITEMS))
         print(f"\n  {code}  {pm.ITEM_LABELS.get(code, '?')}")
-        print(f"    +{n} posts since 2025 (~{n/19:.1f}/month), "
+        print(f"    +{n} posts since 2025 (~{n/months:.1f}/month), "
               f"{dropped.get(code, 0)} dropped across full history")
         print(f"    concentration: "
               f"{', '.join(f'{t} {c}' for t, c in by_co.most_common(5))}")

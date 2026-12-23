@@ -155,8 +155,8 @@ jobs:
           }
 
           # The budget is elapsed time from THIS job's start, not the top of
-          # the next hour. Measured on this repo: every scheduled run is 51 to
-          # 173 minutes late, so a fire nominally at :07 arrives near :59 —
+          # the next hour. Every scheduled run on this repo is late by an
+          # unpredictable amount, so a fire nominally at :09 can arrive near :59,
           # and a wall-clock-hour deadline then granted it seconds of budget
           # instead of an hour. On 2026-08-04 six seconds of job-start jitter
           # was the difference between four passes and one, and the one-pass
@@ -166,7 +166,8 @@ jobs:
           # 55m SAT JUST UNDER THE 61m MEAN ARRIVAL GAP, and that gap is gone.
           # Raised to 130 on 2026-09-18. Since 2026-08-26 GitHub delivers a
           # median 3 of this workflow's 11 daily fires, 3.24h apart, so a 55m
-          # budget covered 28% of the interval between them.
+          # budget covered 28% of the interval between them. Over the eight
+          # weeks to 2026-12-22 it was 1.7 a weekday, never under 195m apart.
           #
           # 130 RATHER THAN THE 135 THAT WOULD HOLD RUNNER MINUTES AT PARITY.
           # Pre-collapse this workflow spent ~8 fires x ~50m = ~400 min/weekday;

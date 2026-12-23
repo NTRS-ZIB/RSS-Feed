@@ -31,10 +31,10 @@ root by `snapshot.yml`.
 `0 11 * * 1-5`, so 11:00 UTC on weekdays, before the US open. It posts nothing
 and writes exactly one file.
 
-**A scheduled run on this repo is never on time.** All 30 measured were 51 to
-173 minutes late; today's landed at 11:18. So the file's `generated` stamp is
-the only statement of when it was built, and a consumer must read it rather
-than assume 11:00. On a Monday morning the newest committed file is from
+**A scheduled run on this repo is never on time.** Over the eight weeks to
+2026-12-22 this one landed 2 to 21 hours after 11:00, a median of 8.5. So the
+file's `generated` stamp is the only statement of when it was built, and a
+consumer must read it rather than assume 11:00. On a Monday morning the newest committed file is from
 Friday, which is three days of EDGAR the consumer has not seen.
 
 A dry run fetches normally, prints what would change, and writes nothing:

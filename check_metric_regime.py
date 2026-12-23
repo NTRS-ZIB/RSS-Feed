@@ -47,6 +47,10 @@ WHEN TO REACH FOR IT
   measurement.
 
 HOW TO READ THE OUTPUT
+The header says how many of the roster's companies were measured and names the
+rest: absent from the data, or with too few aligned days, with the count. A
+missing reference is named there too, because section 4 needs both.
+
 Section 1 is the setup: if either reference's volatility ratio is far from 1.0
 while the subjects' median ratio is near it, the conditions for a mechanical
 result are present and sections 2 and 3 decide it.
@@ -112,6 +116,7 @@ FEED = "sip"
 DELAY_MINUTES = 20
 LOOKBACK_DAYS = 430
 HALF = 90                    # trading days per half
+MIN_DAYS = 2 * HALF + 5      # aligned days needed for two halves
 ANN = math.sqrt(252)
 
 
@@ -220,11 +225,23 @@ def stdev(vals):
 def halves(a, b):
     """(prior, recent) aligned return vectors for two series."""
     common = sorted(set(a) & set(b))
-    if len(common) < 2 * HALF + 5:
+    if len(common) < MIN_DAYS:
         return None
     rec, pri = common[-(HALF + 1):], common[-(2 * HALF + 2):-HALF]
     return ((returns_on(pri, a), returns_on(pri, b)),
             (returns_on(rec, a), returns_on(rec, b)))
+
+
+def coverage(eq, grid):
+    """(measured, short, absent) over SUBJECTS; `short` is (ticker, days).
+
+    Decided once here so that no section drops a short history in silence,
+    and so that every "N of M" below counts the same companies.
+    """
+    days = {s: len(set(eq[s]) & set(grid)) for s in SUBJECTS if s in eq}
+    return ([s for s in days if days[s] >= MIN_DAYS],
+            [(s, n) for s, n in days.items() if n < MIN_DAYS],
+            [s for s in SUBJECTS if s not in eq])
 
 
 def fisher_z(r):
@@ -248,13 +265,25 @@ def main():
     if not refs or not eq:
         sys.exit("No data.")
 
-    subjects = [s for s in SUBJECTS if s in eq]
     # The aligned grid: dates every reference has. The last one is printed
     # because identical output across two runs means either no new bar or a
     # broken fetch, and this date is what distinguishes them.
     grid = sorted(set.intersection(*[set(v) for v in refs.values()]))
-    print("%d subjects against %s, %d trading days per half."
-          % (len(subjects), " and ".join(refs), HALF))
+    subjects, short, absent = coverage(eq, grid)
+    print("%d of %d companies against %s, %d trading days per half."
+          % (len(subjects), len(SUBJECTS), " and ".join(refs), HALF))
+    if short:
+        print("Too few aligned days: %s."
+              % ", ".join("%s %d/%d" % (s, n, MIN_DAYS) for s, n in short))
+    if absent:
+        print("Not returned by the source: %s." % ", ".join(absent))
+    wanted = [s.split("/")[0] for s in CRYPTO_REFERENCES] + EQUITY_REFERENCES
+    missing = [r for r in wanted if r not in refs]
+    if missing:
+        print("REFERENCE MISSING: %s. One reference cannot tell a company moving"
+              % ", ".join(missing))
+        print("away from it from the reference going quiet, and section 4 is "
+              "skipped.")
     print("Last aligned bar %s, %d aligned days. If a session has closed since"
           % (grid[-1] if grid else "NONE", len(grid)))
     print("that date, these figures should have moved.\n")
@@ -270,7 +299,7 @@ def main():
     ratios = {}
     for label, ser in list(refs.items()) + [(s, eq[s]) for s in subjects]:
         common = sorted(set(ser) & set(grid))
-        if len(common) < 2 * HALF + 5:
+        if len(common) < MIN_DAYS:
             continue
         sp = stdev(returns_on(common[-(2 * HALF + 2):-HALF], ser))
         sr = stdev(returns_on(common[-(HALF + 1):], ser))
@@ -382,7 +411,7 @@ def main():
               % ("", "%s|%s pri->rec" % (a, b), "%s|%s pri->rec" % (b, a)))
         for s in subjects:
             common = sorted(set(eq[s]) & set(refs[a]) & set(refs[b]))
-            if len(common) < 2 * HALF + 5:
+            if len(common) < MIN_DAYS:
                 continue
             out = []
             for span in (common[-(2 * HALF + 2):-HALF], common[-(HALF + 1):]):
