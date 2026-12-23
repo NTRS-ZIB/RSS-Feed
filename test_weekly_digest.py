@@ -1126,6 +1126,15 @@ def main():
           firing_hd["level"] == wd.NOTABLE
           and firing_hd["figure"] == "1 >5% disclosure, 1 initial",
           firing_hd)
+    # Both 13D and 13G file one; the claim had measured the 13D tag's name.
+    check("holders: THE BASIS DOES NOT SAY A 13G HAS NO EVENT DATE",
+          "as of a date" in firing_hd["basis"]
+          and "no event date" not in firing_hd["basis"], firing_hd["basis"])
+    hd_latency = next(k["latency"] for k in wd.CONTRIBUTORS
+                      if k["key"] == "holders")
+    check("holders: nor does the stated latency",
+          "quarter end" in hd_latency
+          and "no event date" not in hd_latency, hd_latency)
 
     routine_hd_src = wd.Source("filings")
     routine_hd_src.data = {T: []}

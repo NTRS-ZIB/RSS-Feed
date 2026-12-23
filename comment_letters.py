@@ -94,6 +94,9 @@ FILING_INDEX = ("https://www.sec.gov/Archives/edgar/data/{cik}/{acc_nodash}/"
                 "{acc}-index.htm")
 REQUEST_GAP = 0.2
 
+# Discord refuses an embed whose description is longer than this.
+MAX_DESCRIPTION = 4096
+
 AMBER, GREY = 0xD29922, 0x5A6672
 
 
@@ -219,31 +222,31 @@ def build_table(rows):
 
 
 def build_embed(rows, new_count, window_start):
-    table = build_table(rows)
-    lines = [f"```\n{table}\n```"]
-
-    for r in rows:
-        if r["count"] >= NOTABLE_EXCHANGES:
-            lines.append(
-                f"**{r['ticker']}** {r['count']} exchanges since "
-                f"{r['earliest']:%d %b} — [latest]({r['newest_url']}) "
-                f"{'from SEC staff' if r['last_form'] == 'UPLOAD' else 'company reply'}"
-            )
-
-    lines.append(
-        f"_`From` is who sent the most recent letter: `SEC` means a staff "
-        f"comment is outstanding, `co` means the company has replied. "
-        f"Window: {LOOKBACK_DAYS} days, from {window_start:%d %b %Y}._"
-    )
-    lines.append(
+    table = f"```\n{build_table(rows)}\n```"
+    caption = [
+        f"_`From` is who sent the most recent letter. `SEC` can be the letter "
+        f"that closes the review, so open it to see; `co` means the company "
+        f"wrote last. "
+        f"Window: {LOOKBACK_DAYS} days, from {window_start:%d %b %Y}._",
         "_A review is scrutiny of disclosure, not an enforcement action. "
         "Most close with no change. EDGAR publishes correspondence at least "
-        "20 business days after a review completes, so this is never timely._"
-    )
+        "20 business days after a review completes, so this is never timely._",
+    ]
+
+    # Every SEC row gets its link, because only the letter itself says
+    # whether it closed the review. Newest first, as `rows` is, for as long as they fit.
+    links = [
+        f"**{r['ticker']}** {r['count']} exchange{'s' if r['count'] != 1 else ''}"
+        f" since {r['earliest']:%d %b}, [latest]({r['newest_url']}) "
+        f"{'from SEC staff' if r['last_form'] == 'UPLOAD' else 'company reply'}"
+        for r in rows
+        if r["count"] >= NOTABLE_EXCHANGES or r["last_form"] == "UPLOAD"]
+    while len("\n".join([table, *links, *caption])) > MAX_DESCRIPTION:
+        links.pop()
 
     return {
         "title": "SEC comment letters",
-        "description": "\n".join(lines),
+        "description": "\n".join([table, *links, *caption]),
         "color": AMBER if new_count else GREY,
         "footer": {"text": f"EDGAR UPLOAD/CORRESP · {new_count} new this run"},
         "timestamp": datetime.now(timezone.utc).isoformat(),

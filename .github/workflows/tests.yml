@@ -144,6 +144,8 @@ jobs:
         run: python -u test_pushpin.py
       - name: holder_events
         run: python -u test_holder_events.py
+      - name: comment_letters
+        run: python -u test_comment_letters.py
       - name: earnings_calendar
         run: python -u test_earnings_calendar.py
       - name: volume_spike

@@ -953,7 +953,10 @@ def phase_eventdate():
             time.sleep(GAP)
             raw = None
             for el in root.iter():
-                if tag_of(el) == "dateOfEvent":
+                # 13D's tag, then 13G's. Reading only the first is how this
+                # once reported the date absent from every 13G.
+                if tag_of(el) in ("dateOfEvent",
+                                  "eventDateRequiresFilingThisStatement"):
                     raw = el.text
                     break
             rows.append((ticker, r["filed"], r["form"], raw))

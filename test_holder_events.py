@@ -38,12 +38,13 @@ import os
 import sys
 import tempfile
 import types
+import urllib.error
 
 # BEFORE the import, not after. holder_events binds STATE_FILE at module scope
 # from this variable, so a redirect afterwards would be read too late and the
 # suite would write over the real bot-written state file.
 os.environ["HOLDER_STATE"] = os.path.join(
-    tempfile.gettempdir(), "test_holder_events_state.json")
+    tempfile.mkdtemp(prefix="test_holder_events_"), "state.json")
 
 sys.modules.setdefault("requests", types.ModuleType("requests"))
 
@@ -72,6 +73,69 @@ def migrated(st):
 def state(holders=None, era=None):
     """A state dict shaped the way load_state() leaves one."""
     return {"seen": [], "holders": dict(holders or {}), "era": dict(era or {})}
+
+
+# Two real roster companies, so the CIK-keyed bookkeeping in main() resolves.
+TWO = {t: he.CIKS[t] for t in ("CORZ", "NUAI")}
+
+
+def run_main(filings, holders=None, fails=(), broken=(), before=None,
+             unread=None, dry=False):
+    """holder_events.main() with the network and Discord stubbed.
+
+    `filings` is {ticker: [(accession, filed, form, name, pct)]} in EDGAR's
+    order, newest first. `fails` names the accessions whose post is refused and
+    `broken` the tickers whose index cannot be read. `before` is the state a
+    previous call returned, for a retry. `unread` maps an accession to the
+    reason read_filing gives for it. Returns (exit code, accessions
+    posted, state on disk, log).
+    """
+    path = he.STATE_FILE
+    by_acc, posted = {}, []
+    state = before or {
+        "seen": [], "holders": dict(holders or {}), "era": {}, "read": {},
+        "repairs": [he.REPAIR_ID], "not_subject": [],
+        "companies": {c: "2026-01-01" for c, _n in TWO.values()},
+        "forms": {f: "2026-01-01" for f in he.FORMS_TRACKED}}
+    path.write_text(json.dumps(state))
+
+    def filings_for(cik):
+        ticker = he.BY_CIK[int(cik)]
+        if ticker in broken:
+            raise OSError("refused")
+        rows = []
+        for acc, filed, form, name, pct in filings.get(ticker, []):
+            by_acc[acc] = {"people": [name], "pct": pct, "event": None,
+                           "subject": int(cik), "unnamed_blocks": 0}
+            rows.append({"form": form, "filed": filed, "accession": acc,
+                         "doc": "d"})
+        return rows
+
+    def post(embed):
+        acc = embed["url"].rsplit("/", 1)[1].replace("-index.htm", "")
+        if acc in fails:
+            return False
+        posted.append(acc)
+        return True
+
+    stubs = {"CIKS": TWO, "WEBHOOK": "stub", "DRY_RUN": dry,
+             "REQUEST_GAP": 0, "filings_for": filings_for, "post": post,
+             "read_filing": lambda cik, row: (
+                 (None, unread[row["accession"]])
+                 if row["accession"] in (unread or {})
+                 else (by_acc[row["accession"]], None))}
+    saved = {k: getattr(he, k) for k in stubs}
+    buf = io.StringIO()
+    try:
+        for k, v in stubs.items():
+            setattr(he, k, v)
+        with contextlib.redirect_stdout(buf):
+            code = he.main()
+        return code, posted, json.loads(path.read_text()), buf.getvalue()
+    finally:
+        for k, v in saved.items():
+            setattr(he, k, v)
+        path.unlink(missing_ok=True)
 
 
 def main():
@@ -138,6 +202,52 @@ def main():
           he.match_holder(st, "MARA", ["Heorot Power"]) is None,
           "same signature, different issuer, must be a separate position")
 
+    # Conversant's amendment on NUAI, 2026-11-16, typed in capitals.
+    filed = "NUAI|Conversant Capital LLC | Michael Simanovsky"
+    kind, prev, key = he.classify(state({filed: 5.3}), "NUAI",
+                                  ["CONVERSANT CAPITAL LLC"], 2.5)
+    check("LETTER CASE DOES NOT MAKE A NEW HOLDER",
+          (kind, prev, key) == (he.CHANGE, 5.3, filed),
+          f"got {kind} from {prev}; it posted as first seen here")
+    check("nor does punctuation",
+          he.match_holder(state({"CLSK|D. E. Shaw & Co., L.P.": 5.0}), "CLSK",
+                          ["D.E. Shaw & Co LP"]) is not None)
+    check("NAMES THAT DIFFER ONLY IN A DIGIT STAY TWO HOLDERS",
+          he.match_holder(state({"IREN|The Awassi Capital Trust #1": 5.0}),
+                          "IREN", ["The Awassi Capital Trust #2"]) is None,
+          "both trusts are real and hold separate positions")
+    check("a name with no letter or digit is still compared",
+          he.name_key("--") != he.name_key("**"),
+          "two empty keys would merge two strangers")
+    check("a new key keeps the name as filed",
+          he.classify(state(), "NUAI", ["D. E. Shaw & Co., L.P."], 6.0)[2]
+          == "NUAI|D. E. Shaw & Co., L.P.")
+
+    print("\nTHE ONE HOLDER STORED TWICE")
+    stale, current = he.SPLIT_HOLDERS[0]
+    other = "VIP|Conversant Capital LLC | Michael J. Simanovsky"
+    book = {stale: 5.3, current: 2.5, other: 9.9}
+    with open(os.environ["HOLDER_STATE"], "w", encoding="utf-8") as fh:
+        json.dump({"holders": book}, fh)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        once = he.load_state()["holders"]
+    os.remove(os.environ["HOLDER_STATE"])
+    check("LOAD_STATE KEEPS THE NEWER READING AND NOTHING ELSE CHANGES",
+          once == {current: 2.5, other: 9.9}, str(sorted(once.values())))
+    check("the merge is logged", "holder merge: dropped 5.3%" in buf.getvalue())
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        lone = he.merge_split_holders(state({stale: 5.3}))["holders"]
+    check("a key without its twin is left alone",
+          lone == {stale: 5.3} and not buf.getvalue(),
+          "deleting it would lose the only record of that holder")
+    check("BOTH KEYS OF EACH PAIR ARE THE SAME NAMES",
+          all([he.name_key(p) for p in a.split(" | ")]
+              == [he.name_key(p) for p in b.split(" | ")]
+              for a, b in he.SPLIT_HOLDERS),
+          "the list must never merge two different holders")
+
     print("\nCLASSIFICATION")
     # A first sighting below 5% is not an arrival, and calling it one rendered
     # "ABTC new >5% holder / Roxy Capital Corp / 0.20% of class", which is
@@ -189,14 +299,22 @@ def main():
 
     print("\nLATENCY IS MEASURED, NOT QUOTED")
     from datetime import date as _date
-    note = he.latency_note("SCHEDULE 13D/A", _date(2025, 4, 7), "2025-04-09")
-    check("a 13D states the measured gap", "2 days" in note, note)
-    note = he.latency_note("SCHEDULE 13G", None, "2026-08-14")
-    check("a 13G says WHY it carries no event date",
-          "no event date" in note and "position as of a date" in note)
-    note = he.latency_note("SCHEDULE 13D", None, "2026-08-14")
-    check("a 13D with no event date is not explained away as a 13G",
-          "position as of a date" not in note, note)
+    ev, filed = _date(2025, 4, 7), "2025-04-09"
+    note = he.latency_note("SCHEDULE 13D", ev, filed, he.ARRIVAL)
+    check("an original 13D that is an arrival crossed, and states the gap",
+          note.startswith("crossed 2025-04-07") and "2 days" in note, note)
+    # One case per condition, or a condition could go and nothing would show.
+    for what, form, kind in (
+            ("AN AMENDMENT", "SCHEDULE 13D/A", he.ARRIVAL),
+            ("a 13D from a holder already on record", "SCHEDULE 13D", he.CHANGE),
+            ("a 13G", "SCHEDULE 13G", he.ARRIVAL)):
+        note = he.latency_note(form, ev, filed, kind)
+        check(f"{what} does not say crossed",
+              note.startswith("event dated 2025-04-07") and "2 days" in note,
+              note)
+    note = he.latency_note("SCHEDULE 13G", None, "2026-08-14", he.ARRIVAL)
+    check("a filing without the field claims only that",
+          note == "filed 2026-08-14 · no event date in this filing", note)
 
     print("\nTITLES")
     row = {"form": "SCHEDULE 13G", "filed": "2026-08-14", "accession": "x"}
@@ -545,6 +663,12 @@ def main():
         check("A FETCH FAILURE NAMES THE EXCEPTION",
               rec is None and "RuntimeError" in why, why)
         fetch_why = why
+        check("AND SAYS IT WAS THE FETCH", why.startswith(he.FETCH_FAILED), why)
+        he.sec_get = as_get("<html><br></html>")
+        rec, why = he.read_filing("0001964789", row)
+        check("A SERVED DOCUMENT THAT WILL NOT PARSE IS NOT A FETCH FAILURE",
+              rec is None and "ParseError" in why
+              and not why.startswith(he.FETCH_FAILED), why)
 
         he.sec_get = as_get(
             "<edgarSubmission><formData><somethingElse>"
@@ -582,6 +706,19 @@ def main():
         check("the event date parses from the US format",
               str(rec["event"]) == "2025-09-03")
         check("both signatories are read", len(rec["people"]) == 2)
+
+        # The real shape of 0000895345-26-000488. Until 2026-12-22 only the
+        # 13D tag was read and every 13G post said the form files no date.
+        he.sec_get = as_get("""
+          <edgarSubmission><formData><coverPageHeader>
+            <eventDateRequiresFilingThisStatement>09/30/2026</eventDateRequiresFilingThisStatement>
+          </coverPageHeader><coverPageHeaderReportingPersonDetails>
+            <reportingPersonName>CONVERSANT CAPITAL LLC</reportingPersonName>
+            <classPercent>2.5</classPercent>
+          </coverPageHeaderReportingPersonDetails></formData></edgarSubmission>""")
+        rec, why = he.read_filing("0001964789", row)
+        check("A 13G'S EVENT DATE IS READ FROM ITS OWN TAG",
+              str((rec or {}).get("event")) == "2026-09-30", why or "")
 
         # A block with no name is skipped while the rest of the group is kept,
         # so the signature comes out short. Never measured before today.
@@ -669,6 +806,132 @@ def main():
           "a null-valued key matches next run and reads as a change")
     check("and that state is byte-identical too",
           json.dumps(st, sort_keys=True) == before)
+
+    print("\nTWO EVENTS FOR ONE HOLDER, AND A POST THAT FAILS")
+    # A 6% arrival, then a 9% amendment, and an unrelated holder between them.
+    two = {"CORZ": [("A-3", "2026-12-03", "SCHEDULE 13D/A", "New LP", 9.0),
+                    ("A-2", "2026-12-02", "SCHEDULE 13D", "Other LP", 7.0),
+                    ("A-1", "2026-12-01", "SCHEDULE 13D", "New LP", 6.0)]}
+    code, sent, st, _l = run_main(two)
+    check("with no failure all three post, oldest first",
+          (code, sent) == (0, ["A-1", "A-2", "A-3"]), f"{code} {sent}")
+    code, sent, st, _l = run_main(two, fails={"A-1"})
+    check("A HOLDER'S LATER EVENT WAITS FOR ITS FAILED ONE",
+          sent == ["A-2"], f"sent {sent}; 9% would show before the 6% arrival")
+    check("AND BOTH ARE UNDONE TO THE TRUE BASELINE",
+          st["holders"] == {"CORZ|Other LP": 7.0} and st["seen"] == ["A-2"],
+          f"{st['holders']} {st['seen']}; a 6.0 left behind loses the arrival")
+    check("the run ends non-zero", code == 1)
+    code, sent, st, _l = run_main(two, before=st)
+    check("THE RETRY REPLAYS THEM IN ORDER, NOTHING TWICE",
+          (code, sent) == (0, ["A-1", "A-3"])
+          and st["holders"].get("CORZ|New LP") == 9.0, f"{code} {sent}")
+    code, sent, st, _l = run_main(two, fails={"A-3"})
+    check("a failure of the later one alone keeps the earlier",
+          sent == ["A-1", "A-2"] and st["holders"].get("CORZ|New LP") == 6.0,
+          f"{sent} {st['holders']}")
+
+    print("\nTWO FILINGS OF ONE DAY ARE READ OLDEST FIRST")
+    # EDGAR's order, newest first: 0 of 828 same-day neighbours on four
+    # companies' indexes ran the other way on 2026-12-22.
+    code, sent, st, _l = run_main(
+        {"CORZ": [("B-2", "2026-12-01", "SCHEDULE 13G/A", "Fund LP", 8.0),
+                  ("B-1", "2026-12-01", "SCHEDULE 13G", "Fund LP", 6.0)]})
+    check("THE LATER FIGURE IS THE ONE LEFT STORED",
+          sent == ["B-1", "B-2"] and st["holders"] == {"CORZ|Fund LP": 8.0},
+          f"{sent} {st['holders']}")
+
+    print("\nAN INDEX THAT CANNOT BE READ IS NOT A QUIET DAY")
+    one = {"NUAI": [("C-1", "2026-12-01", "SCHEDULE 13D", "New LP", 6.0)]}
+    code, sent, st, log = run_main(one, broken={"CORZ"})
+    check("ONE FAILED COMPANY ENDS THE RUN NON-ZERO", code == 1, f"exit {code}")
+    check("it is named, with a count",
+          "1 of 2 companies could not be read: CORZ" in log)
+    check("WHAT WAS READ IS STILL POSTED AND SAVED",
+          sent == ["C-1"] and st["seen"] == ["C-1"], f"{sent} {st['seen']}")
+    code, _s, _st, log = run_main({}, broken={"CORZ", "NUAI"})
+    check("so does a total outage", code == 1 and "2 of 2 companies" in log)
+
+    print("\nA DOCUMENT THAT CANNOT BE FETCHED")
+    # www.sec.gov serves the documents and data.sec.gov the indexes, so every
+    # index can read normally while no document does.
+    down = f"{he.FETCH_FAILED}, HTTPError"
+    code, sent, st, log = run_main(one, unread={"C-1": down})
+    check("ENDS THE RUN NON-ZERO", (code, sent) == (1, []), f"exit {code}")
+    code, sent, _st, _l = run_main(one, unread={"C-1": down}, dry=True)
+    check("and a dry run too", (code, sent) == (1, []), f"exit {code}")
+    check("the company is named, with a count",
+          "1 filing(s) could not be fetched: NUAI 1" in log)
+    # An exit in two steps, with another company beside it.
+    steps = {"CORZ": [("D-2", "2026-12-02", "SCHEDULE 13D/A", "Old LP", 0.0),
+                      ("D-1", "2026-12-01", "SCHEDULE 13D/A", "Old LP", 7.0)],
+             **one}
+    code, sent, st, log = run_main(steps, holders={"CORZ|Old LP": 9.0},
+                                   unread={"D-1": down})
+    check("THE COMPANY'S LATER FILING WAITS, ANOTHER COMPANY'S DOES NOT",
+          sent == ["C-1"] and st["seen"] == ["C-1"]
+          and st["holders"]["CORZ|Old LP"] == 9.0, f"{sent} {st['holders']}")
+    check("what was held back is counted",
+          "1 later one(s) held back so they stay in order: CORZ 1" in log)
+    code, sent, st, _l = run_main(steps, before=st)
+    check("THE NEXT RUN REPLAYS THEM IN ORDER",
+          (code, sent) == (0, ["D-1", "D-2"])
+          and st["holders"]["CORZ|Old LP"] == 0.0, f"{sent} {st['holders']}")
+    code, sent, st, _l = run_main(steps, holders={"CORZ|Old LP": 9.0},
+                                  unread={"D-1": "parse failed, ParseError"})
+    check("A MALFORMED DOCUMENT BLOCKS NOTHING AND IS NOT AN OUTAGE",
+          (code, sent) == (0, ["D-2", "C-1"]), f"{code} {sent}")
+    # SCHEDULE 13G newly tracked on the run that loses a 13D.
+    mixed = {"CORZ": [("E-2", "2026-12-02", "SCHEDULE 13G", "Fund LP", 8.0),
+                      ("E-1", "2026-12-01", "SCHEDULE 13D", "New LP", 6.0)]}
+    _c, _s, only_13d, _l = run_main({})
+    del only_13d["forms"]["SCHEDULE 13G"]
+    code, sent, st, _l = run_main(mixed, before=only_13d,
+                                  unread={"E-1": down})
+    check("A FILING OF A NEWLY TRACKED FORM IS READ, NOT HELD",
+          sent == [] and st["seen"] == ["E-2"],
+          "held, it would post next run, when the form is no longer new")
+
+    print("\nONE RETRY FOR A PASSING FAULT")
+
+    def fetching(*outcomes):
+        """sec_get over a list of outcomes: (result or exception, calls)."""
+        left = list(outcomes)
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            got = left.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return got, None
+        kept = he.fetch, he.RETRY_WAIT
+        he.fetch, he.RETRY_WAIT = fetch, 0
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = he.sec_get("u", as_json=False)
+        except Exception as e:                                  # noqa: BLE001
+            got = type(e).__name__
+        finally:
+            he.fetch, he.RETRY_WAIT = kept
+        return got, len(calls)
+
+    def http(code):
+        return urllib.error.HTTPError("u", code, "", None, None)
+
+    he.retry_spent = False
+    check("A 503 IS RETRIED ONCE AND RECOVERS",
+          fetching(http(503), b"ok") == ("ok", 2))
+    check("a dropped connection too", fetching(OSError(), b"ok") == ("ok", 2))
+    check("A 403 IS NOT RETRIED",
+          fetching(http(403), b"ok") == ("HTTPError", 1),
+          "a refused User-Agent stays refused")
+    check("two faults in a row are reported",
+          fetching(http(503), http(503), b"ok") == ("HTTPError", 2))
+    check("AFTER A SPENT RETRY THERE ARE NO MORE",
+          fetching(http(503), b"ok") == ("HTTPError", 1),
+          "or an outage doubles the run, which has a 20 minute limit")
+    he.retry_spent = False
 
     print("\nTHE STATE FILE IS WRITTEN ATOMICALLY")
     # always() on the persist step means a run killed mid-write now reaches

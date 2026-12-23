@@ -42,31 +42,40 @@ fails in both directions:
 Signatory *overlap* rather than an exact set, so a group that gains one entity
 between amendments does not read as a new arrival.
 
+**Names are compared by letters and digits only, in one case**, and stored and
+shown as filed. On 2026-11-16 Conversant Capital's amendment on NUAI came in
+capitals and was posted as "already below the 5% threshold when first seen
+here", when the news was a fall from 5.3% to 2.5%. It also left the group in
+`holder_state.json` twice, the only such pair among 163. `SPLIT_HOLDERS` drops
+the stale one at load. It is a named pair rather than a rule, because the state
+holds no date per holder and so cannot say which of two values is newer.
+
 ## Latency is measured, not quoted
 
-Measured over 233 filings, 2026-08-07:
+Both families file an event date, under different tags:
 
-| | `dateOfEvent` | lag |
-|---|---|---|
-| **13D** | 77 of 77 — **100%** | median 3 days, 83% within 5, two over 45 |
-| **13G** | 0 of 156 — **0%** | n/a |
+| | tag | found | lag |
+|---|---|---|---|
+| **13D** | `dateOfEvent` | 77 of 77, 2026-08-07 | median 3 days, 83% within 5, two over 45 |
+| **13G** | `eventDateRequiresFilingThisStatement` | 28 of 28, 2026-12-22 | near 45 days when it is a quarter end, which is usual |
 
-**The absence is substantive, not a gap.** A 13D reports an *event* — crossing
-5% with intent — so it carries the date that happened. A 13G reports a
-*position as of a date* on a periodic schedule; there is no event to date, and
-the schema omits the field.
+**Until 2026-12-22 this page said a 13G files no event date**, "absent in 156
+of 156", and so did every 13G post. That measurement looked for the 13D tag, so
+it showed the tag was absent and not the date.
 
 ```
-13D  crossed 2025-06-24 · filed 2025-07-03 · 9 days
-13G  filed 2025-06-04 · a 13G reports a position as of a date rather than an
-     event, and files no event date — measured absent in 156 of 156
+13D    crossed 2025-06-24 · filed 2025-07-03 · 9 days
+other  event dated 2026-09-30 · filed 2026-11-16 · 47 days
 ```
+
+"Crossed" is for an original 13D that is an arrival. On an amendment nothing
+was crossed, and the date is that of the change.
 
 Neither quotes a statutory deadline. The 2024 amendments already changed those
 once; a component asserting a rule goes stale when the rule changes, one
 measuring the gap does not.
 
-**The field is US-formatted.** `dateOfEvent` reads `09/03/2025` while
+**The field is US-formatted.** It reads `09/03/2025` while
 `filingDate` in the same payload is ISO. The first measurement pass reported
 all 77 13D filings unparseable for that reason — a clean zero rather than an
 error.
@@ -180,6 +189,29 @@ case where pruning is catastrophic rather than harmless.
 succeeds, which is the whole distinction: an empty result means the company
 has no 13D/G, an exception means this run does not know.
 
+## An index or a document that cannot be fetched turns the run red
+
+The company is named with a count, everything else is posted and saved, and the
+run exits 1. Until 2026-12-22 it was logged and forgotten, so 22 failures out
+of 22 ended green with "Posted 0 of 0". Its filings are not marked seen, so
+they post once the index can be read again. The persist step runs under
+`always()`, so the red run still saves.
+
+**The documents come from another host**, `www.sec.gov` against `data.sec.gov`,
+so one can be down while every index reads normally. A filing that could not be
+fetched is named by company with a count and the run exits 1.
+
+**The same company's later filings are then held back**, unseen, for the next
+run. Which holder an unread filing belongs to is unknown, and reading on would
+let the retry post an older figure as news: a 0% exit posted on day one,
+followed on day two by "7.00%, up from 0.00%" from the filing before it. A
+document that was served and cannot be parsed does neither, because it never
+will parse and would block its company for ever.
+
+`sec_get` retries once after 5 seconds, so that one dropped connection is not a
+red run. A 403 or 404 is not retried, and after a retry has failed too there
+are no more in that run, or an outage would outlast the job.
+
 ## The one-shot repair
 
 The subject fix stops new wrong records. It cannot undo the ones already
@@ -285,6 +317,10 @@ makes two dormant defects live. All three shipped together.
   `prev` is `None` and the key did not exist, so the key is **removed** rather
   than set to `None`: a null-valued key matches on the next run and classifies
   as a change against nothing.
+  **When one holder has several events in a run**, a failure also holds back
+  that holder's later ones, and all of them are undone newest first after the
+  loop. Undoing them in posting order left the first event's figure as the
+  baseline, and the retry then dropped the arrival as sub-floor.
 - **`save_state` writes atomically.** A run killed by the job timeout mid-write
   would otherwise leave a truncated file for `git add`, and the next run reads a
   JSON error and starts from an empty state: a cold start reached by a clock.
