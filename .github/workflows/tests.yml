@@ -148,6 +148,10 @@ jobs:
         run: python -u test_crossings.py
       - name: daily_recap
         run: python -u test_daily_recap.py
+      # The same check as the pushpin sweep below, for the guards that decide
+      # which session the recap posts. About 20 seconds, offline.
+      - name: every recap guard fails when removed
+        run: python -u test_daily_recap.py --sweep
       # NOT A SUITE, and the reason is the same one the cadence branch check
       # below carries: on the only component that destroys, a green suite is
       # not evidence. This applies each of the fourteen named one-line changes

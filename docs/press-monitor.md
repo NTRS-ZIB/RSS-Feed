@@ -1797,7 +1797,8 @@ window to the cadence.
 | `dilution.py` | last share count | no | A missed run delays; the XBRL history persists |
 | `ftd_monitor.py` | `BASELINE_PERIODS` | no | Absence is stored as a literal zero rather than skipped |
 | `holder_events.py` | `seen` accessions, no age floor | no | A missed run only delays; the filing stays unseen until it posts. **Added to this table 2026-08-14** — it was absent, and it is the one component that later flooded, though not through this failure |
-| `daily_recap.py`, `btc_context.py`, `grid_context.py`, `volume_spike.py`, `build_snapshot.py` | none | no | Snapshots recomputed from source every run |
+| `daily_recap.py` | `last_close`, since 2026-12-22 | no | Posts the newest completed close only; the record stops a repeat and filters nothing else |
+| `btc_context.py`, `grid_context.py`, `volume_spike.py`, `build_snapshot.py` | none | no | Snapshots recomputed from source every run |
 | `earnings_calendar.py` | none | no | Projections recomputed from source every run; the one persisted input, `earnings_dates.json`, is written and protected by `press_monitor.py`, not by this component — see the disclosed-dates note above |
 
 **One at risk, two lesser and recoverable from source data, eleven not.** The
