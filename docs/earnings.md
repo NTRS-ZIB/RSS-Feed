@@ -7,8 +7,11 @@ than only reacting to what already happened.
 
 ## Schedule
 
-`30 12 * * 1` — Mondays 12:30 UTC (8:30am ET summer, 7:30am winter), ahead of
-the week's first open.
+`30 12 * * 1`, nominally Mondays 12:30 UTC. **It usually arrives after Monday's
+open, and sometimes on Tuesday.** GitHub starts scheduled runs late: the 21 to
+2026-12-21 were created between 44 minutes and 21h42m after the hour, two of
+them before the open. A report due on Monday can already be out when the post
+lands, so read the dates rather than the day count.
 
 ## Method
 
@@ -167,16 +170,31 @@ end is a year end (use the annual lag) or a quarter (use the quarterly lag).
 Getting this wrong produces a plausible-looking date that is 30+ days out. IREN
 correctly projects an `annual` filing for its June period, not a 10-Q.
 
+**A company with no annual report yet has no such month to read**, so the
+`fiscalYearEnd` field in EDGAR's submissions payload is used instead. Checked
+on 2026-12-22, it matches the filed annual reports of all 21 companies that
+have one. The company's own reports win when there are any. If the field is
+missing too, the row is marked `?`, because nothing can say whether the next
+report is the annual one.
+
+**A year end never takes a quarterly lag.** With one annual report it takes
+that one lag; with none it takes 90 days, the 10-K deadline for a company that
+has not filed its first annual report (Rule 12b-2 allows no accelerated filer
+before then). Both are marked `?`. Until 2026-12-22 both took the quarterly
+lag, so SPCX's first 10-K was listed for 28 January with no marker at all, and
+CRWV, GLXY and WYFI were listed in February, two to six weeks early against
+their only 10-K.
+
 ## Output markers
 
 | Marker | Meaning |
 |---|---|
 | `!` | The company announced this date. Not a projection, so no spread is shown. |
-| `+` | The company announced this date in the body of a release rather than in the headline, and the calendar parsed it out. The company stated it either way, so the row shows no spread, exactly as a `!` row does. What differs is that the reading was ours, so a `+` row keeps the normal overdue grace where a `!` row gets none. The rule that produces it stores a date only when the body offers exactly one forward date; several or none stores nothing. |
+| `+` | The company announced this date in the body of a release rather than in the headline, and the calendar parsed it out. The company stated it either way, so the row shows no spread, exactly as a `!` row does. What differs is that the reading was ours. The rule that produces it stores a date only when the body offers exactly one forward date; several or none stores nothing. |
 | `*`/`~` on an annual-only row | Projected annually, because the company files fewer than two quarterly reports. Neither marker *means* annual-only — `*` is any annual-kind row and `~` is any wide spread, both listed below. It gets no quarterly estimate, but is otherwise an ordinary row — including eligibility for Overdue against its own projection. Which of the two markers shows is decided the same way as any other row — `marker()` checks the wide-spread `~` before the annual `*`, so an annual-only company whose few samples also spread widely (BTDR, DGXX both do) renders `~`, not `*`. There is no dedicated symbol for "annual-only", and nothing in a row's printed date distinguishes it from an ordinary row whose next filing happens to be its annual one — no shape a row renders carries a year, in any section. The run log names the annual-only companies explicitly every run (`Projected annually, with no quarterly estimate: ...`); that is where to look, not the post. |
 | *(none)* | Projection from ≥2 same-form filings. Treat the date as real. |
 | `~` | Historical spread exceeds 30 days. That is the RANGE of the company's lags, not the halved figure printed in the last column, so a row can read `~` alongside `16d`. `build_snapshot` publishes `confidence: "low"` on the same test against the same constant; until 2026-08-19 it compared 30 against the halved figure instead, an effective 60 days, and APLD, WYFI and CLSK were `~` here and `normal` there on the same day. On the first run after the fix the two outputs name the same three issuers, WYFI, CLSK and BTDR: APLD had left the band in the meantime because the shared-rule merge moved it onto a quarterly pool with a range of 8. Indicative only; named in a footnote. |
-| `?` | Had to fall back to a different form type — e.g. a foreign issuer with no 10-Q history. Weakest case. |
+| `?` | A year-end report with under two annual reports to measure from, or a fiscal year end nobody can name. Weakest case. No `±` is shown, because none was measured. |
 
 Expected dates falling on a weekend roll forward to Monday.
 
@@ -184,12 +202,19 @@ Expected dates falling on a weekend roll forward to Monday.
 
 **Expected in the next 45 days** — the actionable list.
 
-**Overdue** — a company past its own announced date with nothing filed, or
-more than 10 days beyond its typical lag. An announced date in the headline
-(marked `!`) gets no grace, because the grace exists to allow for the spread in
-our projection and an announced date has none. A date found in the body and
-parsed by us (marked `+`) keeps the normal grace, because what is uncertain
-there is our reading rather than the company's statement. This corroborates the
+**Date passed, not filed yet**: the row's date has gone by and its 10-Q or 10-K
+is not on EDGAR, but it is not late enough to call overdue. `est` is our
+projection, `due` a date the company announced. **It does not say the company
+missed anything**: an announced date is for the results, and the filing can
+follow days later. Until 2026-12-22 a projected row in this state appeared in
+no section at all.
+
+**Overdue**: more than 10 days past the projected filing date, or past the
+announced date when that is the later one. The test is on the filing because a
+filing is what this component can see arrive. A date in the headline (`!`) used
+to get no grace, and on 2026-11-09 that posted BGDE as overdue against 5
+November, the day it published its results; its 10-Q was filed on the 13th,
+ahead of the projected 16th. This corroborates the
 `NT 10-Q` / `NT 10-K`
 late-filing notices the press monitor watches for; seeing both is a strong
 signal.
@@ -226,8 +251,7 @@ look like a contradiction rather than two different measurements.
   dates by press release, and the [press release monitor](press-monitor.md) reads
   them from the release title (marked `!`) or, when found in the body only, parses
   them out (marked `+`). The company stated the date either way, so both show no
-  spread; the difference is that a `+` row keeps normal overdue grace, because
-  what is uncertain there is our reading rather than the company's statement.
+  spread.
 - **Recent listings have thin history.** WYFI has 4 quarterly filings, lags
   `[43, 44, 44, 79]`, giving a range of 36 and a published `±18d`. Accurate
   reporting of low confidence, not a bug: the 79 is a real late 10-Q,

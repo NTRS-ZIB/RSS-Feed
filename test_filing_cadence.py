@@ -120,19 +120,48 @@ def main():
           "the quarterly lag is 40; a pooled median would fit neither")
 
     print("\nDEGRADED: THE RIGHT POOL IS TOO THIN, AND IT SAYS SO")
-    # Next period is the FY end but only ONE annual filing exists. Falling
-    # back silently would publish a lag over one observation as a measurement.
+    # Next period is the FY end but only ONE annual filing exists. This took
+    # the quarterly lag until 2026-12-22, which is the wrong report's lag.
     thin = qtr("2026-02-28", "2025-11-30", "2025-08-31") + ann("2025-05-31",
                                                                lag=62)
     c = fc.cadence(thin)
-    check("it falls back to the pool that can carry a median",
-          c is not None and c["lag"] == 40)
+    check("a year end takes the one annual lag, never the quarterly one",
+          c["lag"] == 62 and c["sample"] == 1 and c["kind"] == "annual",
+          f"lag {c['lag']}, sample {c['sample']}; the quarterly lag is 40")
     check("and flags itself degraded", c["degraded"] is True,
-          "a lag from the wrong pool must never read as a clean estimate")
+          "one observation must never read as a clean estimate")
     check("an undegraded projection says so", fc.cadence(fy)["degraded"] is False)
     check("if neither pool has two, it returns None",
           fc.cadence([f("2026-05-31", "2026-08-01", "10-K"),
                       f("2026-02-28", "2026-04-09", "10-Q")]) is None)
+
+    print("\nNO ANNUAL REPORT YET: SPCX'S REAL FILINGS")
+    # Two 10-Qs and no 10-K. The next report is the year end's, and it was
+    # published as a quarterly due 2027-01-28 at normal confidence.
+    spcx = [f("2026-09-30", "2026-10-22", "10-Q"),
+            f("2026-06-30", "2026-08-04", "10-Q")]
+    c = fc.cadence(spcx, "1231")
+    check("EDGAR's fiscal year end makes the December report annual",
+          c["kind"] == "annual" and c["fy_month"] == 12,
+          f"{c['kind']}, fiscal month {c['fy_month']}")
+    check("dated by the 10-K deadline, with no sample claimed",
+          c["expected"] == date(2027, 3, 31) and c["sample"] == 0
+          and c["lags"] == [], f"{c['expected']} over {c['sample']}")
+    check("and degraded, because nothing was measured", c["degraded"] is True)
+    c = fc.cadence(spcx, "0630")
+    check("a period that is not the year end keeps a clean quarterly lag",
+          c["kind"] == "quarterly" and c["lag"] == 28
+          and c["degraded"] is False)
+    c = fc.cadence(spcx)
+    check("an UNKNOWN fiscal year end is degraded, not assumed quarterly",
+          c["fy_month"] is None and c["degraded"] is True,
+          "nothing here can say the next report is not the annual one")
+    check("a malformed field is unknown rather than a crash or a month",
+          [fc.fiscal_year_end_month([], v) for v in
+           (None, "", "1331", "0031", "12-31", 1231)]
+          == [None, None, None, None, None, 12])
+    check("the company's own annual reports outrank the field",
+          fc.fiscal_year_end_month(ann("2026-05-31"), "1231") == 5)
 
     print("\nSPREAD IS THE RANGE, AND BOTH CALLERS PRINT HALF OF IT")
     # Lags of 30 and 60. Half would be 15, which is what the Discord column

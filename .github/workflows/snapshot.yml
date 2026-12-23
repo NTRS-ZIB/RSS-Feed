@@ -9,7 +9,10 @@ name: Build snapshot
 
 on:
   schedule:
-    - cron: "0 11 * * 1-5"   # 11:00 UTC weekdays, before the US open
+    # 11:00 UTC weekdays, as an intention. The 30 scheduled runs to 2026-12-22
+    # were created about 2 to 21 hours late, one of them before that day's US
+    # open. Read `generated` in the file for when it was really built.
+    - cron: "0 11 * * 1-5"
   workflow_dispatch:
     inputs:
       dry_run:

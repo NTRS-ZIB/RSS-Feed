@@ -75,12 +75,9 @@ COMPANIES = watchlist.ciks()           # {ticker: (cik, name)}
 # Horizon for the "upcoming" section.
 HORIZON_DAYS = 45
 
-# A company is flagged overdue this many days past its estimate.
+# A company is flagged overdue this many days past its estimate. Until then a
+# row past its date is listed as passed and not filed. See is_overdue.
 OVERDUE_GRACE = 10
-# Also used for a `+` row, whose date the company announced but we parsed
-# out of a release body. That is reading risk rather than projection
-# spread; the effect wanted is the same, so the constant is shared rather
-# than duplicated. See is_overdue.
 
 # LOW_CONFIDENCE_SPREAD moved to filing_cadence and is re-exported through the
 # import above. It is not a presentation choice: build_snapshot gates its
@@ -141,7 +138,10 @@ def sec_get(url):
 # ValueError while four green dry runs missed it. `complete` was added to this
 # return on 2026-09-12. A field added to a namedtuple cannot silently break a
 # reader.
-Read = namedtuple("Read", "filings complete")
+# `fiscal_year_end` is EDGAR's "MMDD" string, for an issuer with no annual
+# report yet; see filing_cadence.fiscal_year_end_month.
+Read = namedtuple("Read", "filings complete fiscal_year_end",
+                  defaults=(None,))
 
 
 def rows_from(block):
@@ -182,7 +182,7 @@ def rows_from(block):
 
 
 def periodic_filings(cik):
-    """Read(filings, complete) — every periodic filing on the index, newest first.
+    """Read(filings, complete, fiscal_year_end), newest filing first.
 
     `filings.recent` IS A ROLLING WINDOW, NOT THE INDEX. It holds roughly the
     newest thousand filings, and for an issuer that files a lot of Form 4s that
@@ -285,10 +285,10 @@ def periodic_filings(cik):
     # two components that are supposed to read the same index two ways.
     # Python's sort is stable, so filings sharing a date keep index order.
     out.sort(key=lambda t: t[1], reverse=True)
-    return Read(out, True)
+    return Read(out, True, data.get("fiscalYearEnd"))
 
 
-def project(label, name, filings):
+def project(label, name, filings, fiscal_year_end=None):
     """Estimate the next report date, or None if history is too thin.
 
     THE DECISION LIVES IN `filing_cadence`, shared with `build_snapshot`,
@@ -301,7 +301,7 @@ def project(label, name, filings):
     `row()` prints half of it because the column is labelled `+/-`. Returning
     the halved figure instead would move every `~` on a range of exactly 31.
     """
-    c = cadence(filings)
+    c = cadence(filings, fiscal_year_end)
     if c is None:
         return None
     return {
@@ -330,27 +330,28 @@ def build_message(rows, announced=None):
     upcoming = sorted((r for r in rows if today <= r["expected"] <= horizon),
                       key=lambda r: r["expected"])
     def is_overdue(r):
+        # THE TEST IS ON THE FILING, because a filing is what this component
+        # can see arrive. An announced date is for the RESULTS, and the 10-Q
+        # can follow days later: on 2026-11-09 BGDE was posted as Overdue
+        # against a results date of 5 November it had kept, with the 10-Q
+        # filed on the 13th, ahead of the projected 16th. So the grace runs
+        # from the projected filing date, or from the announced one when that
+        # is later. Between the two the row is in the passed section, which
+        # claims only that nothing is filed.
+        #
         # An annual-only row projects the ANNUAL filing itself — 10-K, 20-F
         # and 40-F are all in PERIODIC_FORMS, so this component can see one
         # arrive exactly as it can for any other row. DGXX makes this
         # concrete: it files both a 10-K and a 10-Q. There is no longer a
         # class of row this check cannot check, so it is not exempted.
-        #
-        # OVERDUE_GRACE exists to allow for the spread in OUR projection. A
-        # company's own announced date has no spread to allow for, so it gets
-        # none: announced the 12th and nothing filed by the 13th is late.
-        #
-        # A `+` row is the company's own date too, but read out of prose by a
-        # rule measured over THREE companies. The uncertainty there is ours,
-        # not theirs, so it keeps the grace: a misreading must not accuse a
-        # company of missing a date it never gave us. This reuses a constant
-        # justified for projection spread to cover reading risk instead,
-        # which is deliberate and is recorded where OVERDUE_GRACE is defined.
-        grace = 0 if r.get("disclosed_source") == "title" else OVERDUE_GRACE
-        return r["expected"] < today - timedelta(days=grace)
+        due = max(r["expected"], r.get("projected") or r["expected"])
+        return due < today - timedelta(days=OVERDUE_GRACE)
 
     overdue = sorted((r for r in rows if is_overdue(r)),
                      key=lambda r: r["expected"])
+    passed = sorted((r for r in rows
+                     if r["expected"] < today and not is_overdue(r)),
+                    key=lambda r: r["expected"])
     later = sorted((r for r in rows if r["expected"] > horizon),
                    key=lambda r: r["expected"])
 
@@ -385,7 +386,11 @@ def build_message(rows, announced=None):
         # a 2N-day window: printing the range there doubled every figure in
         # this column against its own header. The marker above still reads the
         # range, so no row's `~` moves.
-        tail = "    " if r.get("disclosed") else f"{r['spread'] // 2:>3}d"
+        #
+        # Blank on `?` too: with under two annual lags there is no spread to
+        # print, and a 0d there would read as metronomic.
+        tail = ("    " if r.get("disclosed") or r["degraded"]
+                else f"{r['spread'] // 2:>3}d")
         return (f"{r['label']:<4}{marker(r)} {when}"
                 f"{days:>4}d {tail}")
 
@@ -408,13 +413,17 @@ def build_message(rows, announced=None):
     else:
         lines.append(f"Nothing expected in {HORIZON_DAYS}d.")
 
-    if overdue:
+    # "Past estimate" stops being true once a row can be past a date the
+    # company announced rather than one we projected. The first heading says
+    # FILED, not reported: results may be out with the filing still to come.
+    for heading, group in (("Date passed, not filed yet", passed),
+                           ("Overdue", overdue)):
+        if not group:
+            continue
         lines.append("")
-        # "Past estimate" stops being true once a row can be past a date the
-        # company announced rather than one we projected.
-        lines.append("Overdue")
+        lines.append(heading)
         lines.append("-" * 26)
-        for r in overdue:
+        for r in group:
             late = (today - r["expected"]).days
             # Same width, so the column does not move between the two cases.
             what = "due" if r.get("disclosed") else "est"
@@ -453,13 +462,10 @@ def build_message(rows, announced=None):
     # disclosed and, say, erratic: marker() shows `!` for it since that
     # outranks `~`, so a key built from "any row has a high spread" would
     # advertise a `~` that appears nowhere in the table.
-    # From the rows that are actually RENDERED, not from every row. A row
-    # whose date sits between `today - OVERDUE_GRACE` and `today` is in no
-    # section: too late for upcoming, not yet overdue, not beyond the horizon.
-    # Keying off `rows` would advertise its marker with nothing in the table
-    # carrying it.
-    rendered = upcoming + overdue + later
-    shown = {marker(r) for r in rendered}
+    # Every row is in exactly one section: upcoming, passed, overdue or later.
+    # Until 2026-12-22 one 1 to 10 days past its date was in none of them and
+    # vanished from the post in the very weeks it was late.
+    shown = {marker(r) for r in rows}
     key = []
     if "*" in shown:
         key.append("* annual report")
@@ -476,18 +482,19 @@ def build_message(rows, announced=None):
     if key:
         lines.append("")
         lines.extend(key)
-        # Only when a rendered row actually populates that column. An `!` row
-        # blanks it, so a table whose every row is announced would otherwise
-        # explain a column nothing fills.
-        has_spread = any(not r.get("disclosed") for r in rendered)
+        # Only when a row actually populates that column, and only the upcoming
+        # table prints it. An `!`, `+` or `?` row blanks it.
+        has_spread = any(not r.get("disclosed") and not r["degraded"]
+                         for r in upcoming)
         if has_spread:
             lines.append("last col = +/- spread")
-            # Both announced markers blank that column, so the note must
-            # name whichever are actually on screen. Naming `!` alone was
-            # correct only while it was the only one.
-            blanking = [m for m in ("!", "+") if m in shown]
+            # The note must name whichever blanking markers are in the table.
+            blanking = [m for m in ("!", "+", "?")
+                        if m in {marker(r) for r in upcoming}]
             if blanking:
-                lines.append(f"(blank on {' and '.join(blanking)} rows)")
+                names = " and ".join(
+                    filter(None, [", ".join(blanking[:-1]), blanking[-1]]))
+                lines.append(f"(blank on {names} rows)")
 
     return "\n".join(lines)
 
@@ -501,7 +508,10 @@ def post(text, missing, unread):
     # so let the signature enforce it.
     desc = ("Projected from each company's own filing history — period end plus "
             "its median filing lag. These are estimates, not announced dates; "
-            "the ± figure is half the spread in that company's past lags.")
+            "the ± figure is half the spread in that company's past lags. "
+            "A ? row has at most one annual report to measure from, or no "
+            "known fiscal year end; with none on file its date is the 90-day "
+            "10-K deadline.")
     if missing:
         # Each entry already carries its count against the floor, e.g.
         # "SPCX 1/2" — see where `missing` is built.
@@ -576,13 +586,16 @@ def main():
             continue
         filings = read.filings
         filing_counts[cik] = len(filings)
-        projection = project(label, name, filings)
+        projection = project(label, name, filings, read.fiscal_year_end)
         if projection:
             projection["cik"] = cik
             rows.append(projection)
             print(f"    {len(filings)} periodic filing(s), "
-                  f"median lag {projection['lag']}d "
-                  f"(±{projection['spread'] // 2}d over {projection['samples']})")
+                  + (f"median lag {projection['lag']}d "
+                     f"(±{projection['spread'] // 2}d over "
+                     f"{projection['samples']})" if projection["samples"] else
+                     f"no annual report yet, so the {projection['lag']}d "
+                     f"10-K deadline"))
         else:
             # A COUNT AGAINST THE FLOOR, NOT A BARE NAME. A name in a list is
             # an excuse; a count tells the reader both that nothing is wrong

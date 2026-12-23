@@ -405,6 +405,26 @@ def run():
           "unread this run" in printed and "BAD" in printed
           and "BAD 0/" not in printed)
 
+    print("\nA FIRST 10-K IS DATED BY ITS DEADLINE, AND SAYS SO")
+    # Mutation: drop `read.fiscal_year_end` from main()'s project() call, or
+    # `data.get("fiscalYearEnd")` from periodic_filings. SPCX's real filings.
+    spcx = {"fiscalYearEnd": "1231", "filings": {"recent": page(
+        ("10-Q", "2026-09-30", "2026-10-22"),
+        ("10-Q", "2026-06-30", "2026-08-04"))}}
+    out, real = io.StringIO(), (ec.COMPANIES, ec.DRY_RUN, ec.sec_get)
+    ec.COMPANIES = {"SPCX": ("0000000001", "SpaceX")}
+    ec.DRY_RUN, ec.sec_get = True, lambda url: spcx
+    try:
+        with contextlib.redirect_stdout(out):
+            ec.main()
+    finally:
+        ec.COMPANIES, ec.DRY_RUN, ec.sec_get = real
+    printed = out.getvalue()
+    check("main() reads the field and names the deadline",
+          "no annual report yet, so the 90d 10-K deadline" in printed, printed)
+    check("the row is marked ? and explained",
+          "SPCX?" in printed and "? thin history" in printed, printed)
+
     bad = sum(1 for r, _ in results if r == FAIL)
     print(f"\n{len(results) - bad}/{len(results)} checks passed")
     return 1 if bad else 0

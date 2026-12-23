@@ -276,7 +276,7 @@ def latest_per_form(rows, cik):
     return out, off_docket
 
 
-def projection(rows):
+def projection(rows, fiscal_year_end=None):
     """Expected next report, from `filing_cadence`. The DECISION is not here.
 
     This was a second implementation of that rule and disagreed with
@@ -284,6 +284,8 @@ def projection(rows):
     annual-only filer, accepted a single 10-Q as a cadence, and took its roll
     base from the newest QUARTERLY period rather than the newest periodic
     filing — so it named as `next` a 10-K it had already recorded as filed.
+
+    `fiscal_year_end` is the submissions payload's own field, passed through.
 
     What stays here is the published SHAPE: this file's field names, and the
     halving of the range into `spread_days`. The Discord post now halves it
@@ -327,7 +329,7 @@ def projection(rows):
     annual = [f for f in filings if f[2] in ANNUAL]
     quarterly = [f for f in filings if f[2] in QUARTERLY]
 
-    c = cadence(filings)
+    c = cadence(filings, fiscal_year_end)
     if c is None:
         # NOT null. An absent projection is a MEASUREMENT — this issuer has
         # not filed enough to project from — and CLAUDE.md is explicit that
@@ -346,7 +348,8 @@ def projection(rows):
             "period_end": None, "expected": None, "kind": None,
             "median_lag_days": None, "spread_days": None,
             "sample": len(filings),
-            "fiscal_year_end_month": fiscal_year_end_month(annual),
+            "fiscal_year_end_month": fiscal_year_end_month(annual,
+                                                           fiscal_year_end),
             "confidence": None,
         }
     # HALF THE RANGE, unchanged, and this file's published figure. What did
@@ -366,11 +369,11 @@ def projection(rows):
         "sample": c["sample"],
         "fiscal_year_end_month": c["fy_month"],
         # `degraded` joins the low-confidence condition rather than becoming a
-        # field: it means the lag came from the other pool, which is exactly
-        # what a consumer gating on confidence needs to know, and the file has
-        # no way to say it otherwise.
+        # field: a year end with under two annual lags, or an unknown fiscal
+        # year end. A consumer gating on confidence needs to know, and `sample`
+        # says which. It covers every sample under 2, so that is not repeated.
         "confidence": ("low" if c["spread"] > LOW_CONFIDENCE_SPREAD
-                       or c["sample"] < 2 or c["degraded"] else "normal"),
+                       or c["degraded"] else "normal"),
     }
 
 
@@ -452,9 +455,13 @@ def main():
                  "key. Neither means zero. "
                  "'spread_days' is HALF the observed range of filing lags. "
                  "'confidence' is 'low' when that RANGE exceeds 30 days, when "
-                 "the sample is under 2, or when the lag had to be taken from "
-                 "the other filing family for want of observations in this "
-                 "one. Before 2026-08-19 the range test compared 30 against "
+                 "a year end has under two annual reports to measure a lag "
+                 "from, or when the fiscal year end is unknown. With 'sample' "
+                 "1 the lag is a single observation; with 'sample' 0 it is not "
+                 "a median at all but the 90-day 10-K deadline. In both cases "
+                 "'spread_days' is 0 because nothing was measured, not because "
+                 "the date is exact. Before 2026-08-19 the range test "
+                 "compared 30 against "
                  "the halved figure instead, an effective threshold of 60 "
                  "days, so some issuers previously published 'normal' now "
                  "read 'low' on unchanged filing history."),
@@ -486,7 +493,7 @@ def main():
             # needs to see where nine RIOT filings went. `filing_count` above
             # still counts them, because it is a count of the INDEX.
             "off_docket_13dg": off_docket,
-            "projection": projection(rows),
+            "projection": projection(rows, data.get("fiscalYearEnd")),
         }
         print("  %-5s %-42s %5d filings, latest %s%s"
               % (ticker, (data.get("name") or "")[:42], len(rows), latest,
