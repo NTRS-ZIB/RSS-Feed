@@ -224,17 +224,17 @@ def build_table(rows):
 def build_embed(rows, new_count, window_start):
     table = f"```\n{build_table(rows)}\n```"
     caption = [
-        f"_`From` is who sent the most recent letter. `SEC` can be a comment "
-        f"still open or the letter that closes the review, so read it to "
-        f"tell; `co` means the company has replied. "
+        f"_`From` is who sent the most recent letter. `SEC` can be the letter "
+        f"that closes the review, so open it to see; `co` means the company "
+        f"wrote last. "
         f"Window: {LOOKBACK_DAYS} days, from {window_start:%d %b %Y}._",
         "_A review is scrutiny of disclosure, not an enforcement action. "
         "Most close with no change. EDGAR publishes correspondence at least "
         "20 business days after a review completes, so this is never timely._",
     ]
 
-    # Every SEC row gets its link, because only the letter itself says which of
-    # the two it is. Newest first, as `rows` is, for as long as they fit.
+    # Every SEC row gets its link, because only the letter itself says
+    # whether it closed the review. Newest first, as `rows` is, for as long as they fit.
     links = [
         f"**{r['ticker']}** {r['count']} exchange{'s' if r['count'] != 1 else ''}"
         f" since {r['earliest']:%d %b}, [latest]({r['newest_url']}) "

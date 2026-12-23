@@ -79,13 +79,15 @@ def state(holders=None, era=None):
 TWO = {t: he.CIKS[t] for t in ("CORZ", "NUAI")}
 
 
-def run_main(filings, holders=None, fails=(), broken=(), before=None):
+def run_main(filings, holders=None, fails=(), broken=(), before=None,
+             unread=None, dry=False):
     """holder_events.main() with the network and Discord stubbed.
 
     `filings` is {ticker: [(accession, filed, form, name, pct)]} in EDGAR's
     order, newest first. `fails` names the accessions whose post is refused and
     `broken` the tickers whose index cannot be read. `before` is the state a
-    previous call returned, for a retry. Returns (exit code, accessions
+    previous call returned, for a retry. `unread` maps an accession to the
+    reason read_filing gives for it. Returns (exit code, accessions
     posted, state on disk, log).
     """
     path = he.STATE_FILE
@@ -116,9 +118,12 @@ def run_main(filings, holders=None, fails=(), broken=(), before=None):
         posted.append(acc)
         return True
 
-    stubs = {"CIKS": TWO, "WEBHOOK": "stub", "DRY_RUN": False,
+    stubs = {"CIKS": TWO, "WEBHOOK": "stub", "DRY_RUN": dry,
              "REQUEST_GAP": 0, "filings_for": filings_for, "post": post,
-             "read_filing": lambda cik, row: (by_acc[row["accession"]], None)}
+             "read_filing": lambda cik, row: (
+                 (None, unread[row["accession"]])
+                 if row["accession"] in (unread or {})
+                 else (by_acc[row["accession"]], None))}
     saved = {k: getattr(he, k) for k in stubs}
     buf = io.StringIO()
     try:
@@ -658,6 +663,12 @@ def main():
         check("A FETCH FAILURE NAMES THE EXCEPTION",
               rec is None and "RuntimeError" in why, why)
         fetch_why = why
+        check("AND SAYS IT WAS THE FETCH", why.startswith(he.FETCH_FAILED), why)
+        he.sec_get = as_get("<html><br></html>")
+        rec, why = he.read_filing("0001964789", row)
+        check("A SERVED DOCUMENT THAT WILL NOT PARSE IS NOT A FETCH FAILURE",
+              rec is None and "ParseError" in why
+              and not why.startswith(he.FETCH_FAILED), why)
 
         he.sec_get = as_get(
             "<edgarSubmission><formData><somethingElse>"
@@ -840,6 +851,46 @@ def main():
           sent == ["C-1"] and st["seen"] == ["C-1"], f"{sent} {st['seen']}")
     code, _s, _st, log = run_main({}, broken={"CORZ", "NUAI"})
     check("so does a total outage", code == 1 and "2 of 2 companies" in log)
+
+    print("\nA DOCUMENT THAT CANNOT BE FETCHED")
+    # www.sec.gov serves the documents and data.sec.gov the indexes, so every
+    # index can read normally while no document does.
+    down = f"{he.FETCH_FAILED}, HTTPError"
+    code, sent, st, log = run_main(one, unread={"C-1": down})
+    check("ENDS THE RUN NON-ZERO", (code, sent) == (1, []), f"exit {code}")
+    code, sent, _st, _l = run_main(one, unread={"C-1": down}, dry=True)
+    check("and a dry run too", (code, sent) == (1, []), f"exit {code}")
+    check("the company is named, with a count",
+          "1 filing(s) could not be fetched: NUAI 1" in log)
+    # An exit in two steps, with another company beside it.
+    steps = {"CORZ": [("D-2", "2026-12-02", "SCHEDULE 13D/A", "Old LP", 0.0),
+                      ("D-1", "2026-12-01", "SCHEDULE 13D/A", "Old LP", 7.0)],
+             **one}
+    code, sent, st, log = run_main(steps, holders={"CORZ|Old LP": 9.0},
+                                   unread={"D-1": down})
+    check("THE COMPANY'S LATER FILING WAITS, ANOTHER COMPANY'S DOES NOT",
+          sent == ["C-1"] and st["seen"] == ["C-1"]
+          and st["holders"]["CORZ|Old LP"] == 9.0, f"{sent} {st['holders']}")
+    check("what was held back is counted",
+          "1 later one(s) held back so they stay in order: CORZ 1" in log)
+    code, sent, st, _l = run_main(steps, before=st)
+    check("THE NEXT RUN REPLAYS THEM IN ORDER",
+          (code, sent) == (0, ["D-1", "D-2"])
+          and st["holders"]["CORZ|Old LP"] == 0.0, f"{sent} {st['holders']}")
+    code, sent, st, _l = run_main(steps, holders={"CORZ|Old LP": 9.0},
+                                  unread={"D-1": "parse failed, ParseError"})
+    check("A MALFORMED DOCUMENT BLOCKS NOTHING AND IS NOT AN OUTAGE",
+          (code, sent) == (0, ["D-2", "C-1"]), f"{code} {sent}")
+    # SCHEDULE 13G newly tracked on the run that loses a 13D.
+    mixed = {"CORZ": [("E-2", "2026-12-02", "SCHEDULE 13G", "Fund LP", 8.0),
+                      ("E-1", "2026-12-01", "SCHEDULE 13D", "New LP", 6.0)]}
+    _c, _s, only_13d, _l = run_main({})
+    del only_13d["forms"]["SCHEDULE 13G"]
+    code, sent, st, _l = run_main(mixed, before=only_13d,
+                                  unread={"E-1": down})
+    check("A FILING OF A NEWLY TRACKED FORM IS READ, NOT HELD",
+          sent == [] and st["seen"] == ["E-2"],
+          "held, it would post next run, when the form is no longer new")
 
     print("\nONE RETRY FOR A PASSING FAULT")
 

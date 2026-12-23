@@ -1699,8 +1699,8 @@ def derive_holders(c, ctx, week, sessions):
                                + (f", {len(initial)} initial" if initial else
                                   ", all amendments"),
                         basis="a 13D is filed within days of crossing 5%; a "
-                              "13G reports a position periodically and files "
-                              "no event date at all" + aside,
+                              "13G reports a position as of a date, usually "
+                              "a quarter end" + aside,
                         sources=[r["url"] for r in hits],
                         detail={"count": len(hits),
                                 "forms": sorted({r["form"] for r in hits}),
@@ -1782,7 +1782,7 @@ CONTRIBUTORS = [
     {"key": "filings", "cadence": EVENT, "needs": ["filings"],
      "latency": "minutes to hours", "derive": derive_filings},
     {"key": "holders", "cadence": EVENT, "needs": ["filings"],
-     "latency": "13D within days of the event; 13G periodic, no event date",
+     "latency": "13D within days of the event; 13G usually as of a quarter end",
      "derive": derive_holders},
     {"key": "dilution", "cadence": PER_FILING, "needs": ["dilution"],
      "latency": "as filed; cover-page counts lag the balance sheet",

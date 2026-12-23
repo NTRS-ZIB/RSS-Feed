@@ -2,8 +2,8 @@
 
 # SEC comment letters
 
-Posts when the SEC's Division of Corporation Finance has an open review of a
-watchlist company's disclosure. Silent when nothing changes.
+Posts when letters between the SEC's Division of Corporation Finance and a
+watchlist company are published. Silent when nothing changes.
 
 ## Schedule
 
@@ -90,10 +90,10 @@ DGXX     2  31 Jul  SEC
 | `Last` | Date of the most recent one |
 | `From` | Who sent it — `SEC` or `co` |
 
-**`From` is the column to read, and `SEC` has two readings.** Staff wrote last,
-which is either a comment still open or the letter that closes the review. `co`
-means the ball is back with the SEC.
-Rows sort by most recent letter, so an active conversation leads.
+**`From` is who wrote last, not who owes a reply.** Letters are published only
+after the review completes, so a visible `SEC` row is not a comment awaiting an
+answer. It can be the letter that closes the review; open it to see.
+Rows sort by most recent letter.
 
 Every `SEC` row, and every company with `NOTABLE_EXCHANGES` (3) or more, gets a
 prose line beneath the table with a direct link to the newest filing. Discord
@@ -172,10 +172,9 @@ means stays here, because it differs in every component that has the rule.
   [fails to deliver](fails-to-deliver.md#critical-this-is-the-slow-one) in
   latency, though the delay is disclosure policy rather than a publication
   schedule. Do not read a post as news.
-- **A closed review looks like an open one** until it slides out of the window.
-  The SEC's final letter — staff confirming the review is complete — is itself
-  an `UPLOAD`, so a `From: SEC` row may mean "comment outstanding" or "review
-  closed". Follow the link to tell.
+- **A `From: SEC` row does not say which letter it is.** The final letter,
+  staff confirming the review is complete, is an `UPLOAD` like any comment.
+  Follow the link to tell.
 - **Form matching is exact, not prefix.** Neither form has amendment variants,
   and prefix matching would be a liability rather than a feature here.
 - **The count is exchanges, not distinct issues.** One review may generate

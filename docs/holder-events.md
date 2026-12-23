@@ -189,13 +189,24 @@ case where pruning is catastrophic rather than harmless.
 succeeds, which is the whole distinction: an empty result means the company
 has no 13D/G, an exception means this run does not know.
 
-## An index that cannot be read turns the run red
+## An index or a document that cannot be fetched turns the run red
 
 The company is named with a count, everything else is posted and saved, and the
 run exits 1. Until 2026-12-22 it was logged and forgotten, so 22 failures out
 of 22 ended green with "Posted 0 of 0". Its filings are not marked seen, so
 they post once the index can be read again. The persist step runs under
 `always()`, so the red run still saves.
+
+**The documents come from another host**, `www.sec.gov` against `data.sec.gov`,
+so one can be down while every index reads normally. A filing that could not be
+fetched is named by company with a count and the run exits 1.
+
+**The same company's later filings are then held back**, unseen, for the next
+run. Which holder an unread filing belongs to is unknown, and reading on would
+let the retry post an older figure as news: a 0% exit posted on day one,
+followed on day two by "7.00%, up from 0.00%" from the filing before it. A
+document that was served and cannot be parsed does neither, because it never
+will parse and would block its company for ever.
 
 `sec_get` retries once after 5 seconds, so that one dropped connection is not a
 red run. A 403 or 404 is not retried, and after a retry has failed too there

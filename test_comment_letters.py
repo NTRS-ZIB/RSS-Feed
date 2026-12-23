@@ -41,12 +41,14 @@ def main():
     out = text([row("AAAA", 1, "UPLOAD"), row("BBBB", 1, "CORRESP"),
                 row("CCCC", 3, "CORRESP")])
     # The closing letter of a review is an UPLOAD too.
-    check("THE CAPTION GIVES BOTH READINGS OF SEC",
-          "still open or the letter that closes" in out
-          and "is outstanding" not in out)
+    check("THE CAPTION SAYS AN SEC LETTER CAN BE THE CLOSING ONE",
+          "`SEC` can be the letter that closes the review" in out)
+    check("AND NEVER THAT A VISIBLE COMMENT IS STILL OPEN",
+          "still open" not in out and "outstanding" not in out,
+          "the next line says letters publish after the review completes")
     check("AN SEC ROW WITH ONE LETTER IS LINKED",
           "**AAAA** 1 exchange since" in out,
-          "only the letter itself says which of the two it is")
+          "only the letter itself says whether it closed the review")
     check("a company reply below the threshold is not", "**BBBB**" not in out)
     check("a company with several exchanges still is",
           "**CCCC** 3 exchanges since" in out)

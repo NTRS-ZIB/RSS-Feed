@@ -537,6 +537,13 @@ def as_pct(text):
         return None
 
 
+# How read_filing's reason starts when SEC did not serve the document, against
+# one that was served and could not be used. main() holds back and turns the run
+# red for the first only: a fetch can work tomorrow, while a malformed document
+# never will and would block its company for ever.
+FETCH_FAILED = "fetch failed"
+
+
 def read_filing(cik, row):
     """(record, None) on success, or (None, reason) on failure.
 
@@ -566,9 +573,13 @@ def read_filing(cik, row):
     url = ARCHIVE.format(cik=int(cik), nodash=row["accession"].replace("-", ""),
                          doc=raw_xml_path(row["doc"]))
     try:
-        root = ET.fromstring(sec_get(url, as_json=False))
+        raw = sec_get(url, as_json=False)
     except Exception as e:                                      # noqa: BLE001
-        return None, f"fetch or parse failed, {type(e).__name__}"
+        return None, f"{FETCH_FAILED}, {type(e).__name__}"
+    try:
+        root = ET.fromstring(raw)
+    except Exception as e:                                      # noqa: BLE001
+        return None, f"parse failed, {type(e).__name__}"
 
     people, pcts, unnamed = [], [], 0
     for block_name, (n_tag, p_tag, _a) in VARIANTS.items():
@@ -1154,6 +1165,7 @@ def main():
     events, legacy_seen, measured, failed = [], [], set(), []
     cross_roster, cross_offroster, no_subject = [], [], []
     unreadable, unnamed_blocks = [], Counter()
+    unfetched, held = Counter(), Counter()
     fetched = classified = below_floor = 0
     old_forms = set(state["forms"]) - newly_forms
 
@@ -1193,6 +1205,17 @@ def main():
         # it finds them, so a holder's two filings of one day would otherwise
         # be read newest first and leave the superseded figure stored.
         for row in sorted(reversed(fresh), key=lambda r: r["filed"]):
+            suppressed = suppressed_run(ticker, row["form"], first_run,
+                                        backfill, newly_watched, newly_forms,
+                                        old_forms)
+            # ONCE A DOCUMENT IS LEFT FOR RETRY, THE COMPANY'S LATER ONES WAIT.
+            # It may be the same holder's, which cannot be known unread, and
+            # the retry would then post the older figure as news and store it.
+            # A suppressed one is still read: left unseen it would post on the
+            # next run, when its form type is no longer new.
+            if unfetched[ticker] and not suppressed:
+                held[ticker] += 1
+                continue
             time.sleep(REQUEST_GAP)
             fetched += 1
             parsed, why = read_filing(cik, row)
@@ -1209,10 +1232,10 @@ def main():
                 # suppression window closed: 2026-08-14 reached through a
                 # transient instead of a floor.
                 unreadable.append((ticker, row, why))
-                if suppressed_run(ticker, row["form"], first_run,
-                                   backfill, newly_watched, newly_forms,
-                                   old_forms):
+                if suppressed:
                     state["seen"].append(row["accession"])
+                elif why.startswith(FETCH_FAILED):
+                    unfetched[ticker] += 1
                 continue
             people = parsed["people"]
             pct, ev, subject = parsed["pct"], parsed["event"], parsed["subject"]
@@ -1434,10 +1457,20 @@ def main():
               f"{', '.join(failed)}")
         print("  Their filings are not marked seen, so they post once the "
               "index can be read again.")
+    # The documents come from www.sec.gov and the indexes from data.sec.gov, so
+    # one host can be down with every index above reading normally.
+    if unfetched:
+        print(f"\n{sum(unfetched.values())} filing(s) could not be fetched: "
+              + ", ".join(f"{t} {n}" for t, n in sorted(unfetched.items())))
+        if held:
+            print(f"  {sum(held.values())} later one(s) held back so they stay "
+                  f"in order: "
+                  + ", ".join(f"{t} {n}" for t, n in sorted(held.items())))
+        print("  None is marked seen, so the next run reads them again.")
 
     if DRY_RUN:
         print("\nDry run: nothing posted, state not saved.")
-        return 1 if failed else 0
+        return 1 if failed or unfetched else 0
 
     posted, undone = 0, []
     for e in events:
@@ -1466,7 +1499,7 @@ def main():
         undo_event(state, e.row, e.prev, e.key)
     save_state(state)
     print(f"\nPosted {posted} of {len(events)}.")
-    return 1 if failed or undone else 0
+    return 1 if failed or unfetched or undone else 0
 
 
 if __name__ == "__main__":
