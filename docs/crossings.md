@@ -9,8 +9,36 @@ which is most days.
 
 `45 21 * * 1-5` — 21:45 UTC weekdays, after the US close in both DST states and
 fifteen minutes after the [recap](recap.md). It uses daily closing bars, so
-there is nothing to gain from running intraday, and Alpaca's free tier
-restricts recency in any case.
+there is nothing to gain from running intraday.
+
+## Critical: every close is graded once, in order
+
+Runs arrive late, sometimes by twelve hours, and Alpaca's newest daily bar for
+an open session looks exactly like a finished one. Until 2026-12-22 the newest
+bar was graded whatever it was. The runs of 2 December (12:00 ET) and
+15 December (10:42 ET) graded mid-session prices as closes, and the real closes
+of the 1st and the 14th were never graded. On the 15th DGXX read below its
+52-week low at 1.83 and closed at 1.93; only a flag already spent in November
+stopped a false alert.
+
+- **Today's bar is dropped until 16:20 ET**, the 16:00 close plus the
+  20-minute delay the fetch allows for. An early close just waits longer.
+- **Every session after `last_seen` is graded, oldest first**, re-arming and
+  disarming on each as its own run would have. A second run on the same
+  session finds nothing left to grade.
+- **At most `CATCHUP_SESSIONS` (5) per ticker, newest kept.** A ticker whose
+  symbol is repaired after three months should not announce months of old
+  closes at once. The longest gap in 96 saved states was two sessions. Any
+  session dropped this way is counted in the log.
+- **With no recorded session, only the newest close is graded.** The same
+  applies to a company the first-run record has not seen before.
+- **A ticker with no close for the roster's newest session is not graded** and
+  its state does not move. A 52-week window sliding past a frozen price shifts
+  its position in the range with no trade behind it: ANY went from 19.1% to
+  23.2% on a price of 2.89 that never changed, and 25% re-arms. If the bar was
+  only late, the next run catches up.
+
+Each line in the post gives the date of the close it describes.
 
 ## Critical: hysteresis is the whole design
 
@@ -34,7 +62,8 @@ running, and never comes back alerts once. One that breaks out, retraces
 through the middle, and breaks out again alerts twice — which is correct, since
 those are two events.
 
-`crossings_state.json` holds the armed flag per ticker per direction.
+`crossings_state.json` holds the armed flag per ticker per direction, and in
+`last_seen` the last session graded.
 
 ### A newly watched ticker starts disarmed, in one direction only
 
@@ -84,7 +113,8 @@ nothing is re-disarmed — but in `dilution` and `holder_events` the same
 predicate lost real events permanently, and the rule is shared. Caught in
 review before merge.
 
-`measured_tickers()` is the roster minus the young and the unusable, and
+`measured_tickers()` is the roster minus the young and the unusable, tickers
+behind the newest session are taken out as well, and
 `first_run.prune_unmeasured` deletes anything else from the record before it
 is saved. Deleting rather than withholding is what repairs the run already on
 disk, without hand-editing an output file.
@@ -97,7 +127,7 @@ exactly one crossing direction is disarmed.
 ## What a crossing is, and what it is worth here
 
 A **closing** price beyond the extreme of the prior 252 sessions. Not an
-intraday touch. The window excludes today, or the close would be compared
+intraday touch. The window excludes the session being graded, or the close would be compared
 against itself and nothing could ever cross.
 
 Worth calibrating expectations against what these companies actually do.
@@ -161,13 +191,19 @@ and [comment letters](comment-letters.md#a-partial-fetch-is-not-a-partial-post),
 which refuse to post at all. Those assert something about every company on the
 watchlist, so a silent omission inverts a row's meaning. This one asserts only
 "these tickers crossed", which stays true whatever is missing. The missing names
-are listed in the embed regardless.
+are listed in the embed regardless, and a ticker behind the newest session is
+listed on its own line with the date of its last close.
 
 ## When a ticker's prices stop
 
 Each run also checks that every ticker's newest bar is as recent as the rest of
 the roster's. At `STALE_SESSIONS` (3) behind, it posts one line to
 `WEBHOOK_URL_OPS`, then stays quiet until prices return and says so once.
+
+If the crossings post then fails, the run saves the record of that notice and
+nothing else, so ops is not told twice and the next run grades the same
+sessions again. The workflow's `Persist state` step runs after a failed run for
+this reason.
 
 **It checks the date of the newest bar, not whether bars came back.** Sphere 3D
 became `DRK` on 2026-09-17 and the roster went on asking for `ANY`. Alpaca kept
