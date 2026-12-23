@@ -19,8 +19,11 @@ name: Weekly digest
 # about an hour and a half less drift, and drift is drop exposure. 17:00 lands
 # around 17:51-18:11.
 #
-# SATURDAY IS THE FIRST ELIGIBLE DAY, and that falls out of the gate rather
-# than the cron: recent_weeks() only returns a week once its Friday has passed.
+# SATURDAY IN NEW YORK IS THE FIRST ELIGIBLE DAY, and that falls out of the
+# gate rather than the cron: recent_weeks() only returns a week once its Friday
+# has passed there. The zone matters. Until 2026-12-22 it was read off the
+# runner's UTC clock, and Friday's fire starting after 00:00 UTC posted the
+# week on Friday evening, twice (2026-W35 and W48).
 # Friday's short volume is not available on Friday evening — FINRA is T+1 and
 # regsho.yml runs at 23:00 UTC for the PREVIOUS trade date — so a Friday digest
 # would be a four-day week reported as five.
@@ -117,8 +120,20 @@ jobs:
       # win here — unlike snapshot.json, which is rebuilt whole every run, a
       # week file is written once and never rewritten, so the retry re-applies
       # this run's new file onto whatever else landed meanwhile.
+      #
+      # THE CONDITION IS "DID THE STEP ABOVE RUN LIVE", NOT "WAS THIS A
+      # SCHEDULE". A dispatch with dry_run off posts too, and until 2026-12-22
+      # its week file was thrown away with the runner, so the next scheduled
+      # run would have posted the same week again. always() because the file is
+      # written only after the post went out: if the step then fails, the file
+      # is still what closes the gate. With no file there is nothing to do.
       - name: Commit the week
-        if: github.event_name == 'schedule'
+        if: >-
+          always()
+          && (github.event_name == 'schedule'
+              || (!inputs.dry_run
+                  && inputs.render == ''
+                  && (inputs.backfill == '0' || inputs.backfill == '')))
         run: |
           git config user.name "digest-bot"
           git config user.email "digest-bot@users.noreply.github.com"
@@ -130,7 +145,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/digest"
           cp digest/*.md digest/*.json "$RUNNER_TEMP/digest/"
           for attempt in 1 2 3 4 5; do
-            git fetch -q origin "$GITHUB_REF_NAME"
+            # A failed fetch is retried like a rejected push. The shell runs
+            # with -e, so a bare one would end the step after the post is out.
+            if ! git fetch -q origin "$GITHUB_REF_NAME"; then
+              echo "Fetch failed (attempt $attempt). Retrying."
+              sleep $((attempt * 3))
+              continue
+            fi
             git reset -q --hard "origin/$GITHUB_REF_NAME"
             mkdir -p digest
             cp "$RUNNER_TEMP"/digest/* digest/

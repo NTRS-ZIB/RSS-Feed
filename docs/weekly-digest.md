@@ -13,10 +13,9 @@ Things visible only across a week and invisible in any single post. Two shapes:
 and **persistence**, a measure holding for days rather than spiking once.
 Neither is derivable from a single day.
 
-**Nothing renders yet.** This file documents the derivation layer and the
-verdict record, and the backfill measurement that set the one threshold in it.
-There is no Discord post and no markdown artefact; `digest.yml` is
-dispatch-only and writes nothing to the repo.
+It posts once per ISO week and commits `digest/<week>.md` and `.json` with the
+post. What it does not cover, and why, is under
+[comment letters](#comment-letters-are-not-covered).
 
 ## It re-derives from source
 
@@ -38,8 +37,8 @@ Two further reasons, either sufficient alone:
 ## Three layers
 
 ```
-derive  ->  the verdict record  ->  a Discord post      (not built)
-                                ->  a markdown file     (not built)
+derive  ->  the verdict record  ->  a Discord post
+                                ->  a markdown file
 ```
 
 The verdict record is not architecture for its own sake. To say *"SLNH, fourth
@@ -59,7 +58,7 @@ than one independent observation inside the week being described.**
 | Cadence | Contributors | May claim persistence |
 |---|---|---|
 | `daily` | short volume, price, volume, crossings, threshold list | **yes** |
-| `event` | filings, comment letters | no |
+| `event` | filings, holders | no |
 | `per-filing` | dilution | no |
 | `twice-monthly` | short interest | no |
 | `half-monthly` | fails to deliver | no |
@@ -94,8 +93,8 @@ WITH THE GUARD REMOVED
 | `ALWAYS_POST_ITEMS`, `PRESS_RELEASE_ITEMS`, `ITEM_LABELS` | `press_monitor.py` | Carries measurements over 1,986 filings — 4.02 dropped ten times out of ten, 5.02 considered and excluded, never add 9.01 |
 | `parse()`, `MIN_TOTAL_VOLUME`, `BASELINE_DAYS` | `regsho_volume.py` | The floor and baseline width are that component's judgement. `parse()` was a local copy until 2026-12-22, and the copy kept a double count its owner had fixed: see [below](#the-digest-kept-a-double-count-its-owner-had-fixed) |
 | `NOTABLE_CHANGE_PCT` | `short_interest.py` | |
-| `NOTABLE_STEP_PCT`, `SPLIT_DROP_PCT`, `observations()` | `dilution.py` | |
-| `fetch_period()`, `FLAG_MULTIPLE`, `MIN_FLAG_PERIODS` | `ftd_monitor.py` | **The three identity guards.** Reimplementing them is the most dangerous thing this file could do — see the SPCX case in [watchlist.md](watchlist.md) |
+| `NOTABLE_STEP_PCT`, `SPLIT_DROP_PCT`, `filed_rows()`, `check_currency()` | `dilution.py` | The currency test was not borrowed until 2026-12-22, so four companies with no usable count read as measured and routine |
+| `fetch_period()`, `build_rows()`, `MIN_FLAG_PERIODS` | `ftd_monitor.py` | **The three identity guards.** Reimplementing them is the most dangerous thing this file could do — see the SPCX case in [watchlist.md](watchlist.md) |
 
 The digest asks a *different* question from each of these — "was this week
 material for this company" against "should this be posted right now" — but it
@@ -200,7 +199,7 @@ measured over.
 | volume | daily | yes | 12 | 1.2 | 5 |
 | price | daily | yes | 9 | 0.9 | 9 |
 | threshold_list | daily | yes | 5 | 0.5 | 0 |
-| comment_letters | event | no | 3 | 0.3 | 0 |
+| comment_letters (removed 2026-12-22) | event | no | 3 | 0.3 | 0 |
 | **dilution** | per-filing | no | **0** | 0.0 | 0 |
 
 ### The short-volume rule is calibrated, not chosen
@@ -415,9 +414,11 @@ else's filing, which is the direction that would go unnoticed.
 
 The weekend bug above is one instance of a general shape: **a date compared
 against `sessions`, which spans Monday to Friday, so any date landing on a
-weekend belongs to no week at all.** Four other places filter by that span —
-`derive_filings`, `derive_letters`, `derive_dilution` and `derive_holders`, all
-via `sessions[0] <= d <= sessions[-1]`.
+weekend belongs to no week at all.** When this was swept, four other places filtered by
+that span: `derive_filings`, `derive_letters`, `derive_dilution` and
+`derive_holders`. Since 2026-12-22 it is two. `derive_letters` is gone, and
+`derive_dilution` goes by filing date, which EDGAR credits to business days, so
+the month-end case below cannot arise.
 
 **Swept 2026-08-13 and deliberately not changed.** What separates them from the
 FTD case is where the date comes from:
@@ -445,24 +446,130 @@ change to four live call sites for an unobserved case is the kind that gets
 made once and understood never. `test_weekly_digest.py` pins the current
 boundary so a future widening is deliberate rather than accidental.
 
+## A share count is placed by the day it was filed
+
+A cover-page count is dated days before the 10-Q that carries it, usually in the
+week before. Until 2026-12-22 `derive_dilution` placed it by that as-of date, so
+in its own week the count was not on EDGAR yet, and by the next it was already
+the baseline. Every one of these was published as routine and never reported by
+the digest (the [shares outstanding post](dilution.md) did carry them):
+
+| | as of | filed | old rule | now |
+|---|---|---|---|---|
+| DRK (then ANY) +21.6% | 2026-10-30 | 2026-11-06 | W44, routine | **W45** |
+| WYFI +16.6% | 2026-11-06 | 2026-11-10 | W45, routine | **W46** |
+| NUAI +31.9% | 2026-11-06 | 2026-11-12 | W45, routine | **W46** |
+| BGDE +13.3% | 2026-11-04 | 2026-11-13 | W45, routine | **W46** |
+
+The `now` column is `derive_dilution` run over the live XBRL API for W32 to W51.
+It also reproduces the three W33 findings. Each week is judged on what was
+public that week, the currency test included, so a later filing cannot change
+an earlier week.
+
+**`dilution.py`'s currency test applies here too.** A withheld or untagged count
+is not testable, with the reason: IREN, GLXY and ABTC (stale), SPCX and CRWV
+(untagged) as of W51. The *previous* count is tested for plausibility only. GLXY's
+sole count is a shell's 100 shares, and a real one filed beside it would
+otherwise read as a rise of hundreds of millions of percent.
+
+One thing it still cannot see: a filer that changes XBRL concept starts a new
+series. VIP did in November 2026, so its rise from 18.0M to 35.9M reads as a
+first count with nothing to step from.
+
+## Fails to deliver: zeros, and a period that fails
+
+**A period read successfully without a company in it is a peak of zero.** The
+SEC lists only non-zero balances. The digest dropped those periods until
+2026-12-22, so it called VIP "3/4 prior periods" on six real ones
+(0, 0, 0, 125, 3403, 6038), and a company that never fails could not be flagged
+the day it did. The flag is now `ftd_monitor.build_rows()` itself, which flags
+against a median of zero.
+
+**A company is not credited with periods from before it traded**, going by its
+first price bar. If prices did not answer, only periods after its first fail
+count.
+
+**If the period due this week cannot be read, the contributor failed.** It used
+to be recorded as "nothing published" and as normal. A period belongs to one
+week, so no later digest picks it up.
+
+## What did not arrive is named
+
+A source that answers can still be missing part of itself. `gaps` in the record
+names the part, the source is `partial`, and the post says
+`Read only in part: threshold: 2026-12-17 (ReadTimeout)`. A source whose rows
+were all discarded is `failed`, and one with a roster company missing is
+`partial`.
+
+**A lost threshold day and a market holiday look the same to Nasdaq**, which
+answers both with one HTTP 200 placeholder page (measured 2026-12-22 on
+Thanksgiving, Labor Day, 3 July and an unpublished day). The roster's own
+sessions are the calendar: a weekday with no price bar and no short-volume row
+for anyone, and a session after it, had no file to lose. Columbus Day and
+Veterans Day do have files, so a bank-holiday table would be wrong. **A day past
+the newest session in both sources cannot be called**, so the post says
+`a holiday not ruled out`. A week ending in a Friday holiday says so too when it
+runs that weekend, because nothing has traded after the holiday yet.
+
+**If every threshold file of the week was lost, the contributor failed**, even
+with earlier weeks read. Files are fetched oldest first, so an outage that
+starts partway loses exactly the week being reported. It leaves the denominator
+and Silence becomes "Quiet on what answered".
+
+**A company missing from a short-interest settlement is named in the week that
+settlement publishes in**, and in no other. One whose first row comes at a later
+settlement was not reported yet and is not named.
+
+**A company whose prices stopped has its own line**, "no new price since", and is
+never listed under Silence. After ANY became DRK, 2026-W38 printed three
+sessions as a full week, and four later weeks listed ANY as silent with nothing
+measured. With some sessions in the week its figures say "over 3 of 5 sessions"
+and carry `~`. A feed frozen for every company at once is still invisible, as it
+is in [crossings](crossings.md).
+
+**"Every company on the roster produced something" is only printed when it is
+true.** If nobody was quiet but a company could not be measured, the line reads
+"None among the companies that could be measured."
+
+## Comment letters are not covered
+
+They were a contributor until 2026-12-22, and it could not fire on the live
+path. EDGAR stamps a letter with the day it was **sent** and publishes it at
+least 20 business days after the review closes ([comment
+letters](comment-letters.md)), so no letter dated inside the week just ended is
+public yet. The three hits in the backfill above came from looking back after
+publication.
+
+A live check needs the day a letter first **appeared**, and nothing here has it:
+
+- EDGAR's submissions payload does not give it.
+- `letters_state.json` lists what has been seen, not when.
+- `digest/*.json` never stored which letters were visible, and storing them now
+  would make the verdict depend on the previous run rather than on the source,
+  so no week could be re-derived.
+
+So letters are out of the registry and the denominator, and the post's footer
+and the file both say they are not covered. The SEC comment letters post
+compares against its own state and does report first appearances.
+
+`CONVERGENCE_THRESHOLD` was set with letters counting (3 of 190 ticker-weeks).
+
 ## Untested is not the same as working
 
-**As of 2026-08-13 there is a suite**: `test_weekly_digest.py`, 113 checks over
-the publication windows, the silence section, the output guards, fetch-depth
-independence and all ten contributor rules. It runs in `Tests` on every push.
-What follows is still true and is a different claim — a rule with a check
-against a fixture has still never met the occurrence it exists for.
+`test_weekly_digest.py` covers the publication windows, the silence section, the
+output guards, fetch-depth independence, every contributor rule, and whole
+synthetic weeks through both renderers. A rule with a check against a fixture
+has still not met the occurrence it exists for.
 
-`dilution` fired for no company in ten weeks, and **the rule is not the
-reason**: only **3 of 190 ticker-weeks had a new XBRL observation at all**, and
-the largest step was HUT at **+9.50% against a 10.0% threshold** — half a point
-under the line.
+**So a rule with no finding on record is named in both renderings, and that is
+derived rather than remembered.** `never_fired()` reads the committed
+`digest/*.json`. The hand-kept constant it replaces told every reader from
+2026-W33 on that `dilution` had never fired, in the week it fired for DGXX, SLNH
+and DRK. `FIRED_BEFORE_THE_RECORD` adds firings known only from a backfill
+(`threshold_list`: DRK, W24 to W28). As of W51 every rule has fired.
 
-So it is genuinely low-rate rather than broken, but its rule has never been
-exercised against a real occurrence and an empty section from it cannot yet be
-read as a working one. The run output separates three states — **not fetched**,
-**fetched but never fired**, and **exercised** — because collapsing any two of
-them hides exactly this.
+A backfill's own output separates **not fetched**, **fetched but never fired**
+and **exercised**, because collapsing any two of them hides exactly this.
 
 ## Cost
 
@@ -480,7 +587,7 @@ and all ten contributors.
 | ftd | 12 | 8.1 | 11 half-month periods |
 
 Ten weeks costs about what one week costs: every source is fetched once for
-the whole span and sliced per week, one EDGAR pass serves three contributors,
+the whole span and sliced per week, one EDGAR pass serves two contributors,
 and every bulk source is a single call.
 
 Record size is **51 KB/week** with full daily detail. That is at the line the
@@ -494,6 +601,9 @@ renderer that derived anything would be a second derivation to keep in step
 with the first, and the two would disagree the week it mattered. Both take
 `[older, ..., this week]`, so a claim spanning weeks reads the record rather
 than recomputing it.
+
+Run lengths come from the four weeks a live run derives, so a run that fills
+them all prints as `4+ weeks running`.
 
 ### The post
 
@@ -524,7 +634,8 @@ Three rules held in code, none of them stylistic:
    promoted: BGDE, VIP`. Promoting 3.9 companies a week is the firehose the
    threshold exists to prevent.
 3. **Never a silent cap.** When the post runs out of budget it says how many it
-   dropped and where they are.
+   dropped and where they are. Silence, the stopped prices, the caveats and the
+   file link are measured first and findings get what is left.
 
 ### The file
 
@@ -642,7 +753,11 @@ about ninety minutes less drift, and drift is drop exposure. 17:00 lands
 around 17:51–18:11.
 
 **Saturday is the first eligible day, and it falls out of the gate rather than
-the cron.** `recent_weeks()` only returns a week once its Friday has passed:
+the cron.** `recent_weeks()` only returns a week once its Friday has passed **in
+New York**. Until 2026-12-22 it asked the runner's clock, which is UTC, and
+Friday's fire started after midnight UTC on 2026-08-29 (00:48) and 2026-11-28
+(00:18). W35 and W48 were posted on Friday evening without Friday's threshold
+file, and the week file stopped any redo.
 
 ```
 Sat 2026-08-08  -> targets 2026-W32     <- first chance
@@ -715,7 +830,13 @@ A duplicate is visible by reading the channel; a silent miss is not, and
 silence is the failure this repo is worst at noticing. So: post, then write,
 with `snapshot.yml`'s fetch-reset-retry loop around the push, and **the step
 exits non-zero if the push still fails** — turning a silent
-duplicate-tomorrow into a notice today.
+duplicate-tomorrow into a notice today. A failed fetch in that loop is retried
+like a rejected push.
+
+**The commit follows the post, whatever started the run.** The step was gated on
+the schedule until 2026-12-22, so a dispatch with `dry_run` off would have posted
+and thrown its week file away, and the next daily run would have posted the week
+again.
 
 Last writer does *not* win here, unlike `snapshot.json`. A week file is
 written once and never rewritten, so the retry re-applies this run's new file

@@ -75,6 +75,13 @@ import sys
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
+try:
+    from zoneinfo import ZoneInfo
+    EASTERN = ZoneInfo("America/New_York")
+except Exception:
+    # No tzdata: assume EST. In summer Saturday then starts an hour late here,
+    # where assuming EDT would start it early all winter.
+    EASTERN = timezone(timedelta(hours=-5))
 
 import requests
 
@@ -191,14 +198,25 @@ def week_sessions(monday):
     return [monday + timedelta(days=i) for i in range(5)]
 
 
+def eastern_today(now=None):
+    """The date in New York, whatever zone the machine is in."""
+    return (now or datetime.now(timezone.utc)).astimezone(EASTERN).date()
+
+
 def recent_weeks(n, today=None):
     """The last n COMPLETE ISO weeks, oldest first.
 
     Complete means its Friday has passed. A week still running would report a
     three-session persistence measure as a five-session one, which is the same
     class of error as a short baseline reported as a full one.
+
+    PASSED IN NEW YORK, NOT ON THE RUNNER, WHOSE CLOCK IS UTC. This read
+    date.today() until 2026-12-22, and Friday's 17:00 UTC run twice started
+    after midnight UTC (2026-08-29 00:48, 2026-11-28 00:18). That was Friday
+    evening in New York: W35 and W48 were posted without Friday's threshold
+    file, and the week file then stopped any later run from redoing them.
     """
-    today = today or date.today()
+    today = today or eastern_today()
     this_monday = today - timedelta(days=today.weekday())
     last_complete_monday = this_monday - timedelta(days=7)
     if today.weekday() >= 5:          # Sat/Sun: this week's Friday has passed
@@ -274,11 +292,27 @@ class Source:
         self.data = None
         self.status = "unfetched"
         self.note = ""
+        # What is missing from a source that did answer: [(day or None, text)].
+        # A day limits the gap to the week containing it.
+        self.gaps = []
         self.seconds = 0.0
         self.requests = 0
 
     def ok(self):
         return self.status == "ok"
+
+    def settle(self, got):
+        """Status after a fetch that returned: failed when nothing usable came
+        out of it, partial when something named in `gaps` is missing."""
+        self.status = ("failed" if not got
+                       else "partial" if self.gaps else "ok")
+
+    def expect(self, got, where="", day=None, young=()):
+        """Name the roster tickers `got` has nothing for, except the `young`,
+        which were not reported yet."""
+        lost = [t for t in TICKERS if not got.get(t) and t not in young]
+        if got and lost:
+            self.gaps.append((day, f"no rows{where} for {', '.join(lost)}"))
 
     def summary(self):
         return {"status": self.status, "note": self.note,
@@ -361,7 +395,8 @@ def fetch_short_volume(span_start):
 
     src.data = series = regsho_volume.parse(rows)
     days = sorted({d for v in series.values() for d in v})
-    src.status = "ok"
+    src.expect(series)
+    src.settle(days)
     src.note = (f"{note}, {len(src.data)} tickers, "
                 f"{len(days)} sessions {days[0]}..{days[-1]}"
                 if days else f"{note}, no sessions parsed")
@@ -369,8 +404,12 @@ def fetch_short_volume(span_start):
     return src
 
 
-def fetch_short_interest():
-    """FINRA consolidated short interest. Anonymous — confirmed 2026-08."""
+def fetch_short_interest(span_start):
+    """FINRA consolidated short interest. Anonymous — confirmed 2026-08.
+
+    Every settlement on file comes back whatever the span. `span_start` only
+    limits which of them are checked for a missing company.
+    """
     src = Source("short_interest")
     t0 = time.time()
     payload = {"compareFilters": [],
@@ -404,7 +443,19 @@ def fetch_short_interest():
             "split": str(row.get("stockSplitFlag") or "").upper() in ("Y", "TRUE", "1"),
         }
     src.data = dict(by_date)
-    src.status = "ok"
+    # Each settlement against the week it publishes in, so a gap is named in
+    # that week's digest and no other. A company whose first row comes later
+    # was not reported yet; one with no row at all is missing from every one.
+    first = {}
+    for settled in sorted(by_date):
+        for t in by_date[settled]:
+            first.setdefault(t, settled)
+    for settled, got in sorted(by_date.items()):
+        monday = publication_week(settled)
+        if monday and monday >= span_start:
+            src.expect(got, f" at settlement {settled}", monday,
+                       {t for t, d in first.items() if d > settled})
+    src.settle(by_date)
     src.note = f"{note}, {len(by_date)} settlement dates"
     src.seconds = time.time() - t0
     return src
@@ -466,9 +517,11 @@ def fetch_bars(span_start):
                     float(b["c"]), float(b.get("v") or 0)))
             except (KeyError, ValueError, TypeError):
                 continue
-        series[sym] = sorted(parsed)
+        if parsed:
+            series[sym] = sorted(parsed)
     src.data = series
-    src.status = "ok"
+    src.expect(series)
+    src.settle(series)
     src.note = (f"{sum(len(v) for v in series.values())} bars, "
                 f"{len(series)} tickers, feed={ALPACA_FEED}, {pages} page(s)")
     src.seconds = time.time() - t0
@@ -478,11 +531,10 @@ def fetch_bars(span_start):
 def fetch_filings():
     """EDGAR submissions, one request per CIK.
 
-    ONE PAYLOAD SERVES THREE CONTRIBUTORS. It carries form, filing date,
+    ONE PAYLOAD SERVES TWO CONTRIBUTORS. It carries form, filing date,
     accession, primaryDocDescription, acceptanceDateTime and — the part that
-    makes the filings rule possible at all — the 8-K ITEM CODES. Filings,
-    comment letters and the material-event classification all come out of this
-    single fetch. build_snapshot.py, press_monitor.py, earnings_calendar.py and
+    makes the filings rule possible at all — the 8-K ITEM CODES. Filings and
+    holders both come out of this single fetch. build_snapshot.py, press_monitor.py, earnings_calendar.py and
     comment_letters.py each fetch it separately today.
     """
     src = Source("filings")
@@ -541,7 +593,9 @@ def fetch_filings():
     # to post at all on any failure, on the grounds that a company missing from
     # a table reads as "no review" rather than "unknown"; here the same fact is
     # carried per company instead, because the record has room to say so.
-    src.status = "ok" if not failed else "partial"
+    if failed:
+        src.gaps.append((None, f"not fetched: {', '.join(failed)}"))
+    src.settle(out)
     src.note = (f"{len(out)} issuers, "
                 f"{sum(len(v) for v in out.values())} filings"
                 + (f"; FAILED {', '.join(failed)}" if failed else ""))
@@ -549,17 +603,53 @@ def fetch_filings():
     return src
 
 
+NO_FILE = "no file"
+
+
+def name_missing_days(ctx):
+    """Put a name to every threshold file that was due and did not arrive.
+
+    THE ROSTER'S OWN SESSIONS ARE THE CALENDAR: every day with a price bar or a
+    short-volume row for any company. A weekday in neither, with a session
+    after it, was a market holiday and had no file to lose. Both, because
+    either can be a day behind for the whole roster. A day past the newest
+    session cannot be called either way and says so, which a Friday holiday
+    does until the next session exists.
+    """
+    src = ctx["threshold"]
+    unread = (src.data or {}).get("unread") or {}
+    traded = {d for rows in (ctx["bars"].data or {}).values() for d, *_ in rows}
+    traded |= {date.fromisoformat(d) for days in
+               (ctx["short_volume"].data or {}).values() for d in days}
+    missing = {}
+    for iso, why in sorted(unread.items()):
+        day = date.fromisoformat(iso)
+        if day in traded:
+            missing[iso] = why
+        elif not traded or day > max(traded):
+            missing[iso] = f"{why}, a holiday not ruled out"
+    if not missing:
+        return
+    src.data["missing"] = missing
+    src.gaps += [(date.fromisoformat(iso), f"{iso} ({why})")
+                 for iso, why in missing.items()]
+    src.settle(src.data["by_day"])
+    src.note += "; NOT READ " + ", ".join(
+        f"{iso} ({why})" for iso, why in missing.items())
+
+
 def fetch_threshold(span_start, span_end):
     """Nasdaq Reg SHO threshold files, one per settlement day in the span.
 
-    A non-settlement day 404s, which is expected and not an error. Nasdaq also
-    serves a PLACEHOLDER PAGE with HTTP 200 for a date that has not published
-    yet, so the header row is checked rather than the status code — the same
-    soft-404 shape as Stooq's error body.
+    Nasdaq answers a market holiday and a file it has not published yet with
+    the same HTTP 200 placeholder page (measured 2026-12-22), so the header row
+    is checked rather than the status code — the same soft-404 shape as Stooq's
+    error body. The answer therefore cannot say which of the two a missing day
+    is; name_missing_days() does, from the roster's own sessions.
     """
     src = Source("threshold")
     t0 = time.time()
-    by_day, flagged_totals = {}, {}
+    by_day, flagged_totals, unread = {}, {}, {}
     day = span_start
     while day <= span_end:
         if day.weekday() < 5:
@@ -567,7 +657,8 @@ def fetch_threshold(span_start, span_end):
             try:
                 r = requests.get(url, headers=BROWSERISH, timeout=(10, 30))
                 src.requests += 1
-            except requests.RequestException:
+            except requests.RequestException as e:
+                unread[day.isoformat()] = type(e).__name__
                 day += timedelta(days=1)
                 continue
             if r.status_code == 200 and "Symbol" in r.text.split("\n", 1)[0]:
@@ -586,10 +677,15 @@ def fetch_threshold(span_start, span_end):
                 # is otherwise indistinguishable from "the layout changed and
                 # nobody will ever be on our list again".
                 flagged_totals[day.isoformat()] = total
+            else:
+                unread[day.isoformat()] = (
+                    NO_FILE if r.status_code in (200, 404)
+                    else f"HTTP {r.status_code}")
             time.sleep(0.1)
         day += timedelta(days=1)
-    src.data = {"by_day": by_day, "flagged_totals": flagged_totals}
-    src.status = "ok" if by_day else "failed"
+    src.data = {"by_day": by_day, "flagged_totals": flagged_totals,
+                "unread": unread}
+    src.settle(by_day)
     ever = sorted({t for h in by_day.values() for t in h})
     src.note = (f"{len(by_day)} files, "
                 f"median {int(statistics.median(flagged_totals.values()))} "
@@ -601,8 +697,12 @@ def fetch_threshold(span_start, span_end):
 
 
 def fetch_dilution():
-    """Shares outstanding, via dilution.observations() so the concept probing
-    and the currency check stay in the component that owns them."""
+    """Every share count each company has filed, with the date it was filed.
+
+    Via dilution.filed_rows(), so the concept probing stays in the component
+    that owns it. The reference series comes too, because derive_dilution puts
+    each count through dilution.check_currency().
+    """
     src = Source("dilution")
     t0 = time.time()
     if not SEC_USER_AGENT:
@@ -611,23 +711,20 @@ def fetch_dilution():
     out, failed = {}, []
     for ticker, (cik, _name) in sorted(CIKS.items()):
         try:
-            series, concept = dilution.observations(cik)
-            src.requests += 1
+            rows, concept = dilution.filed_rows(cik)
+            reference = (dilution.filed_rows(cik, [dilution.REFERENCE])[0]
+                         if rows else [])
+            src.requests += 2 if rows else 1
         except Exception as e:                      # noqa: BLE001
             failed.append(f"{ticker}:{type(e).__name__}")
             continue
-        # observations() yields (as-of date, shares, form) oldest first. The
-        # form is carried through because a count from a 10-K and one from an
-        # S-3 cover page are not equally authoritative, and an article will
-        # want to say which it was.
-        out[ticker] = {
-            "series": [(d.isoformat() if hasattr(d, "isoformat") else str(d),
-                        int(v), f) for d, v, f in (series or [])],
-            "concept": concept,
-        }
+        out[ticker] = {"rows": rows, "concept": concept,
+                       "reference": reference}
         time.sleep(0.2)
     src.data = out
-    src.status = "ok" if not failed else "partial"
+    if failed:
+        src.gaps.append((None, f"not fetched: {', '.join(failed)}"))
+    src.settle(out)
     src.note = (f"{len(out)} issuers"
                 + (f"; FAILED {', '.join(failed)}" if failed else ""))
     src.seconds = time.time() - t0
@@ -670,8 +767,13 @@ def fetch_ftd(periods):
         out[period] = ftd_monitor.summarise(rows)
         time.sleep(ftd_monitor.REQUEST_GAP)
     src.data = out
-    src.status = "ok" if out else "failed"
-    src.note = f"{len(out)} periods: {', '.join(sorted(out))}"
+    lost = {p: v["error"] for p, v in out.items() if "error" in v}
+    src.gaps = [(None, f"period {ftd_monitor.pretty(p)} ({why})")
+                for p, why in sorted(lost.items())]
+    src.settle(len(out) > len(lost))
+    src.note = (f"{len(out) - len(lost)} periods: "
+                f"{', '.join(sorted(p for p in out if p not in lost))}"
+                + (f"; FAILED {', '.join(sorted(lost))}" if lost else ""))
     src.seconds = time.time() - t0
     return src
 
@@ -789,6 +891,45 @@ def derive_short_volume(c, ctx, week, sessions):
     return out
 
 
+def stale_prices(ctx, sessions):
+    """{ticker: {"last", "sessions", "of"}} for every company whose newest bar,
+    as of this week's end, is behind the roster's newest session.
+
+    NOT "DID ANY BARS COME BACK". Alpaca kept returning ANY's history after it
+    became DRK: 2026-W38 printed its three sessions as a full week, and later
+    weeks listed it under Silence with nothing measured. crossings.py makes the
+    same comparison for its ops notice; this one stops at the week's end, so
+    re-deriving an old week gives the same answer.
+
+    A company whose first bar comes after this week is young, not stale.
+    """
+    bars = ctx["bars"].data or {}
+    seen = {t: [d for d, *_ in bars.get(t) or [] if d <= sessions[-1]]
+            for t in TICKERS}
+    calendar = {d for days in seen.values() for d in days}
+    if not calendar:
+        return {}
+    week = {d for d in calendar if d >= sessions[0]}
+    out = {}
+    for t, days in seen.items():
+        if days and max(days) == max(calendar) or bars.get(t) and not days:
+            continue
+        out[t] = {"last": max(days).isoformat() if days else None,
+                  "sessions": sum(1 for d in days if d in week),
+                  "of": len(week)}
+    return out
+
+
+def stale_text(s):
+    return (f"no new price since {s['last']}" if s["last"]
+            else "no price in the data")
+
+
+def over_part(s):
+    """The suffix for a figure measured over part of a week, or ""."""
+    return f" over {s['sessions']} of {s['of']} sessions" if s else ""
+
+
 PRICE_SD_MULTIPLE = 2.0     # week return against its own trailing dispersion
 PRICE_BASELINE_WEEKS = 12
 
@@ -801,9 +942,11 @@ def derive_price(c, ctx, week, sessions):
     a baseline from intuition.
     """
     bars = (ctx["bars"].data or {})
+    stale = stale_prices(ctx, sessions)
     out = {}
     for t in TICKERS:
         rows = bars.get(t) or []
+        part = stale.get(t)
         if not rows:
             out[t] = mk(c, NOT_TESTABLE, basis="no bars")
             continue
@@ -812,7 +955,8 @@ def derive_price(c, ctx, week, sessions):
         before = [(d, close) for d, close, _ in rows if d < sessions[0]]
         if not inside or not before:
             out[t] = mk(c, NOT_TESTABLE,
-                        basis=f"{len(inside)} sessions in week, "
+                        basis=stale_text(part) if part and not inside else
+                              f"{len(inside)} sessions in week, "
                               f"{len(before)} before it")
             continue
         open_px, close_px = before[-1][1], inside[-1][1]
@@ -830,7 +974,7 @@ def derive_price(c, ctx, week, sessions):
                 weekly.append((seg[-1] - prior[-1]) / prior[-1] * 100)
         if len(weekly) < 6:
             out[t] = mk(c, NOT_TESTABLE,
-                        figure=f"{ret:+.1f}%",
+                        figure=f"{ret:+.1f}%{over_part(part)}",
                         basis=f"{len(weekly)}/{PRICE_BASELINE_WEEKS} trailing "
                               f"weeks — too few for a dispersion baseline",
                         detail={"week_return_pct": round(ret, 1),
@@ -850,13 +994,14 @@ def derive_price(c, ctx, week, sessions):
                   "sessions_in_week": len(inside)}
         if sd > 0 and abs(ret) >= PRICE_SD_MULTIPLE * sd:
             out[t] = mk(c, NOTABLE,
-                        figure=f"{ret:+.1f}%",
+                        figure=f"{ret:+.1f}%{over_part(part)}",
                         basis=f"{abs(ret) / sd:.1f}x its own {len(weekly)}-week "
                               f"return SD of {sd:.1f}%",
                         sources=[f"Alpaca {ALPACA_FEED} daily bars"],
                         detail=detail)
         else:
-            out[t] = mk(c, ROUTINE, figure=f"{ret:+.1f}%", detail=detail)
+            out[t] = mk(c, ROUTINE, figure=f"{ret:+.1f}%{over_part(part)}",
+                        detail=detail)
     return out
 
 
@@ -878,15 +1023,18 @@ def derive_volume(c, ctx, week, sessions):
     tier structure answers a question the digest is not asking.
     """
     bars = ctx["bars"].data or {}
+    stale = stale_prices(ctx, sessions)
     out = {}
     for t in TICKERS:
         rows = bars.get(t) or []
+        part = stale.get(t)
         prior = [v for d, _, v in rows if d < sessions[0]][-VOLUME_BASELINE:]
         inside = [(d, v) for d, _, v in rows
                   if sessions[0] <= d <= sessions[-1]]
         if len(prior) < 10 or not inside:
             out[t] = mk(c, NOT_TESTABLE,
-                        basis=f"baseline {len(prior)}/{VOLUME_BASELINE} sessions")
+                        basis=stale_text(part) if part and not inside else
+                              f"baseline {len(prior)}/{VOLUME_BASELINE} sessions")
             continue
         base = statistics.median(prior)
         if base <= 0:
@@ -912,7 +1060,7 @@ def derive_volume(c, ctx, week, sessions):
                   "daily_multiple": [(d, round(m, 1)) for d, m in mult]}
         if hits >= VOLUME_DAYS:
             out[t] = mk(c, NOTABLE,
-                        figure=f"{peak:.1f}x peak",
+                        figure=f"{peak:.1f}x peak{over_part(part)}",
                         basis=f"{hits} of {len(mult)} sessions at "
                               f">={VOLUME_MULTIPLE:.0f}x its own "
                               f"{len(prior)}-session median volume",
@@ -921,7 +1069,9 @@ def derive_volume(c, ctx, week, sessions):
                                      "direction": "up"},
                         detail=detail)
         else:
-            out[t] = mk(c, ROUTINE, figure=f"{peak:.1f}x peak", detail=detail)
+            out[t] = mk(c, ROUTINE,
+                        figure=f"{peak:.1f}x peak{over_part(part)}",
+                        detail=detail)
     return out
 
 
@@ -938,16 +1088,19 @@ def derive_crossings(c, ctx, week, sessions):
     one column, because close, change and volume are unaffected there.
     """
     bars = ctx["bars"].data or {}
+    stale = stale_prices(ctx, sessions)
     out = {}
     for t in TICKERS:
         rows = bars.get(t) or []
+        part = stale.get(t)
         before = [(d, px) for d, px, _ in rows if d < sessions[0]]
         inside = [(d, px) for d, px, _ in rows
                   if sessions[0] <= d <= sessions[-1]]
         window = [px for _, px in before[-CROSSINGS_WINDOW:]]
         if len(window) < CROSSINGS_MIN_BARS or not inside:
             out[t] = mk(c, NOT_TESTABLE,
-                        basis=f"{len(window)}/{CROSSINGS_MIN_BARS} bars "
+                        basis=stale_text(part) if part and not inside else
+                              f"{len(window)}/{CROSSINGS_MIN_BARS} bars "
                               f"minimum for a 52-week window")
             continue
         hi, lo = max(window), min(window)
@@ -1069,40 +1222,20 @@ def derive_filings(c, ctx, week, sessions):
     return out
 
 
-LETTER_FORMS = {"UPLOAD": "SEC staff letter", "CORRESP": "company response"}
-
-
-def derive_letters(c, ctx, week, sessions):
-    """SEC review correspondence released during the week.
-
-    THE DATE IS A RELEASE DATE, NOT AN EVENT DATE. SEC publishes correspondence
-    at least 20 business days after completing a review, so what this reports
-    for "this week" concerns a review that closed about a month earlier. The
-    delay is disclosure policy rather than publication lag, and the record says
-    so per verdict rather than once in a footer.
-    """
-    filings = ctx["filings"].data or {}
-    lo, hi = sessions[0].isoformat(), sessions[-1].isoformat()
-    out = {}
-    for t in TICKERS:
-        rows = filings.get(t)
-        if rows is None:
-            out[t] = mk(c, SOURCE_FAILED, basis="EDGAR submissions fetch failed")
-            continue
-        hits = [r for r in rows
-                if r["form"] in LETTER_FORMS and lo <= r["filed"] <= hi]
-        if hits:
-            out[t] = mk(c, NOTABLE,
-                        figure=", ".join(f"{LETTER_FORMS[r['form']]} {r['filed']}"
-                                         for r in hits),
-                        basis="released this week; the review it concerns "
-                              "closed at least 20 business days earlier",
-                        sources=[r["url"] for r in hits],
-                        detail={"count": len(hits),
-                                "accessions": [r["accession"] for r in hits]})
-        else:
-            out[t] = mk(c, ROUTINE, detail={"count": 0})
-    return out
+# COMMENT LETTERS ARE NOT A CONTRIBUTOR, and were one until 2026-12-22. EDGAR
+# stamps an UPLOAD or CORRESP with the day it was SENT and publishes it at
+# least 20 business days after the review closes, so no letter dated inside the
+# week just ended is ever public yet: the rule fired in backfills and could not
+# fire live, while counting as a source that had found nothing. What a live
+# check needs is the day a letter first APPEARED. EDGAR does not give it, and
+# neither letters_state.json nor digest/*.json records it. A letter the digest
+# cannot see is said to be uncovered rather than counted as quiet.
+NOT_COVERED = {
+    "comment_letters": (
+        "the SEC publishes a letter weeks after the date it carries, so a "
+        "digest of the week just ended can never see one. The SEC comment "
+        "letters post reports them as they appear"),
+}
 
 
 def derive_threshold(c, ctx, week, sessions):
@@ -1115,6 +1248,9 @@ def derive_threshold(c, ctx, week, sessions):
     data = ctx["threshold"].data or {}
     by_day = data.get("by_day") or {}
     days = [d.isoformat() for d in sessions if d.isoformat() in by_day]
+    missing = [d.isoformat() for d in sessions
+               if d.isoformat() in (data.get("missing") or {})]
+    unread = f"; not read: {', '.join(missing)}" if missing else ""
     out = {}
     if not days:
         for t in TICKERS:
@@ -1124,11 +1260,11 @@ def derive_threshold(c, ctx, week, sessions):
     for t in TICKERS:
         listed = [d for d in days if t in by_day[d]]
         detail = {"files_read": len(days), "days_listed": len(listed),
-                  "dates": listed}
+                  "dates": listed, "days_not_read": missing}
         if listed:
             out[t] = mk(c, NOTABLE,
                         figure=f"on the threshold list {len(listed)} of "
-                               f"{len(days)} settlement days",
+                               f"{len(days)} settlement days{unread}",
                         basis="13 consecutive settlement days of significant "
                               "fails is what puts a security here",
                         sources=[f"nasdaqth{d.replace('-', '')}.txt"
@@ -1141,9 +1277,41 @@ def derive_threshold(c, ctx, week, sessions):
     return out
 
 
+def count_at(rows, cutoff):
+    """The newest share count public on `cutoff`: (as_of, shares, form, filed).
+
+    Newest by as-of date, then by filing date so an amendment supersedes the
+    original. A us-gaap row repeats last year's balance in every later filing,
+    which is why the newest FILED row is not the same question.
+    """
+    public = [r for r in rows if r[3] and r[3] <= cutoff]
+    return max(public, key=lambda r: (r[0], r[3])) if public else None
+
+
+def reference_at(rows, cutoff):
+    """dilution.reference_series(), as it stood on `cutoff`."""
+    best = {}
+    for end, val, _form, filed in rows:
+        if filed <= cutoff and (end not in best or filed > best[end][1]):
+            best[end] = (val, filed)
+    return [(date.fromisoformat(e), v) for e, (v, _) in sorted(best.items())]
+
+
 def derive_dilution(c, ctx, week, sessions):
-    """A new share count observed in the week, stepping by more than
-    dilution.NOTABLE_STEP_PCT.
+    """A share count that became public in the week, stepping by more than
+    dilution.NOTABLE_STEP_PCT from the newest one public before it.
+
+    PLACED BY THE DATE IT WAS FILED, NOT THE DATE IT IS AS OF. A cover-page
+    count is dated days before the 10-Q that carries it, usually in the week
+    before. Until 2026-12-22 this went by as-of date, so the count was not on
+    EDGAR when its own week was derived and had become the baseline by the
+    next: DRK +21.6%, NUAI +31.9%, WYFI +16.6% and BGDE +13.3% were all
+    published as routine in 2026-W44 and W45.
+
+    A COUNT dilution.py WITHHOLDS IS NOT TESTABLE HERE EITHER, with its reason.
+    The previous count gets the plausibility half alone: GLXY's only count is a
+    shell's 100 shares, and a step from it would be hundreds of millions of
+    percent. Being old does not disqualify it, because the basis dates it.
 
     XBRL share counts are NOT split-adjusted, so a decrease steeper than
     dilution.SPLIT_DROP_PCT is treated as a corporate action rather than a
@@ -1151,34 +1319,58 @@ def derive_dilution(c, ctx, week, sessions):
     these companies has the cash for a buyback of that size.
     """
     data = ctx["dilution"].data or {}
-    lo, hi = sessions[0].isoformat(), sessions[-1].isoformat()
+    lo = (sessions[0] - timedelta(days=1)).isoformat()
+    hi = sessions[-1].isoformat()
     out = {}
     for t in TICKERS:
         entry = data.get(t)
         if entry is None:
             out[t] = mk(c, SOURCE_FAILED, basis="XBRL fetch did not return")
             continue
-        series = sorted(entry.get("series") or [])
-        inside = [r for r in series if lo <= r[0] <= hi]
-        before = [r for r in series if r[0] < lo]
-        if not inside:
-            out[t] = mk(c, ROUTINE,
-                        detail={"observations_in_week": 0,
-                                "concept": entry.get("concept"),
-                                "latest_before": before[-1] if before else None})
+        rows, concept = entry["rows"], entry["concept"]
+        newest, prev = count_at(rows, hi), count_at(rows, lo)
+        if newest is None:
+            out[t] = mk(c, NOT_TESTABLE,
+                        basis=f"no count under {concept} filed by the end of "
+                              f"this week"
+                              if rows else
+                              dilution.UNAVAILABLE_REASONS["untagged"],
+                        detail={"concept": concept})
             continue
-        newest = inside[-1]
-        if not before:
+        withheld = dilution.check_currency(
+            [(date.fromisoformat(newest[0]), newest[1])],
+            reference_at(entry["reference"], hi))
+        if withheld:
+            out[t] = mk(c, NOT_TESTABLE,
+                        basis=dilution.UNAVAILABLE_REASONS[withheld[0]],
+                        detail={"withheld": withheld[1], "concept": concept})
+            continue
+        if prev is None:
             out[t] = mk(c, NOT_TESTABLE,
                         figure=f"{newest[1]:,.0f} shares",
-                        basis="first observation — no prior count to step from",
-                        detail={"observations_in_week": len(inside)})
+                        basis=f"first count under {concept}, so no prior count "
+                              f"to step from",
+                        detail={"concept": concept})
             continue
-        prev = before[-1]
+        if prev[:2] == newest[:2]:
+            out[t] = mk(c, ROUTINE,
+                        detail={"observations_in_week": 0, "concept": concept,
+                                "latest_before": prev})
+            continue
+        known = reference_at(entry["reference"], lo)
+        if known and dilution.check_currency([(known[-1][0], prev[1])], known):
+            out[t] = mk(c, NOT_TESTABLE,
+                        figure=f"{newest[1]:,.0f} shares",
+                        basis=f"the previous count, {prev[1]:,.0f}, is not "
+                              f"plausible, so there is nothing to step from",
+                        detail={"concept": concept})
+            continue
         step = (newest[1] - prev[1]) / prev[1] * 100 if prev[1] else 0.0
-        detail = {"observations_in_week": len(inside),
+        detail = {"observations_in_week": len({r[0] for r in rows
+                                               if lo < r[3] <= hi
+                                               and r[0] >= prev[0]}),
                   "from": prev, "to": newest, "step_pct": round(step, 1),
-                  "concept": entry.get("concept")}
+                  "concept": concept}
         if step <= -dilution.SPLIT_DROP_PCT:
             out[t] = mk(c, NOTABLE,
                         figure=f"{step:+.0f}% share count",
@@ -1188,8 +1380,8 @@ def derive_dilution(c, ctx, week, sessions):
         elif abs(step) >= dilution.NOTABLE_STEP_PCT:
             out[t] = mk(c, NOTABLE,
                         figure=f"{step:+.1f}% to {newest[1]:,.0f} shares",
-                        basis=f"reported {newest[0]}, against {prev[1]:,.0f} "
-                              f"on {prev[0]}",
+                        basis=f"filed {newest[3]}, as of {newest[0]}, against "
+                              f"{prev[1]:,.0f} as of {prev[0]}",
                         detail=detail)
         else:
             out[t] = mk(c, ROUTINE, figure=f"{step:+.1f}%", detail=detail)
@@ -1226,6 +1418,45 @@ def period_published_in(period, sessions):
     return sessions[0] <= pub <= sessions[-1]
 
 
+def period_span(period):
+    """(first day, last day) of a half-month fails period."""
+    year, month = int(period[:4]), int(period[4:6])
+    if period[6] == "a":
+        return date(year, month, 1), date(year, month, 15)
+    return (date(year, month, 16),
+            date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1))
+
+
+def first_bar(ctx, ticker):
+    """The first session this company has a price for, or None if unknown.
+    fetch_bars reaches back 430 days, past any fails baseline."""
+    rows = ((ctx["bars"].data or {}).get(ticker) if "bars" in ctx else None)
+    return rows[0][0] if rows else None
+
+
+def prior_fails(ctx, ticker, periods):
+    """{period: {"peak"}} for the periods this company can be measured in.
+
+    THE SEC LISTS ONLY NON-ZERO BALANCES, so a period read successfully without
+    this company is a peak of ZERO, as ftd_monitor.baseline() has it. Dropping
+    those hid the case that matters most, a name that never fails suddenly
+    failing, and called VIP "3/4 prior periods" on six real ones.
+
+    A period from before the company traded is not a clean one. With no price
+    history to say when that was, only periods after its first fail count.
+    """
+    data = ctx["ftd"].data or {}
+    listed = first_bar(ctx, ticker)
+    out, failed_before = {}, False
+    for p in periods:
+        row = data[p].get(ticker)
+        if row:
+            out[p], failed_before = {"peak": row["peak"]}, True
+        elif listed <= period_span(p)[0] if listed else failed_before:
+            out[p] = {"peak": 0}
+    return out
+
+
 def derive_ftd(c, ctx, week, sessions):
     """Fails to deliver, keyed by PERIOD rather than by week.
 
@@ -1236,8 +1467,11 @@ def derive_ftd(c, ctx, week, sessions):
     the point: the temptation is real and nothing downstream could catch it.
     """
     data = ctx["ftd"].data or {}
-    fresh = [p for p in sorted(data) if period_published_in(p, sessions)
-             and "error" not in (data[p] or {})]
+    if ftd_failed(ctx, sessions):
+        return {t: mk(c, SOURCE_FAILED,
+                      basis="the period due this week could not be read")
+                for t in TICKERS}
+    fresh = [p for p in sorted(data) if period_published_in(p, sessions)]
     out = {}
     if not fresh:
         for t in TICKERS:
@@ -1264,13 +1498,18 @@ def derive_ftd(c, ctx, week, sessions):
                      ][-ftd_monitor.BASELINE_PERIODS:]
     for t in TICKERS:
         row = current.get(t)
-        prior_peaks = [(data[p] or {}).get(t, {}).get("peak")
-                       for p in prior_periods]
-        prior_peaks = [x for x in prior_peaks if x is not None]
+        prior = prior_fails(ctx, t, prior_periods)
         detail = {"period": period, "peak": (row or {}).get("peak"),
                   "days": (row or {}).get("days"),
-                  "baseline_periods": len(prior_peaks)}
+                  "baseline_periods": len(prior)}
         if row is None:
+            listed = first_bar(ctx, t)
+            if listed and listed > period_span(period)[1]:
+                out[t] = mk(c, NOT_TESTABLE,
+                            basis=f"not trading in period "
+                                  f"{ftd_monitor.pretty(period)}",
+                            detail=detail)
+                continue
             # Absence in this file is a ZERO net balance on every settlement
             # date in the period, not a gap. The SEC lists only non-zero fails.
             out[t] = mk(c, ROUTINE, figure="0 shares",
@@ -1278,22 +1517,26 @@ def derive_ftd(c, ctx, week, sessions):
                               f"— zero fails on every settlement date",
                         detail=detail)
             continue
-        if len(prior_peaks) < ftd_monitor.MIN_FLAG_PERIODS:
+        # THE FLAG IS ftd_monitor's OWN, so a median of zero can still flag
+        # here as it does there.
+        rule = ftd_monitor.build_rows({t: row}, {"history": {t: prior}},
+                                      period)[0]
+        if rule["thin"]:
             out[t] = mk(c, NOT_TESTABLE,
                         figure=f"{row['peak']:,.0f} peak",
-                        basis=f"{len(prior_peaks)}/"
+                        basis=f"{len(prior)}/"
                               f"{ftd_monitor.MIN_FLAG_PERIODS} prior periods "
                               f"— median too narrow to flag against",
                         detail=detail)
             continue
-        median = statistics.median(prior_peaks)
-        detail["baseline_median"] = median
-        if (median > 0 and row["peak"] >= ftd_monitor.FLAG_MULTIPLE * median
-                and row["peak"] >= ftd_monitor.MIN_FLAG_SHARES):
+        detail["baseline_median"] = rule["median"]
+        if rule["flag"]:
+            against = (f"its own median over {len(prior)} prior periods is zero"
+                       if rule["unbounded"] else
+                       f"{rule['ratio']:.1f}x its own {len(prior)}-period median")
             out[t] = mk(c, NOTABLE,
                         figure=f"{row['peak']:,.0f} peak fails",
-                        basis=f"{row['peak'] / median:.1f}x its own "
-                              f"{len(prior_peaks)}-period median, in period "
+                        basis=f"{against}, in period "
                               f"{ftd_monitor.pretty(period)} — settlement dates "
                               f"up to six weeks before this week",
                         sources=[f"SEC CNS fails, period {period}"],
@@ -1493,6 +1736,26 @@ def derive_holders(c, ctx, week, sessions):
 # but because nothing was published, and counting it in the denominator would
 # make convergence look rarer than it is. Only the two gated contributors
 # supply one; everything else is always in the denominator.
+#
+# `failed` answers "did the part of the source THIS week needed fail", for a
+# source whose fetch as a whole did not. It takes the contributor out as
+# unfetched, which the renderers warn about, not as unpublished, which they
+# call normal.
+def threshold_failed(ctx, sessions):
+    """Was no file read for this week? Files are fetched oldest first, so an
+    outage that starts partway loses exactly the week being reported."""
+    by_day = (ctx["threshold"].data or {}).get("by_day") or {}
+    return not any(d.isoformat() in by_day for d in sessions)
+
+
+def ftd_failed(ctx, sessions):
+    """Was the period due this week one that could not be read? A period
+    belongs to exactly one week, so no later digest would pick it up."""
+    data = ctx["ftd"].data or {}
+    return any("error" in (data[p] or {}) for p in data
+               if period_published_in(p, sessions))
+
+
 def ftd_publishes(ctx, sessions):
     data = ctx["ftd"].data or {}
     return any(period_published_in(p, sessions) for p in data
@@ -1514,12 +1777,10 @@ CONTRIBUTORS = [
     {"key": "crossings", "cadence": DAILY, "needs": ["bars"],
      "latency": "same day", "derive": derive_crossings},
     {"key": "threshold_list", "cadence": DAILY, "needs": ["threshold"],
-     "latency": "T+1", "derive": derive_threshold},
+     "latency": "T+1", "derive": derive_threshold,
+     "failed": threshold_failed},
     {"key": "filings", "cadence": EVENT, "needs": ["filings"],
      "latency": "minutes to hours", "derive": derive_filings},
-    {"key": "comment_letters", "cadence": EVENT, "needs": ["filings"],
-     "latency": "released >=20 business days after the review closed",
-     "derive": derive_letters},
     {"key": "holders", "cadence": EVENT, "needs": ["filings"],
      "latency": "13D within days of the event; 13G periodic, no event date",
      "derive": derive_holders},
@@ -1531,13 +1792,15 @@ CONTRIBUTORS = [
      "publishes": short_interest_publishes},
     {"key": "ftd", "cadence": HALF_MONTHLY, "needs": ["ftd"],
      "latency": "2 to 6 weeks", "derive": derive_ftd,
-     "publishes": ftd_publishes},
+     "publishes": ftd_publishes, "failed": ftd_failed},
 ]
 
 
 # ------------------------------------------------------------------ RECORD --
 
-SCHEMA = 1
+# 2 since 2026-12-22: share counts are placed by filing date, comment letters
+# are gone, and `gaps`, `stale_prices` and `never_fired` are new.
+SCHEMA = 2
 
 # CONTRIBUTORS ARE NOT ALL INDEPENDENT, AND COUNTING THEM AS THOUGH THEY WERE
 # INFLATES CONVERGENCE FOR EXACTLY THE WRONG COMPANY.
@@ -1635,23 +1898,45 @@ CONVERGENCE_BASIS = ("10 complete ISO weeks, 2026-W22..2026-W31, 190 "
 # roster, which is the firehose the threshold exists to prevent.
 SECONDARY_TIER = 2
 
-# CONTRIBUTORS WHOSE RULE HAS NEVER FIRED AGAINST A REAL OCCURRENCE.
-#
-# An empty section from one of these is indistinguishable from a working one,
-# which is the same standing trap as a FORM_TYPES entry that has never matched:
-# a form matching nothing looks exactly like one whose filings never occur.
-# Both renderers carry this, because a reader of the file a year from now has
-# no other way to know.
-#
-# A key is REMOVED FROM HERE the first time the contributor fires. Do not remove
-# one because the rule looks right.
-UNEXERCISED = {
-    "dilution": (
-        "0 of 190 ticker-weeks over 2026-W22..2026-W31. Not a wrong rule: only "
-        "3 ticker-weeks had a new XBRL observation at all, and the largest step "
-        "was HUT at +9.50% against the 10.0% threshold — half a point under the "
-        "line."),
+# RULES KNOWN TO HAVE FIRED IN A WEEK THAT IS NOT IN digest/. A firing cannot
+# be undone, so an entry here never goes out of date.
+FIRED_BEFORE_THE_RECORD = {
+    "threshold_list": "DRK, 2026-W24 to W28, in the first ten-week backfill",
 }
+
+
+def fired(records):
+    return {k for r in records for vs in r["verdicts"].values()
+            for k, v in vs.items() if v["level"] == NOTABLE}
+
+
+def never_fired(records, outdir):
+    """Contributors with no finding on record anywhere, or None if unknown.
+
+    An empty section from one of these is indistinguishable from a working one,
+    which is the same standing trap as a FORM_TYPES entry that has never
+    matched, so both renderers name them.
+
+    DERIVED FROM THE COMMITTED WEEKS, not remembered. The constant this
+    replaces had to be edited by hand at the first firing, and went on telling
+    every reader that dilution had never fired after it fired for three
+    companies in 2026-W33. With no committed week to read, nothing is claimed.
+    """
+    seen, weeks = fired(records), 0
+    for name in sorted(os.listdir(outdir)) if os.path.isdir(outdir) else ():
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(outdir, name), encoding="utf-8") as fh:
+                seen |= fired(json.load(fh)["weeks"])
+            weeks += 1
+        except (OSError, ValueError, KeyError) as e:
+            print(f"  {name} could not be read for past firings: "
+                  f"{type(e).__name__}")
+    if not weeks:
+        return None
+    return sorted({c["key"] for c in CONTRIBUTORS} - seen
+                  - set(FIRED_BEFORE_THE_RECORD))
 
 
 def demonstrate_cadence_guard():
@@ -1706,13 +1991,19 @@ def build_week(ctx, monday):
         "roster": list(TICKERS),
         "contributors": {},
         "sources": {k: s.summary() for k, s in ctx.items()},
+        "gaps": {k: texts for k, s in ctx.items() if (texts := [
+            text for day, text in s.gaps if day is None or day in sessions])},
+        "stale_prices": stale_prices(ctx, sessions),
+        "not_covered": dict(NOT_COVERED),
+        "never_fired": None,       # needs digest/, so derive_one() fills it
         "verdicts": {},
         "convergence": {},
     }
     counted = []
     for c in CONTRIBUTORS:
         fetched = all(ctx[n].ok() or ctx[n].status == "partial"
-                      for n in c["needs"])
+                      for n in c["needs"]) \
+            and not c.get("failed", lambda *_: False)(ctx, sessions)
         # Two separate reasons a contributor may not be in the denominator, and
         # they are recorded separately because they mean opposite things. A
         # source that FAILED leaves a hole the reader must be told about; a
@@ -1783,6 +2074,7 @@ def build_week(ctx, monday):
                     "close": px.get("close"),
                     "prior_close": px.get("prior_close"),
                     "peak_volume_multiple": vol.get("peak_multiple"),
+                    "part_week": over_part(record["stale_prices"].get(t)),
                 })
 
     # The convergence count, recorded WITHOUT a threshold applied. The
@@ -1842,7 +2134,8 @@ def derive_one(week_key, prior_weeks=1):
     `prior_weeks` exists because the interesting claims span weeks — "third
     week running" needs last week's verdict, and the renderers read it from
     here rather than reconstructing it. They are re-derived from source on
-    every run, live ones included: digest/*.json is written and never read back.
+    every run, live ones included. digest/*.json is read back for one thing
+    only, which rules have ever fired: see never_fired().
     """
     monday = monday_of(week_key)
     weeks = [monday - timedelta(days=7 * i)
@@ -1850,7 +2143,10 @@ def derive_one(week_key, prior_weeks=1):
     span_start, span_end = weeks[0], weeks[-1] + timedelta(days=4)
     ftd_periods = (len(weeks) // 2) + ftd_monitor.BASELINE_PERIODS + 2
     ctx = gather(span_start, span_end, ftd_periods)
-    return [build_week(ctx, m) for m in weeks], ctx
+    records = [build_week(ctx, m) for m in weeks]
+    records[-1]["never_fired"] = never_fired(
+        records, os.environ.get("DIGEST_DIR", "digest"))
+    return records, ctx
 
 
 def gather(span_start, span_end, ftd_periods):
@@ -1858,7 +2154,7 @@ def gather(span_start, span_end, ftd_periods):
     print(f"Fetching sources for {span_start} .. {span_end}")
     for name, fn in [
         ("short_volume", lambda: fetch_short_volume(span_start)),
-        ("short_interest", fetch_short_interest),
+        ("short_interest", lambda: fetch_short_interest(span_start)),
         ("bars", lambda: fetch_bars(span_start)),
         ("filings", fetch_filings),
         ("threshold", lambda: fetch_threshold(span_start, span_end)),
@@ -1869,6 +2165,10 @@ def gather(span_start, span_end, ftd_periods):
         ctx[name] = src
         print(f"  {name:<16} {src.status:<12} {src.seconds:5.1f}s  "
               f"{src.requests:3d} req  {src.note}")
+    name_missing_days(ctx)
+    for name, src in ctx.items():
+        for _day, text in src.gaps:
+            print(f"  MISSING from {name}: {text}")
     return ctx
 
 
@@ -2030,12 +2330,6 @@ def report(records, ctx):
                   f"company in any of them. Its rule has never been exercised "
                   f"against a real occurrence, so an empty section from it "
                   f"cannot yet be read as a working one.")
-            if c["key"] not in UNEXERCISED:
-                print(f"  {'':<18} ^ NOT IN weekly_digest.UNEXERCISED — add it, "
-                      f"or the renderers will present its silence as a result.")
-        elif c["key"] in UNEXERCISED:
-            print(f"  {c['key']:<18} FIRED {n} time(s) — remove it from "
-                  f"weekly_digest.UNEXERCISED. Its rule is now exercised.")
     th = ctx["threshold"].data or {}
     ever = sorted({t for h in (th.get("by_day") or {}).values() for t in h})
     print(f"\n  threshold_list: {len(th.get('by_day') or {})} daily files read, "
