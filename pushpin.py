@@ -824,17 +824,19 @@ def main():
 
     if DRY_RUN:
         print("\nDRY RUN")
-        # `ripe` IS ALWAYS ZERO ON A DRY RUN, and printing it as "would delete
-        # N" is a lie that survives every review. A dry run saves no state, so
-        # `condemned` on disk is permanently empty, every id is stamped with
-        # the same `now` used in the ripeness comparison, and the delta is
-        # exactly zero forever, including long after the channel has genuinely
-        # eligible messages. Say which number means what.
-        print(f"  ripe now: {len(ripe)}. This is ALWAYS 0 on a dry run, because")
-        print(f"    no state is saved, so nothing has served the "
-              f"{CONDEMN_HOURS}h period.")
-        print(f"  the number that matters: {len(condemned)} would be condemned,")
-        print(f"    and deletable no sooner than {CONDEMN_HOURS}h after a LIVE run.")
+        # `ripe` COUNTS ONLY WHAT A LIVE RUN HAS SAVED. A dry run saves no
+        # state, so until a live run has, every id is stamped with the same
+        # `now` used in the ripeness comparison and this is 0 however many
+        # messages are eligible. After one it is real: what a live run would
+        # try to delete now. Say which number means what.
+        print(f"  ripe now: {len(ripe)}. This counts messages an earlier LIVE "
+              f"run condemned")
+        print(f"    at least {CONDEMN_HOURS}h ago, so it stays 0 until there "
+              f"has been one.")
+        print(f"  condemned in all: {len(condemned)}. The rest are deletable "
+              f"no sooner than")
+        print(f"    {CONDEMN_HOURS}h after the LIVE run that first condemns "
+              f"them.")
 
         # EXERCISE THE DELETE DECISION. Without this a green dry run proves the
         # classifier and NOTHING about the path that actually authorises a

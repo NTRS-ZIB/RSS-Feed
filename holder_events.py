@@ -45,23 +45,23 @@ of the roster. So silence is reported as silence, or not at all.
 
 LATENCY IS MEASURED, NOT QUOTED
 -------------------------------
-Measured over 233 filings on 2026-08-07:
+Both families file an event date, under different tags:
 
-    13D   dateOfEvent populated in 77 of 77 (100%)
+    13D   dateOfEvent, in 77 of 77 on 2026-08-07
           lag: median 3 days, 83% within 5, two over 45
-    13G   absent in 156 of 156 (0%)
+    13G   eventDateRequiresFilingThisStatement, in 28 of 28 on 2026-12-22
+          usually a quarter end, so a lag near 45 days is ordinary
 
-The absence is substantive rather than a gap. A 13D reports an EVENT — crossing
-5% with intent — so it carries the date that happened. A 13G reports a POSITION
-as of a date, on a periodic schedule; there is no event to date, and the schema
-says so by omitting the field.
+Until 2026-12-22 this read only the 13D tag, and every 13G post said a 13G
+files no event date, "measured absent in 156 of 156". That had measured a tag
+name rather than the date.
 
-So a 13D post states the measured gap and a 13G post states that no event date
-is filed and why. Neither quotes a statutory deadline, which matters because
-the 2024 amendments already changed those once — a component asserting a rule
-goes stale when the rule changes; one measuring the gap does not.
+So a post states the measured gap. It never quotes a statutory deadline, which
+matters because the 2024 amendments already changed those once: a component
+asserting a rule goes stale when the rule changes; one measuring the gap does
+not.
 
-AND THE FIELD IS US-FORMATTED. `dateOfEvent` reads 09/03/2025 while `filingDate`
+AND THE FIELD IS US-FORMATTED. Both tags read 09/03/2025 while `filingDate`
 in the same payload is ISO. A parser assuming one format across a payload that
 mixes both reports every 13D unparseable, which is a clean zero rather than an
 error — see parse_event_date().
@@ -146,6 +146,9 @@ SEEN_CAP = 2000
 STATE_FILE = Path(os.environ.get("HOLDER_STATE", "holder_state.json"))
 REQUEST_GAP = 0.15
 
+# Seconds before the one retry sec_get makes. See retry_spent.
+RETRY_WAIT = 5
+
 # ----------------------------------------------------------------- RUNTIME
 
 # The insider channel. Form 4 is people acting on their own holdings and a
@@ -196,6 +199,22 @@ VARIANTS = {
         "reportingPersonName", "classPercent",
         "reportingPersonBeneficiallyOwnedAggregateNumberOfShares"),  # 13G
 }
+
+# The event date is spelled per family too. 13D, then 13G.
+EVENT_DATE_TAGS = ("dateOfEvent", "eventDateRequiresFilingThisStatement")
+
+# One group stored under two keys because an amendment typed the names in
+# another case, before match_holder() ignored case. (stale key, current key).
+# Named rather than detected: the state holds no date per holder, so nothing in
+# it says which of two values is the newer.
+#
+# 5.3 is the older reading, 2.5 was filed 2026-11-16 (0000895345-26-000488).
+SPLIT_HOLDERS = (
+    ("NUAI|Conversant Capital LLC | Conversant GP Holdings LLC | "
+     "Conversant Opportunity Master Fund LP | Michael Simanovsky",
+     "NUAI|CONVERSANT CAPITAL LLC | CONVERSANT GP HOLDINGS LLC | "
+     "CONVERSANT OPPORTUNITY MASTER FUND LP | MICHAEL SIMANOVSKY"),
+)
 
 
 # ------------------------------------------------------------------- STATE
@@ -307,6 +326,20 @@ def migrate_symbols(state):
     return state
 
 
+def merge_split_holders(state):
+    """Drop the stale half of each pair in SPLIT_HOLDERS. Posts nothing.
+
+    Idempotent, and it acts only while BOTH keys are present: with one of them
+    gone there is no split left to repair.
+    """
+    holders = state["holders"]
+    for stale, current in SPLIT_HOLDERS:
+        if stale in holders and current in holders:
+            print(f"  holder merge: dropped {holders.pop(stale)}% {stale}")
+            print(f"    into {holders[current]}% {current}")
+    return state
+
+
 def load_state():
     try:
         s = json.loads(STATE_FILE.read_text())
@@ -320,7 +353,7 @@ def load_state():
     # ticker, so a stale prefix has to be gone before the first lookup rather
     # than resolved at each one: a resolution added at three call sites is a
     # resolution missing from the fourth.
-    return migrate_symbols(s)
+    return merge_split_holders(migrate_symbols(s))
 
 
 def save_state(state):
@@ -361,17 +394,46 @@ def save_state(state):
 # ------------------------------------------------------------------- FETCH
 
 
+# Set once a retry has failed too, and never cleared: every later request in
+# the run then gets a single attempt. Without it an SEC outage would double the
+# time the roster takes and could outlast the job.
+retry_spent = False
+
+
+def passing_fault(e):
+    """Whether the same request may work a moment later. A 403 or 404 will not."""
+    code = getattr(e, "code", None)
+    return code is None or code == 429 or code >= 500
+
+
 def sec_get(url, as_json=True):
-    req = urllib.request.Request(
-        url, headers={"User-Agent": SEC_USER_AGENT or "watchlist-monitor",
-                      "Accept-Encoding": "gzip, deflate"})
-    with urllib.request.urlopen(req, timeout=45) as r:
-        raw = r.read()
-        enc = r.headers.get("Content-Encoding")
+    """One sec.gov request, retried once after a passing fault."""
+    global retry_spent
+    try:
+        raw, enc = fetch(url)
+    except Exception as e:                                      # noqa: BLE001
+        if retry_spent or not passing_fault(e):
+            raise
+        print(f"  sec.gov {type(e).__name__}, retrying in {RETRY_WAIT}s")
+        time.sleep(RETRY_WAIT)
+        try:
+            raw, enc = fetch(url)
+        except Exception:
+            retry_spent = True
+            raise
     if enc == "gzip":
         import gzip
         raw = gzip.decompress(raw)
     return json.loads(raw) if as_json else raw.decode("utf-8", "replace")
+
+
+def fetch(url):
+    """(body, content encoding)."""
+    req = urllib.request.Request(
+        url, headers={"User-Agent": SEC_USER_AGENT or "watchlist-monitor",
+                      "Accept-Encoding": "gzip, deflate"})
+    with urllib.request.urlopen(req, timeout=45) as r:
+        return r.read(), r.headers.get("Content-Encoding")
 
 
 def filings_for(cik):
@@ -443,9 +505,9 @@ def raw_xml_path(doc):
 
 
 def parse_event_date(raw):
-    """EDGAR writes dateOfEvent as US MM/DD/YYYY while filingDate in the same
+    """EDGAR writes the event date as US MM/DD/YYYY while filingDate in the same
     payload is ISO. Assuming one format across a payload that mixes both
-    reports every 13D unparseable — a clean zero rather than an error."""
+    reports every one unparseable, a clean zero rather than an error."""
     text = (raw or "").strip()[:10]
     for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%m-%d-%Y", "%Y/%m/%d"):
         try:
@@ -528,7 +590,7 @@ def read_filing(cik, row):
 
     ev = None
     for el in root.iter():
-        if tag_of(el) == "dateOfEvent":
+        if tag_of(el) in EVENT_DATE_TAGS:
             ev = parse_event_date(el.text)
             break
     # The subject comes from the SAME document, so reading it costs no extra
@@ -553,6 +615,15 @@ def signature(people):
     return " | ".join(sorted(people))
 
 
+def name_key(name):
+    """A signatory's name for COMPARISON only: letters and digits, one case.
+
+    Filing agents retype names, so "D. E. Shaw & Co., L.P." and "D.E. SHAW & CO
+    LP" are one holder. The filed text is what gets stored and shown.
+    """
+    return "".join(c for c in name.casefold() if c.isalnum()) or name
+
+
 def match_holder(state, ticker, people):
     """Find this group's prior record, tolerating a changed signatory list.
 
@@ -560,13 +631,17 @@ def match_holder(state, ticker, people):
     arrival, which is the false positive this component can least afford.
     Overlap of any signatory is enough — the same discriminator that separates
     a filer group from unrelated firms.
+
+    Names are compared through name_key(). On 2026-11-16 Conversant Capital's
+    amendment on NUAI came in capitals and was posted as a holder never seen
+    before, when the news was a fall from 5.3% to 2.5%.
     """
-    here = set(people)
+    here = {name_key(p) for p in people}
     for key in state["holders"]:
         t, _sep, sig = key.partition("|")
         if t != ticker:
             continue
-        if here & set(sig.split(" | ")):
+        if here & {name_key(p) for p in sig.split(" | ")}:
             return key
     return None
 
@@ -703,17 +778,18 @@ def era_note(state, ticker, filed):
             f"{first} ({months:.0f} months)")
 
 
-def latency_note(form, ev, filed):
-    """13D states the measured gap; 13G states why there is none."""
-    if ev is not None:
-        lag = (date.fromisoformat(filed) - ev).days
-        return (f"crossed {ev.isoformat()} · filed {filed} · "
-                f"{lag} day{'s' if lag != 1 else ''}")
-    if "13G" in form:
-        return (f"filed {filed} · a 13G reports a position as of a date "
-                f"rather than an event, and files no event date — measured "
-                f"absent in 156 of 156")
-    return f"filed {filed} · no event date in this filing"
+def latency_note(form, ev, filed, kind):
+    """The measured gap between the event date and the filing.
+
+    "crossed" only for an ORIGINAL 13D that is an arrival. On an amendment the
+    date is that of the change, and on a 13G it is usually a quarter end.
+    """
+    if ev is None:
+        return f"filed {filed} · no event date in this filing"
+    crossed = "13D" in form and not form.endswith("/A") and kind == ARRIVAL
+    lag = (date.fromisoformat(filed) - ev).days
+    return (f"{'crossed' if crossed else 'event dated'} {ev.isoformat()} · "
+            f"filed {filed} · {lag} day{'s' if lag != 1 else ''}")
 
 
 def build_embed(ticker, name, row, kind, people, pct, prev, ev, note):
@@ -746,7 +822,8 @@ def build_embed(ticker, name, row, kind, people, pct, prev, ev, note):
                  + ", ".join(people[1:8])
                  + (f", and {len(people) - 8} more" if len(people) > 8 else "")
                  + "\n")
-    body += f"\n{row['form']} · {latency_note(row['form'], ev, row['filed'])}"
+    body += f"\n{row['form']} · "
+    body += latency_note(row["form"], ev, row["filed"], kind)
     if note:
         body += f"\n{note}"
 
@@ -1074,7 +1151,7 @@ def main():
                                    "form types"))
     repair_misattribution(state)
 
-    events, legacy_seen, measured = [], [], set()
+    events, legacy_seen, measured, failed = [], [], set(), []
     cross_roster, cross_offroster, no_subject = [], [], []
     unreadable, unnamed_blocks = [], Counter()
     fetched = classified = below_floor = 0
@@ -1086,6 +1163,7 @@ def main():
             rows = filings_for(cik)
         except Exception as e:                                  # noqa: BLE001
             print(f"  {ticker}: FAILED {type(e).__name__}")
+            failed.append(ticker)
             continue
         # Reached only once the submissions request succeeded, which is the
         # whole distinction: an empty result means the company has no 13D/G,
@@ -1111,7 +1189,10 @@ def main():
         fresh = [r for r in structured if r["accession"] not in seen]
         print(f"  {ticker}: {len(structured)} structured, {len(fresh)} new")
 
-        for row in sorted(fresh, key=lambda r: r["filed"]):
+        # Reversed first: EDGAR lists newest first and the sort keeps ties as
+        # it finds them, so a holder's two filings of one day would otherwise
+        # be read newest first and leave the superseded figure stored.
+        for row in sorted(reversed(fresh), key=lambda r: r["filed"]):
             time.sleep(REQUEST_GAP)
             fetched += 1
             parsed, why = read_filing(cik, row)
@@ -1346,31 +1427,46 @@ def main():
               + "\n  Those predate the structured schema and carry no parseable"
                 " holder record. Reported so their absence is a measurement.")
 
+    if failed:
+        # Not a reason to withhold the rest: every post here is about one
+        # holder of one company and claims nothing about the others.
+        print(f"\n{len(failed)} of {len(CIKS)} companies could not be read: "
+              f"{', '.join(failed)}")
+        print("  Their filings are not marked seen, so they post once the "
+              "index can be read again.")
+
     if DRY_RUN:
         print("\nDry run: nothing posted, state not saved.")
-        return 0
+        return 1 if failed else 0
 
-    posted = 0
+    posted, undone = 0, []
     for e in events:
-        if post(build_embed(e.ticker, e.name, e.row, e.kind, e.people, e.pct,
-                            e.prev, e.ev, e.note)):
+        # ONCE ONE POST FAILS, THE SAME HOLDER'S LATER ONES WAIT. Sending them
+        # would put the newer figure in the channel first, and the retry has to
+        # start from the baseline that stood before the first failure.
+        if (e.key not in {u.key for u in undone}
+                and post(build_embed(e.ticker, e.name, e.row, e.kind, e.people,
+                                     e.pct, e.prev, e.ev, e.note))):
             posted += 1
         else:
-            # A FAILED POST MUST LEAVE NO TRACE, and un-marking `seen` was only
-            # half of that. The baseline was already advanced for this event,
-            # so on the retry the same filing re-reads as a zero-point move and
-            # is dropped as sub-floor: un-marked, re-fetched, and silently
-            # never posted.
-            #
-            # This was inert while the workflow discarded the whole run's state
-            # on a non-zero exit. The `always()` gate below is exactly what
-            # makes it reach disk, which is why the two had to change together:
-            # the gate alone converts today's bounded duplicate into permanent
-            # silent loss.
-            undo_event(state, e.row, e.prev, e.key)
+            undone.append(e)
+    # NEWEST FIRST, because each `prev` is the value the event before it wrote.
+    for e in reversed(undone):
+        # A FAILED POST MUST LEAVE NO TRACE, and un-marking `seen` was only
+        # half of that. The baseline was already advanced for this event,
+        # so on the retry the same filing re-reads as a zero-point move and
+        # is dropped as sub-floor: un-marked, re-fetched, and silently
+        # never posted.
+        #
+        # This was inert while the workflow discarded the whole run's state
+        # on a non-zero exit. The `always()` gate below is exactly what
+        # makes it reach disk, which is why the two had to change together:
+        # the gate alone converts today's bounded duplicate into permanent
+        # silent loss.
+        undo_event(state, e.row, e.prev, e.key)
     save_state(state)
     print(f"\nPosted {posted} of {len(events)}.")
-    return 0 if posted == len(events) else 1
+    return 1 if failed or undone else 0
 
 
 if __name__ == "__main__":

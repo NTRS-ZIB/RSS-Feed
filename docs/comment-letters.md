@@ -90,12 +90,15 @@ DGXX     2  31 Jul  SEC
 | `Last` | Date of the most recent one |
 | `From` | Who sent it — `SEC` or `co` |
 
-**`From` is the column to read.** `SEC` means a staff comment is outstanding
-and the company has not yet replied. `co` means the ball is back with the SEC.
+**`From` is the column to read, and `SEC` has two readings.** Staff wrote last,
+which is either a comment still open or the letter that closes the review. `co`
+means the ball is back with the SEC.
 Rows sort by most recent letter, so an active conversation leads.
 
-Companies with `NOTABLE_EXCHANGES` (3) or more get a prose line beneath the
-table with a direct link to the newest filing.
+Every `SEC` row, and every company with `NOTABLE_EXCHANGES` (3) or more, gets a
+prose line beneath the table with a direct link to the newest filing. Discord
+allows 4,096 characters, which is about 19 such lines; past that the oldest are
+left out.
 
 ## One post, not one per letter
 
