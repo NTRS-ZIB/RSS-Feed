@@ -29,6 +29,7 @@ import requests
 
 import watchlist
 import earnings_dates as ed
+import filing_subject
 import first_run
 import page_text
 # ------------------------------------------------------------------ CONFIG
@@ -86,6 +87,9 @@ HUT_PAGE = "https://www.hut8.com/news-insights/press-releases"
 # and the host roots were all tried on 2026-08-08 — and a newsroom that comes
 # back complete in a plain fetch. Scraped, see scrape_galaxy().
 GLXY_PAGE = "https://www.galaxy.com/newsroom"
+# Where Galaxy's own investor releases live. The newsroom links to them from
+# cards that otherwise point at other publishers, so the host is the test.
+GLXY_IR_HOST = "investor.galaxy.com"
 
 # DGXX publishes no feed anywhere — not on its own domain, and not on either
 # wire it has used. Its newsroom is a Next.js shell backed by a PUBLIC Strapi
@@ -570,9 +574,16 @@ GENERIC_ITEMS = {"9.01"}
 
 # Plain-English names for the other forms, longest prefix wins.
 FORM_LABELS = {
+    "NT ": "LATE FILING NOTICE",
     "NT 10-K": "LATE FILING NOTICE — annual report",
     "NT 10-Q": "LATE FILING NOTICE — quarterly report",
+    # Both spellings, for the reason given in FORM_TYPES.
     "SC 13D": "Activist stake disclosure (>5%)",
+    "SCHEDULE 13D": "Activist stake disclosure (>5%)",
+    "SC 13G": "Passive stake disclosure (>5%)",
+    "SCHEDULE 13G": "Passive stake disclosure (>5%)",
+    "S-1": "Registration statement",
+    "S-3": "Shelf registration",
     "424": "Prospectus supplement — offering",
     "10-Q": "Quarterly report",
     "10-K": "Annual report",
@@ -810,7 +821,11 @@ def form_label(form):
     for prefix in sorted(FORM_LABELS, key=len, reverse=True):
         if form.startswith(prefix):
             label = FORM_LABELS[prefix]
-            return f"{label} (amended)" if form.endswith("/A") else label
+            if not form.endswith("/A"):
+                return label
+            # An amended 13D/G is often filed because the holder has gone
+            # below 5%: 10 of the 11 13G/As read on 2026-12-22 were.
+            return f"{label.replace(' (>5%)', '')} (amended)"
     return ""
 
 
@@ -851,6 +866,7 @@ def company_filings(cik):
     dates = recent.get("filingDate") or []
     items = recent.get("items") or []
     descriptions = recent.get("primaryDocDescription") or []
+    file_numbers = recent.get("fileNumber") or []
     # The time EDGAR took the filing, alongside the date it is credited to.
     # Both are carried because they answer different questions: see the
     # horizon note in collect_all() for why the two are not interchangeable.
@@ -871,6 +887,7 @@ def company_filings(cik):
             "accepted": accepted[i] if i < len(accepted) else "",
             "items": items[i] if i < len(items) else "",
             "description": descriptions[i] if i < len(descriptions) else "",
+            "file_number": file_numbers[i] if i < len(file_numbers) else "",
             "primary": primaries[i] if i < len(primaries) else "",
         })
     return out
@@ -935,19 +952,74 @@ def filed_time(datestr, accepted=None):
         return 0
 
 
+def is_subject(form, file_number):
+    """Whether a filing is about the company whose index it was read from.
+
+    EDGAR lists one filing under every party to it. It gives a file number to
+    one side only, and WHICH side depends on the form. Read on 2026-12-22 from
+    the recent index of all 22 companies: on 13D/G and 144 the company the
+    filing is about has the number, on Forms 3 and 4 the filer has it. The two
+    filings of tracked forms listed under two roster companies, both HUT about
+    ABTC, show one of each:
+
+        0000950170-25-114068  SCHEDULE 13D  ABTC has it, HUT does not
+        0001104659-25-089589  3             HUT has it, ABTC does not
+
+    Only a tie-break between two copies, and a title on 13D/G. A wrong answer
+    here costs a label, never a post.
+    """
+    numbered = filing_subject.on_own_docket(file_number)
+    if form.split("/")[0] in ("3", "4", "5"):
+        return not numbered
+    return numbered
+
+
+def one_per_filing(items):
+    """One copy of each uid, preferring the company the filing is about.
+
+    A filing by one roster company about another arrives once from each index
+    with the same accession number, and both copies pass is_unseen() because
+    neither has been recorded yet.
+
+    RUN IT AFTER THE FIRST-RUN SUPPRESSION, NOT BEFORE. If the company the
+    filing is about was added today, its copy is suppressed and the other
+    company's is not. Choosing first would keep the copy about to be
+    suppressed and lose the filing from both. Both copies share one uid, so
+    recording either records both.
+    """
+    kept = {}
+    for item in items:
+        prior = kept.get(item["uid"])
+        if prior is None or (item.get("subject") and not prior.get("subject")):
+            kept[item["uid"]] = item
+    return list(kept.values())
+
+
+# Companies in a row EDGAR did not serve before the sweep stops asking. One
+# that hangs costs 44s, so all 22 would outlast the 780s a pass is allowed, and
+# a killed pass saves no counters and tells nobody. Three cost about 130s.
+EDGAR_STOP = 3
+
+
 def collect_all(resolved):
     """One submissions request per company; returns (press, insider, read_ok).
 
     read_ok maps "TICKER EDGAR" to whether EDGAR answered for that company,
-    in the shape report_feed_health() takes.
+    in the shape report_feed_health() takes. After EDGAR_STOP companies in a
+    row that it did not, the rest are not asked and count as unread.
     """
     press, insider, read_ok = [], [], {}
+    down = 0
     horizon = date.today() - timedelta(days=RETAIN_DAYS)
     seen_forms = set()
     for ticker, (cik, name) in resolved.items():
-        filings = company_filings(cik)
         label = f"{ticker} EDGAR"
+        if down >= EDGAR_STOP:
+            read_ok[label] = False
+            continue
+        filings = company_filings(cik)
         read_ok[label] = filings is not None
+        down = 0 if read_ok[label] else down + 1
         if filings is None:
             print(f"  {ticker}: READ FAILED, EDGAR did not serve this "
                   f"company (status above). Not the same as no filings.")
@@ -992,8 +1064,14 @@ def collect_all(resolved):
                 # than the index entry: Form 144 detail, proxy proposals.
                 "cik": cik,
                 "primary": f.get("primary", ""),
+                "subject": is_subject(form, f.get("file_number")),
             }
             title = filing_title(form, f["items"], f["description"])
+            # RIOT's own 13Ds about Bitfarms are listed under RIOT. Without
+            # this the label reads as somebody taking a stake in RIOT.
+            if (form.startswith(filing_subject.HOLDER_FORMS)
+                    and not base["subject"]):
+                title = f"{title}, in another company"
 
             if form in INSIDER_ALLOWED_FORMS:
                 ins += 1
@@ -1008,6 +1086,10 @@ def collect_all(resolved):
                               "items": f["items"]})
         print(f"  {ticker}: {len(filings)} filing(s), {skipped} older than "
               f"{RETAIN_DAYS}d -> {kept} tracked, {ins} insider")
+
+    if down >= EDGAR_STOP:
+        print(f"  EDGAR did not serve {down} companies in a row; any after "
+              f"them were not asked and count as unread this run.")
 
     drift = drift_candidates(seen_forms)
     if drift:
@@ -1029,7 +1111,23 @@ def headers_for(url):
     directly — correct today because none of their hosts is in the table, and
     the thing to change if one ever joins it.
     """
-    return HOST_HEADERS.get(urlparse(url).netloc.lower(), IR_HEADERS)
+    try:
+        host = urlparse(url).netloc.lower()
+    except ValueError:      # malformed; requests refuses it in its own words
+        host = ""
+    return HOST_HEADERS.get(host, IR_HEADERS)
+
+
+def join_link(page, href):
+    """An href made absolute, or "" if it is malformed.
+
+    urljoin raises ValueError on something like "https://[bad/x", and one such
+    link on a page must not end the run.
+    """
+    try:
+        return urljoin(page, href)
+    except ValueError:
+        return ""
 
 
 def discover_feed(page_url):
@@ -1048,7 +1146,7 @@ def discover_feed(page_url):
                 continue
             href = re.search(r"""href=["']([^"']+)["']""", tag)
             if href:
-                return urljoin(page_url, href.group(1))
+                return join_link(page_url, href.group(1)) or None
     except requests.RequestException:
         pass
     return None
@@ -1215,8 +1313,8 @@ def scrape_hut8():
             continue
         # Hrefs are relative — "/news-insights/..." — despite looking absolute
         # in a browser. Joining is what makes the URL usable as a uid.
-        link = urljoin(HUT_PAGE, m.group(1))
-        if link in seen:
+        link = join_link(HUT_PAGE, m.group(1))
+        if not link or link in seen:
             continue
         seen.add(link)
 
@@ -1300,10 +1398,12 @@ def scrape_galaxy():
     company announcement and one of the most relevant items on the roster,
     sits in the media bucket beside third-party write-ups.
 
-    **That exclusion is only harmless because investor.galaxy.com has its own
-    feed**, found on 2026-08-08, which carries those releases directly. If that
-    feed is ever removed this filter silently stops covering GLXY's material
-    announcements, and nothing here would say so.
+    **So a media card is kept when its link is on investor.galaxy.com**, and
+    skipped on every other host. Until 2026-12 all of them were skipped, on
+    the reasoning that the IR host's own feed carries those releases. That
+    feed has refused this client since 2026-10-09, and nothing here said the
+    exclusion had stopped being harmless. The kept cards carry `ir_card`, and
+    collect_ir() uses them only on a run where the feed did not answer.
 
     Selecting on the class rather than on a `/newsroom/<slug>` path match is
     deliberate — the class survives a change to the slug scheme. **The two are
@@ -1336,7 +1436,7 @@ def scrape_galaxy():
         print(f"  GLXY: HTTP {r.status_code}")
         return []
 
-    items, seen, skipped = [], set(), Counter()
+    items, cards, seen, skipped = [], [], set(), Counter()
     for cls, body in re.findall(
             r'(?is)<li[^>]*class="([^"]*post-list2__item[^"]*)"[^>]*>'
             r'(.*?)</li>', r.text):
@@ -1351,21 +1451,24 @@ def scrape_galaxy():
         title = part("title")
         if not title:
             continue
-        if "newsroom-announcements" not in cls:
+        href = re.search(r'href="([^"]+)"', body)
+        link = join_link(GLXY_PAGE, href.group(1)) if href else ""
+        ir_card = ("newsroom-media" in cls
+                   and urlparse(link).hostname == GLXY_IR_HOST)
+        if "newsroom-announcements" not in cls and not ir_card:
             kind = next((k for k in ("newsroom-media", "newsroom-our-stories",
                                      "newsroom-video", "research")
                          if k in cls), "other")
             skipped[kind] += 1
             continue
 
-        href = re.search(r'href="([^"]+)"', body)
-        if not href:
-            skipped["no href"] += 1
+        if not link:
+            skipped["no usable link"] += 1
             continue
-        link = urljoin(GLXY_PAGE, href.group(1))
-        if link in seen:
+        uid = link_key(link) if ir_card else link
+        if uid in seen:
             continue
-        seen.add(link)
+        seen.add(uid)
 
         # The eyebrow carries an optional category span before the date, so the
         # date is extracted from the text rather than being the whole of it.
@@ -1378,14 +1481,15 @@ def scrape_galaxy():
                 published = timegm(time.strptime(d.group(0), "%B %d, %Y"))
             except ValueError:
                 pass
-        items.append({
-            "uid": link,
+        (cards if ir_card else items).append({
+            "uid": uid,
             "ticker": "GLXY",
             "source": "GLXY \u00b7 IR newsroom",
             "title": html.unescape(title),
             "link": link,
             "published": published,
             "is_edgar": False,
+            "ir_card": ir_card,
         })
 
     if not items:
@@ -1393,12 +1497,19 @@ def scrape_galaxy():
               f"{sum(skipped.values())} other cards. This page lists ~6 "
               f"historical announcements and never empties, so this is the "
               f"markup moving, not a quiet week.")
-        return []
+        return cards
+
+    # A release can have both an announcement and a card. The announcement
+    # wins, as it does over the feed.
+    if cards:
+        cards = suppress_cross_host(cards, items, "GLXY IR cards")
+    items += cards
 
     # Observed, not defensive: see the docstring. An older card really does
     # come first in this page's markup.
     items.sort(key=lambda i: i["published"], reverse=True)
-    print(f"  GLXY: {len(items)} items (scraped); skipped "
+    print(f"  GLXY: {len(items)} items (scraped), {len(cards)} of them on "
+          f"{GLXY_IR_HOST}; skipped "
           + ", ".join(f"{v} {k}" for k, v in sorted(skipped.items())))
     check_staleness("GLXY", [i["published"] for i in items])
     return items
@@ -1723,6 +1834,46 @@ def norm_title(t):
     return re.sub(r"\s+", " ", _TITLE_STOP.sub(" ", t)).strip()
 
 
+def link_key(link):
+    """A link reduced to host and path, so two copies of it compare equal.
+
+    "" for one that is missing or malformed, which matches nothing."""
+    try:
+        p = urlparse(link or "")
+    except ValueError:
+        return ""
+    if not p.hostname:
+        return ""
+    return f"https://{p.hostname}{p.path.rstrip('/')}"
+
+
+def mark_twins(items):
+    """Give each GLXY item the other ids its release goes by, as `twins`.
+
+    ONE GALAXY RELEASE CAN ARRIVE THREE WAYS under three ids: an announcement
+    and a card on the newsroom page, and a number in the feed. Each comes and
+    goes, so whichever is read second would post again. main() records the
+    twins beside the uid, and is_unseen() looks them up, so the order does not
+    matter.
+
+    Two kinds. The link, which is a card's uid. And the exact title with its
+    date, recorded for that day and the next, so two copies dated the same day
+    or one day apart share one: the feed carries a UTC time and the page a
+    bare date.
+
+    WHAT STILL POSTS TWICE: copies that share no link and were retitled, are
+    dated further apart than a day, or have no readable date.
+    """
+    for item in items:
+        twins = [link_key(item["link"])]
+        title = norm_title(item["title"])
+        if title and item["published"]:
+            for when in (item["published"], item["published"] + 86400):
+                day = datetime.fromtimestamp(when, timezone.utc).date()
+                twins.append(f"{day} {title}")
+        item["twins"] = [t for t in twins if t]
+
+
 def suppress_cross_host(feed_items, newsroom_items, label):
     """Drop feed items the newsroom already yielded in THIS run.
 
@@ -2016,6 +2167,12 @@ def report_feed_health(state, feed_ok, unseen=(), now=None):
     `unseen` is this run's never-seen items. On a recovery the ones the age
     limit is about to drop are named, here and in the log: "answering again"
     alone read as nothing having been lost.
+
+    A NOTICE COUNTS ONLY ONCE DISCORD HAS TAKEN IT. The network failure that
+    takes out the sources is likely to take the notice with it. An outage
+    stays unalerted until then, so the next pass says it. A recovery cannot be
+    worked out again, because its items are in `seen` by then, so its text
+    waits in `ops_pending`.
     """
     now = time.time() if now is None else now
     health = state.setdefault("feeds", {})
@@ -2023,7 +2180,9 @@ def report_feed_health(state, feed_ok, unseen=(), now=None):
     for label in sorted(feed_ok):
         rec = health.setdefault(label, {"fails": 0, "alerted": False})
         if feed_ok[label]:
-            if rec["alerted"]:
+            # The count and not `alerted`: an outage whose notice never got
+            # through still has losses to name.
+            if rec["fails"] >= FEED_FAIL_ALERT:
                 back.append(f"{_source_name(label)} ({rec['fails']} failed "
                             f"reads)")
                 lost = missed_while_dark(unseen, label, rec.get("since"), now)
@@ -2036,7 +2195,6 @@ def report_feed_health(state, feed_ok, unseen=(), now=None):
             rec["since"] = int(now)
         rec["fails"] += 1
         if rec["fails"] >= FEED_FAIL_ALERT and not rec["alerted"]:
-            rec["alerted"] = True
             dark.append(label)
 
     if dark:
@@ -2050,15 +2208,23 @@ def report_feed_health(state, feed_ok, unseen=(), now=None):
                 f"reach Discord only if another source or an 8-K carries "
                 f"them.")
         if edgar:
-            every = len(edgar) == sum(k.endswith(" EDGAR") for k in feed_ok)
-            who = (f"any of the {len(edgar)} companies" if every
-                   else ", ".join(d[:-len(" EDGAR")] for d in edgar))
+            companies = [k for k in feed_ok if k.endswith(" EDGAR")]
+            if any(feed_ok[k] for k in companies):
+                who = ", ".join(d[:-len(" EDGAR")] for d in edgar)
+            else:
+                # Including any that only went dark on this pass, or the next
+                # one would announce the same outage again for them.
+                who = f"any of the {len(companies)} companies"
+                dark += companies
             lines.append(
                 f"⚠️ **EDGAR could not be read on {FEED_FAIL_ALERT} "
-                f"consecutive runs** for {who}. No filing of theirs can post "
-                f"until it answers. The run log has the status.")
-        _ops_notice("\n".join(lines))
+                f"consecutive runs**, now for {who}. No filing of theirs can "
+                f"post until it answers. The run log has the status.")
+        if _ops_notice("\n".join(lines)):
+            for label in dark:
+                health[label]["alerted"] = True
 
+    pending = state.pop("ops_pending", [])
     if back:
         head = f"✅ **Answering again:** {', '.join(back)}."
         if missed:
@@ -2070,10 +2236,16 @@ def report_feed_health(state, feed_ok, unseen=(), now=None):
                 head += (" (part of this outage began before its start was "
                          "recorded, so a very old one may have been posted "
                          "long ago)")
+            if any(i.get("read_from") == "GLXY" for i in missed):
+                head += " (a GLXY one may have posted from its newsroom)"
             print(f"  feed health: {len(missed)} item(s) missed while dark:")
             for i in missed:
                 print(f"    {bounded_notice('', [i]).strip()}")
-        _ops_notice(bounded_notice(head, missed))
+        pending.append(bounded_notice(head, missed))
+    # Bounded, because each try can take 15s of a pass. The log has them all.
+    pending = [text for text in pending if not _ops_notice(text)][-3:]
+    if pending:
+        state["ops_pending"] = pending
 
     # A RETIRED LABEL KEEPS ITS RECORD FOREVER OTHERWISE, and the summary
     # below reads every STORED record rather than only the ones checked, so a
@@ -2161,13 +2333,17 @@ def collect_ir():
     # against one of them: GLXY is read both from investor.galaxy.com's feed
     # and from www.galaxy.com's newsroom. Nothing else depends on the order.
     glxy_newsroom = scrape_galaxy()       # server-side HTML, scraped
+    mark_twins(glxy_newsroom)
+    # Its health rests on these alone. scrape_galaxy() returns the cards even
+    # when it found no announcement, which is its parse failure.
+    announced = [i for i in glxy_newsroom if not i.get("ir_card")]
     scraped = []
     for label, got in (
             ("HUT site", scrape_hut8()),      # server-side HTML, scraped
             ("GLXY site", glxy_newsroom),
             ("DGXX site", read_dgxx()),       # public Strapi, read as JSON
             ("ABTC site", read_abtc())):      # public Sanity, read as JSON
-        feed_ok[label] = bool(got)
+        feed_ok[label] = bool(announced if got is glxy_newsroom else got)
         scraped += [dict(i, read_from=label) for i in got]
 
     for label, url in IR_FEEDS.items():
@@ -2210,7 +2386,11 @@ def collect_ir():
             "is_edgar": False,
         } for entry in entries]
         if label == "GLXY":
-            batch = suppress_cross_host(batch, glxy_newsroom, label)
+            # The feed answered, so it is the source for everything on its
+            # own host and the newsroom's cards for that host stand down.
+            mark_twins(batch)
+            scraped = [i for i in scraped if not i.get("ir_card")]
+            batch = suppress_cross_host(batch, announced, label)
         items += batch
 
     return key_by_company(items + scraped), feed_ok
@@ -2235,6 +2415,9 @@ def key_by_company(items):
     Without it a rename would change every key at once and repost that
     company's last week, which the bare ids were immune to.
 
+    `twins`, set by mark_twins(), are other ids of the same release and are
+    keyed here too.
+
     An item with no id keeps none, rather than becoming "BKKT:None", which
     would look like a real key shared by every such item.
     """
@@ -2245,6 +2428,7 @@ def key_by_company(items):
             continue
         item["feed_id"] = raw
         item["former_uids"] = [f"{t}:{raw}" for t in alternates.get(ticker, [])]
+        item["twins"] = [f"{ticker}:{t}" for t in item.get("twins", [])]
         item["uid"] = f"{ticker}:{raw}"
     return items
 
@@ -2321,6 +2505,8 @@ def is_unseen(item, seen_uids, accessions, keyed_from=0):
     if not item["uid"] or item["uid"] in seen_uids:
         return False
     if any(u in seen_uids for u in item.get("former_uids", ())):
+        return False
+    if any(u in seen_uids for u in item.get("twins", ())):
         return False
     if (item.get("feed_id") in seen_uids
             and (item.get("published") or 0) < keyed_from):
@@ -2455,8 +2641,41 @@ F144_FIELDS = {
 }
 
 
+def _leaf(node):
+    return node.tag.split("}", 1)[-1]
+
+
+def _sum_blocks(blocks):
+    """The size of a sale filed as several securitiesInformation blocks.
+
+    A NOTICE REPEATS THE WHOLE BLOCK PER BROKER OR PER CLASS. Read off a real
+    one on 2026-12-22, RIOT 0001415889-23-009032: 258,196 shares through one
+    broker and 16,500 through another, so the sale is their sum. The first
+    block alone understated it by 6%.
+
+    A figure missing from any block is left out rather than totalled short.
+    `outstanding` survives only when every block gives the same class and the
+    same number, because a fraction over two different denominators is not a
+    fraction of anything. That filing gives 3,333,268 and 3,316,768.
+    """
+    rows = [{_leaf(n): (n.text or "").strip() for n in b.iter()}
+            for b in blocks]
+    out = {"blocks": len(rows)}
+    for leaf, key in (("noOfUnitsSold", "shares"),
+                      ("aggregateMarketValue", "value")):
+        numbers = [_as_number(r.get(leaf)) for r in rows]
+        out[key] = None if None in numbers else sum(numbers)
+    stated = {(r.get("securitiesClassTitle"), r.get("noOfUnitsOutstanding"))
+              for r in rows}
+    out["outstanding"] = stated.pop()[1] if len(stated) == 1 else None
+    return out
+
+
 def parse_144(xml_text):
     """{seller, relationship, shares, value, outstanding, sale_date} or {}.
+
+    With `blocks` as well, and totals for the figures, when the notice covers
+    more than one block. See _sum_blocks().
 
     Never raises. A 144 that will not parse must still post as a bare filing
     line rather than taking down the run: the fact that an affiliate filed an
@@ -2468,10 +2687,12 @@ def parse_144(xml_text):
         return {}
     out = {}
     for node in root.iter():
-        leaf = node.tag.split("}", 1)[-1]
-        key = F144_FIELDS.get(leaf)
+        key = F144_FIELDS.get(_leaf(node))
         if key and key not in out and (node.text or "").strip():
             out[key] = node.text.strip()
+    blocks = [n for n in root.iter() if _leaf(n) == "securitiesInformation"]
+    if len(blocks) > 1:
+        out.update(_sum_blocks(blocks))
     return out
 
 
@@ -2497,6 +2718,8 @@ def sale_title(details):
     outstanding = _as_number(details.get("outstanding"))
     if shares is not None and outstanding:
         bits.append(f"{shares / outstanding * 100:.3f}% of shares out")
+    if details.get("blocks"):
+        bits.append(f"in {details['blocks']} blocks")
     who = seller.title() if seller.isupper() else seller
     relationship = details.get("relationship")
     if relationship:
@@ -2785,9 +3008,12 @@ def report_unsent(state, failed, unconfirmed):
     `unsent_told` holds the ones ops has heard about, and an item joins it
     only if the notice was delivered: with Discord down this fails like the
     posts did, and ops is told when it comes back if the item still fails.
+    It leaves once it is in `seen`, posted or too old, and not merely because
+    its source missed a pass.
     """
     before = state.get("unsent_told", [])
-    told = [i["uid"] for i in failed if i["uid"] in before]
+    done = set(state["seen"])
+    told = [u for u in before if u not in done][-200:]
     new = [i for i in failed if i["uid"] not in before]
     if new and _ops_notice(bounded_notice(
             f"⚠️ **{len(new)} item(s) could not be posted to Discord.** Each "
@@ -3070,6 +3296,13 @@ def main():
         print(f"{rekeyed} feed item(s) already recorded under an older id, "
               f"now under TICKER:id.")
 
+    # The other id of a release read two ways, whichever copy was posted.
+    for item in ir_items:
+        for uid in item.get("twins", ()):
+            if uid not in seen:
+                seen.add(uid)
+                state["seen"].append(uid)
+
     # A company appearing for the first time posts nothing at all, press or
     # insider. This runs AFTER the marking above, so its items are recorded as
     # seen exactly like any other suppressed item and cannot return next run.
@@ -3116,6 +3349,11 @@ def main():
     if insider_blocked:
         insider_fresh = [i for i in insider_fresh
                          if i["uid"] not in insider_blocked]
+
+    # One filing listed under two roster companies posts once. AFTER both
+    # suppressions above, see one_per_filing().
+    fresh = one_per_filing(fresh)
+    insider_fresh = one_per_filing(insider_fresh)
 
     # An item with no readable date is about to be dropped by the age floor
     # below, having already been marked seen, so it can never return. Report
@@ -3278,7 +3516,9 @@ def main():
     # not be read goes back the same way. An UNCONFIRMED post does not: it may
     # be in the channel already, so ops is asked to look instead.
     if failed or unread:
-        lost = {i["uid"] for i in failed + unread}
+        # With its twins, or the retry would be refused as already seen.
+        lost = {u for i in failed + unread
+                for u in (i["uid"], *i.get("twins", ()))}
         state["seen"] = [u for u in state["seen"] if u not in lost]
     if failed:
         print(f"{len(failed)} item(s) failed to post; will retry next run.")
@@ -3292,8 +3532,8 @@ def main():
     if report_unsent(state, failed, unconfirmed):
         save_state(state, len(all_items))
     if not sent and (failed or unconfirmed):
-        print("NOTHING COULD BE POSTED. State is saved; marking the run "
-              "failed.", file=sys.stderr)
+        print("DISCORD CONFIRMED NO POST. State is saved, and the lines above "
+              "say what is retried; marking the run failed.", file=sys.stderr)
         sys.exit(EXIT_NOTHING_SENT)
 
 

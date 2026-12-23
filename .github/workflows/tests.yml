@@ -124,6 +124,8 @@ jobs:
         run: python -u test_page_text.py
       - name: press_monitor
         run: python -u test_press_monitor.py
+      - name: calibrate_staleness
+        run: python -u test_calibrate_staleness.py
       - name: weekly_digest
         run: python -u test_weekly_digest.py
       - name: regsho_volume
