@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T17:46:57+00:00",
+  "generated": "2026-12-23T17:40:11+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -1115,7 +1115,7 @@
     },
     "CRWV": {
       "cik": "0001769628",
-      "filing_count": 1197,
+      "filing_count": 1198,
       "filings": {
         "10-K": {
           "accession": "0001769628-26-000104",
@@ -1211,20 +1211,20 @@
       "former_names": [
         "Atlantic Crypto Corp"
       ],
-      "latest_filing_date": "2026-12-18",
+      "latest_filing_date": "2026-12-22",
       "name": "CoreWeave, Inc.",
       "off_docket_13dg": 5,
       "projection": {
         "available": true,
         "confidence": "low",
-        "expected": "2027-02-12",
+        "expected": "2027-03-02",
         "fiscal_year_end_month": 12,
         "kind": "annual",
-        "median_lag_days": 43,
+        "median_lag_days": 61,
         "period_end": "2026-12-31",
         "reason": null,
-        "sample": 6,
-        "spread_days": 3
+        "sample": 1,
+        "spread_days": 0
       }
     },
     "DGXX": {
@@ -1607,7 +1607,7 @@
           "filed": "2026-05-08",
           "form": "S-3ASR",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000162828026032988/glxy_exfilingfeesasr.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000162828026032988/galaxy-sx3asr.htm"
         },
         "SC 13D": null,
         "SC 13G": null,
@@ -1630,14 +1630,14 @@
       "projection": {
         "available": true,
         "confidence": "low",
-        "expected": "2027-02-09",
+        "expected": "2027-02-26",
         "fiscal_year_end_month": 12,
         "kind": "annual",
-        "median_lag_days": 40,
+        "median_lag_days": 57,
         "period_end": "2026-12-31",
         "reason": null,
-        "sample": 6,
-        "spread_days": 3
+        "sample": 1,
+        "spread_days": 0
       }
     },
     "HUT": {
@@ -2042,7 +2042,7 @@
     },
     "NUAI": {
       "cik": "0002028336",
-      "filing_count": 224,
+      "filing_count": 225,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-027143",
@@ -2088,12 +2088,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001213900-26-131435",
-          "count": 60,
-          "filed": "2026-12-21",
+          "accession": "0001193125-26-507404",
+          "count": 61,
+          "filed": "2026-12-23",
           "form": "8-K",
-          "period": "2026-12-15",
-          "url": "https://www.sec.gov/Archives/edgar/data/2028336/000121390026131435/ea0316151-8k_newera.htm"
+          "period": "2026-12-22",
+          "url": "https://www.sec.gov/Archives/edgar/data/2028336/000119312526507404/nuai-20261222.htm"
         },
         "DEF 14A": {
           "accession": "0001104659-26-123315",
@@ -2146,7 +2146,7 @@
         "NEW ERA HELIUM INC.",
         "Roth CH V Holdings, Inc."
       ],
-      "latest_filing_date": "2026-12-21",
+      "latest_filing_date": "2026-12-23",
       "name": "New ERA Energy & Digital, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2523,15 +2523,15 @@
       "off_docket_13dg": 0,
       "projection": {
         "available": true,
-        "confidence": "normal",
-        "expected": "2027-01-28",
-        "fiscal_year_end_month": null,
-        "kind": "quarterly",
-        "median_lag_days": 28,
+        "confidence": "low",
+        "expected": "2027-03-31",
+        "fiscal_year_end_month": 12,
+        "kind": "annual",
+        "median_lag_days": 90,
         "period_end": "2026-12-31",
         "reason": null,
-        "sample": 2,
-        "spread_days": 6
+        "sample": 0,
+        "spread_days": 0
       }
     },
     "VIP": {
@@ -2678,7 +2678,7 @@
     },
     "WULF": {
       "cik": "0001083301",
-      "filing_count": 1258,
+      "filing_count": 1259,
       "filings": {
         "10-K": {
           "accession": "0001083301-26-000031",
@@ -2706,12 +2706,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1083301/000207478625000007/xslF345X02/wk-form3a_1755567904.xml"
         },
         "4": {
-          "accession": "0001628280-26-077796",
-          "count": 565,
-          "filed": "2026-12-07",
+          "accession": "0001628280-26-080983",
+          "count": 566,
+          "filed": "2026-12-22",
           "form": "4",
-          "period": "2026-10-16",
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026077796/xslF345X06/wk-form4_1796698218.xml"
+          "period": "2026-12-18",
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026080983/xslF345X06/wk-form4_1797979747.xml"
         },
         "40-F": null,
         "424": {
@@ -2796,7 +2796,7 @@
         "IKONICS CORP",
         "CHROMALINE CORP"
       ],
-      "latest_filing_date": "2026-12-16",
+      "latest_filing_date": "2026-12-22",
       "name": "TERAWULF INC.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2814,7 +2814,7 @@
     },
     "WYFI": {
       "cik": "0002042022",
-      "filing_count": 96,
+      "filing_count": 97,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-034341",
@@ -2860,12 +2860,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001213900-26-126093",
-          "count": 19,
-          "filed": "2026-12-02",
+          "accession": "0001213900-26-131969",
+          "count": 20,
+          "filed": "2026-12-22",
           "form": "8-K",
-          "period": "2026-12-01",
-          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026126093/ea0314198-8k_whitefiber.htm"
+          "period": "2026-12-22",
+          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026131969/ea0316357-8k_whitefiber.htm"
         },
         "DEF 14A": {
           "accession": "0001213900-26-111410",
@@ -2903,23 +2903,23 @@
       "former_names": [
         "White Fiber, Inc."
       ],
-      "latest_filing_date": "2026-12-02",
+      "latest_filing_date": "2026-12-22",
       "name": "WhiteFiber, Inc.",
       "off_docket_13dg": 0,
       "projection": {
         "available": true,
         "confidence": "low",
-        "expected": "2027-02-15",
+        "expected": "2027-03-26",
         "fiscal_year_end_month": 12,
         "kind": "annual",
-        "median_lag_days": 44,
+        "median_lag_days": 85,
         "period_end": "2026-12-31",
         "reason": null,
-        "sample": 5,
-        "spread_days": 19
+        "sample": 1,
+        "spread_days": 0
       }
     }
   },
-  "note": "Restatement of what the EDGAR submissions index holds. The filing is the source; this is an index to it. Fields under 'filings' are FILED and cite an accession number that must be opened before use. Fields under 'projection' are ESTIMATE, derived from this issuer's own filing lags, over the sample stated in that block. 'projection' ALWAYS carries the same keys. When the filing history is too thin to project from, 'available' is false, every estimate field is null, and 'reason' states the counts against the floors, e.g. '1/2 quarterly and 0/2 annual filings' - an absence reported as a measurement rather than a gap. An issuer whose fetch failed is different again: it carries 'error' and no 'projection' key. Neither means zero. 'spread_days' is HALF the observed range of filing lags. 'confidence' is 'low' when that RANGE exceeds 30 days, when the sample is under 2, or when the lag had to be taken from the other filing family for want of observations in this one. Before 2026-08-19 the range test compared 30 against the halved figure instead, an effective threshold of 60 days, so some issuers previously published 'normal' now read 'low' on unchanged filing history.",
+  "note": "Restatement of what the EDGAR submissions index holds. The filing is the source; this is an index to it. Fields under 'filings' are FILED and cite an accession number that must be opened before use. Fields under 'projection' are ESTIMATE, derived from this issuer's own filing lags, over the sample stated in that block. 'projection' ALWAYS carries the same keys. When the filing history is too thin to project from, 'available' is false, every estimate field is null, and 'reason' states the counts against the floors, e.g. '1/2 quarterly and 0/2 annual filings' - an absence reported as a measurement rather than a gap. An issuer whose fetch failed is different again: it carries 'error' and no 'projection' key. Neither means zero. 'spread_days' is HALF the observed range of filing lags. 'confidence' is 'low' when that RANGE exceeds 30 days, when a year end has under two annual reports to measure a lag from, or when the fiscal year end is unknown. With 'sample' 1 the lag is a single observation; with 'sample' 0 it is not a median at all but the 90-day 10-K deadline. In both cases 'spread_days' is 0 because nothing was measured, not because the date is exact. Before 2026-08-19 the range test compared 30 against the halved figure instead, an effective threshold of 60 days, so some issuers previously published 'normal' now read 'low' on unchanged filing history.",
   "schema": 1
 }
