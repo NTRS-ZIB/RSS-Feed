@@ -1001,7 +1001,10 @@
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-132446",
   "urn:tag:sec.gov,2008:accession-number=0001595888-26-000180",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-012630",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005439"
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005439",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-132512",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-132493",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-132489"
  ],
  "initialized": true,
  "feeds": {
@@ -1010,22 +1013,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
   "BKKT": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
   "BTDR": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
   "CIFR": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
@@ -1034,12 +1037,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
   "IREN": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
@@ -1060,7 +1063,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 4,
+   "fails": 5,
    "alerted": true,
    "since": 1798057869
   },
