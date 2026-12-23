@@ -71,7 +71,13 @@ jobs:
           fi
           cp snapshot.json "$RUNNER_TEMP/snapshot.json"
           for attempt in 1 2 3 4 5; do
-            git fetch -q origin "$GITHUB_REF_NAME"
+            # Guarded: the step runs under `bash -e`, so a bare fetch that fails
+            # once would end it here with this run's work unsaved.
+            if ! git fetch -q origin "$GITHUB_REF_NAME"; then
+              echo "Fetch failed (attempt $attempt). Retrying."
+              sleep $((attempt * 3))
+              continue
+            fi
             git reset -q --hard "origin/$GITHUB_REF_NAME"
             cp "$RUNNER_TEMP/snapshot.json" snapshot.json
             git add snapshot.json

@@ -100,7 +100,13 @@ jobs:
           fi
           cp holder_state.json "$RUNNER_TEMP/holder_state.json"
           for attempt in 1 2 3 4 5; do
-            git fetch -q origin "$GITHUB_REF_NAME"
+            # Guarded: the step runs under `bash -e`, so a bare fetch that fails
+            # once would end it here with this run's work unsaved.
+            if ! git fetch -q origin "$GITHUB_REF_NAME"; then
+              echo "Fetch failed (attempt $attempt). Retrying."
+              sleep $((attempt * 3))
+              continue
+            fi
             git reset -q --hard "origin/$GITHUB_REF_NAME"
             cp "$RUNNER_TEMP/holder_state.json" holder_state.json
             git add holder_state.json

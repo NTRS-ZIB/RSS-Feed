@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from webhook_post import send
+
 API = "https://mempool.space/api"
 WEBHOOK_URL = os.environ.get("WEBHOOK_URL_MARKET", "").strip()
 DRY_RUN = os.environ.get("DRY_RUN", "").strip().lower() in ("1", "true", "yes")
@@ -121,7 +123,8 @@ def build_embed(d):
         if chg is not None:
             val += f"  ({fmt_signed(chg)} 24h)"
         fields.append({"name": "Bitcoin", "value": val, "inline": True})
-        colour = UP if (chg or 0) >= 0 else DOWN
+        # An unknown change is neutral, not a gain.
+        colour = FLAT if chg is None else UP if chg >= 0 else DOWN
     else:
         colour = FLAT
 
@@ -179,7 +182,7 @@ def build_embed(d):
 
 def post(embed):
     try:
-        r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK_URL, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False

@@ -362,8 +362,8 @@ def sweep():
             tmp = Path(tempfile.mkdtemp())
             (tmp / "daily_recap.py").write_text(module, encoding="utf-8")
             (tmp / "test_daily_recap.py").write_text(suite, encoding="utf-8")
-            (tmp / "watchlist.py").write_bytes(
-                (here / "watchlist.py").read_bytes())
+            for local in ("watchlist.py", "webhook_post.py"):
+                (tmp / local).write_bytes((here / local).read_bytes())
             flow = tmp / ".github" / "workflows"
             flow.mkdir(parents=True)
             (flow / "recap.yml").write_text(yml, encoding="utf-8")

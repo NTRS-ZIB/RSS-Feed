@@ -1105,8 +1105,9 @@ def already_produced(outdir, week):
 
 def post_embed(embed):
     import requests
+    from webhook_post import send
     try:
-        r = requests.post(WEBHOOK, json={"embeds": [embed]}, timeout=25)
+        r = send(WEBHOOK, json={"embeds": [embed]}, timeout=25)
     except requests.RequestException as e:
         print(f"webhook failed: {type(e).__name__}")
         return False

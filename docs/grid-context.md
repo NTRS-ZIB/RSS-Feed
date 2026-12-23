@@ -157,6 +157,26 @@ the window does **not** reach the following afternoon's peak. It reaches the
 end of the current evening. Every post therefore states the horizon it actually
 had rather than implying a day.
 
+**A late run finds no forecast at all.** The published series often ends at 05Z
+or 06Z, so a run landing after that and before the next one appears has demand
+and no future hours. Until 2026-12-22 that dropped the whole region: the run at
+09:31Z on 2026-12-16 read 192 actual hours for each of three grids and posted
+"No grid data this run." The demand figures are now shown regardless.
+
+## Critical: a zero is a missing reading
+
+EIA sometimes serves `0` for a whole region. It was posted as fact twice: NYISO
+at `0%` of its weekly peak on 2026-11-19, and its forecast at `0%` the next
+day. A value of zero or below is now treated as missing for demand and forecast
+alike. `Now` falls back to the last positive reading, and a line below the
+table gives that reading's hour. When only some of the forecast hours ahead are
+refused, the stated horizon still runs to the last usable one, and a line says
+how many were dropped, because the peak may have been among them.
+
+**An old `Now` is dated the same way.** EIA normally runs one to two hours
+behind. Past `STALE_HOURS` (3) the line gives the reading's hour in UTC, with
+its date when that is not today's.
+
 ## Output
 
 ```
@@ -177,6 +197,10 @@ NYISO    24.7   87%   93%
 say nothing without a reference, and ERCOT and PJM are not comparable in
 absolute terms — 90 GW versus 134 GW is a difference in grid size, not stress.
 
+`-` in `Fcst` means there was no usable forecast, and a line below the table
+says whether the fetch failed or the published forecast had ended. A region
+with no demand reading has no row and is named below the table instead.
+
 `*` marks a forecast at or above `NOTABLE_PEAK_PCT` (5%) over the trailing
 peak, which also gets a prose line and turns the embed amber.
 
@@ -194,6 +218,7 @@ Henry Hub appears as a prose line with week-on-week and 45-day changes.
 - **Stateless and unconditional.** It posts every weekday, like the bitcoin
   context, because the numbers are always meaningful. It is not an exception
   report.
+- **A failed post is retried briefly**, see [Delivery](../README.md#delivery).
 - **Degrades independently.** If the grid route fails the gas line still
   posts, and the reverse. Only a total failure produces no post — every
   endpoint failing at once is an outage or a bad key, not a quiet day.

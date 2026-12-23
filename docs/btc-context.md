@@ -43,7 +43,14 @@ Every endpoint degrades independently — if one fails, the embed is built from
 whatever else succeeded rather than the run failing. Only a total outage
 produces no post.
 
+The post itself is retried briefly if Discord is unavailable, see
+[Delivery](../README.md#delivery). One 503 on 2026-12-23 lost a whole post,
+and nothing here records that a post is owed.
+
 ## Design notes
+
+**The bar is grey when the 24-hour change is unknown.** Green means the price
+rose, and a missing comparison price is not a rise.
 
 **Block subsidy is derived from height** (`50 / 2^(height // 210000)`), not
 hardcoded. The 2028 halving needs no code change.

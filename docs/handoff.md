@@ -187,7 +187,8 @@ which is logged as unread and retried every run until the age limit.
 **6. `grid_context.region_demand()` returns a bare `None`**, so a timeout and
 EIA answering 200 with all-past forecast rows are indistinguishable, and the
 embed does not mark the absence. Measured once: 4 of 14 runs degraded, every
-one `conclusion: success`.
+one `conclusion: success`. **Closed 2026-12-22**: demand is shown without a
+forecast, and the embed names each absence and its cause.
 
 **7. Two sources named as genuine gaps on 2026-08-13 and never probed.** EDGAR
 full-text search at `efts.sec.gov`, for roster companies named in *other*
