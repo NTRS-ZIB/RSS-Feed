@@ -178,6 +178,15 @@ def grading():
     check("a grind through the catch-up alerts once",
           text(posts).count("**MARA** closed") == 1)
 
+    # MARA's low is the close one session back, then two back.
+    for last, said in (((9.0, 8.0), "low of 9.00 set 1"),
+                       ((9.0, 15.0, 8.0), "low of 9.00 set 2"),
+                       ((21.0, 22.0), "high of 21.00 set 1")):
+        _, posts, _, _ = night({"MARA": closes(*last), "DRK": calm},
+                               state_at(1))
+        check(f"the count is of sessions back: {said}",
+              said + " session(s) earlier" in text(posts))
+
     n = cx.CATCHUP_SESSIONS
     series = {"MARA": closes(9.0, *[15.0] * n), "DRK": calm}
     _, posts, disk, log = night(series, state_at(n + 4))
@@ -188,6 +197,9 @@ def grading():
     _, posts, _, _ = night(series, state_at(n + 4))
     check("the oldest session inside the bound is",
           "closed 9.00 on " + d[-n] in text(posts))
+    check("and the post says how many before it were not graded",
+          f"**MARA**: 4 earlier session(s) after {d[-n - 5]} were not graded"
+          in text(posts) and "**DRK**: " not in text(posts))
 
     print("\nNOTHING FROM BEFORE THE WATCH")
     series = {"MARA": closes(9.0, 15.0), "DRK": calm}
@@ -199,6 +211,10 @@ def grading():
     _, posts, _, _ = night(series, state_at(2, companies=("C2",)))
     check("a newly watched company gets no catch-up from an old entry",
           posts == [])
+    _, posts, disk, _ = night({"MARA": closes(9.0, 8.0), "DRK": calm},
+                              state_at(2, companies=("C2",)))
+    check("nor its armed flags, which belong to whoever held the ticker",
+          posts == [] and disk["MARA"]["armed_lo"] is False)
     bare = state_at(2, companies=("C2",))
     del bare["MARA"]
     _, posts, disk, _ = night({"MARA": closes(9.0, 8.0), "DRK": calm}, bare)

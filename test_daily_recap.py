@@ -270,6 +270,16 @@ def workflow_checks():
     absent = sorted(n for n in read if f"          {n}: " not in flow)
     check("maps every variable the module reads", read and not absent,
           str(absent))
+    # Each of these broken puts back a fault this suite would otherwise miss.
+    check("only the cron is scheduled",
+          "SCHEDULED: ${{ github.event_name == 'schedule' }}\n" in flow)
+    persist = flow.split("- name: Persist state")[1].split("- name:")[0]
+    check("a dry run never persists",
+          "\n        if: ${{ !inputs.dry_run }}\n" in persist)
+    check("the job may push", "\n  contents: write" in flow)
+    fetches = re.findall(r"^ *(.*git fetch .*)$", flow, re.M)
+    check("a failed fetch is handled, not fatal", len(fetches) == 2
+          and all(f.startswith("if ! git fetch") for f in fetches), str(fetches))
     check("commits the file the module writes",
           f"git add {dr.STATE_FILE}\n" in flow, str(dr.STATE_FILE))
 
@@ -320,27 +330,43 @@ MUTATIONS = [
 ]
 
 
+# The same, for recap.yml.
+FLOW_MUTATIONS = [
+    ("nothing is scheduled", "event_name == 'schedule'", "event_name == 'cron'"),
+    ("dry runs persist", "if: ${{ !inputs.dry_run }}", "if: always()"),
+    ("cannot push", "contents: write", "contents: read"),
+    ("persist fetch is fatal", """            if ! git fetch -q origin "$GITHUB_REF_NAME"; then""",
+     """            git fetch -q origin "$GITHUB_REF_NAME"\n            if false; then"""),
+]
+
+
 def sweep():
     """Apply each mutation to a copy and require a FAILED CHECK, not a crash."""
     here = Path(__file__).resolve().parent
     source = (here / "daily_recap.py").read_text(encoding="utf-8")
     suite = Path(__file__).read_text(encoding="utf-8")
+    recap_yml = (here / ".github/workflows/recap.yml").read_text(encoding="utf-8")
     silent = 0
-    for name, old, new in MUTATIONS:
-        if source.count(old) != 1:
-            verdict, detail = "NOT APPLIED", f"{source.count(old)} matches"
+    jobs = ([(m, source) for m in MUTATIONS]
+            + [(m, recap_yml) for m in FLOW_MUTATIONS])
+    for (name, old, new), target in jobs:
+        module, yml = source, recap_yml
+        if target is source:
+            module = source.replace(old, new)
+        else:
+            yml = recap_yml.replace(old, new)
+        if target.count(old) != 1:
+            verdict, detail = "NOT APPLIED", f"{target.count(old)} matches"
         else:
             # A fresh directory each time, so no cached bytecode is reused.
             tmp = Path(tempfile.mkdtemp())
-            (tmp / "daily_recap.py").write_text(source.replace(old, new),
-                                                encoding="utf-8")
+            (tmp / "daily_recap.py").write_text(module, encoding="utf-8")
             (tmp / "test_daily_recap.py").write_text(suite, encoding="utf-8")
             (tmp / "watchlist.py").write_bytes(
                 (here / "watchlist.py").read_bytes())
             flow = tmp / ".github" / "workflows"
             flow.mkdir(parents=True)
-            (flow / "recap.yml").write_bytes(
-                (here / ".github/workflows/recap.yml").read_bytes())
+            (flow / "recap.yml").write_text(yml, encoding="utf-8")
             r = subprocess.run(
                 [sys.executable, "-X", "utf8", "test_daily_recap.py"],
                 cwd=tmp, capture_output=True, text=True, encoding="utf-8")
@@ -351,7 +377,7 @@ def sweep():
             detail = red[0][:70] if red else r.stderr.strip()[-120:]
         silent += verdict != "red"
         print(f"  [{verdict}] {name} - {detail}")
-    print(f"\n{len(MUTATIONS)} mutations, {silent} not caught")
+    print(f"\n{len(jobs)} mutations, {silent} not caught")
     return 1 if silent else 0
 
 

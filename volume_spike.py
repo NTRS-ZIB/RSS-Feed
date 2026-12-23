@@ -656,8 +656,9 @@ def build_embed(alerts, session=None, now=None):
             hours = f"{early[0]:02d}:00"
             if len(early) > 1:
                 hours += f"-{early[-1]:02d}:00"
-            recovered = (f" · * peak read at {hours} ET that day, "
-                         f"lower by the close")
+            # The hour only. Whether the ratio later fell is not checked, and
+            # on a half day, or where a later hour missed its floor, it did not.
+            recovered = f" · * ratio as of {hours} ET that day"
 
     embed = {
         "title": title,

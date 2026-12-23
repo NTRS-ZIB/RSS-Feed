@@ -29,7 +29,8 @@ stopped a false alert.
 - **At most `CATCHUP_SESSIONS` (5) per ticker, newest kept.** A ticker whose
   symbol is repaired after three months should not announce months of old
   closes at once. The longest gap in 96 saved states was two sessions. Any
-  session dropped this way is counted in the log.
+  session dropped this way is counted in the log, and in the post if the ticker
+  crossed.
 - **With no recorded session, only the newest close is graded.** The same
   applies to a company the first-run record has not seen before.
 - **A ticker with no close for the roster's newest session is not graded** and

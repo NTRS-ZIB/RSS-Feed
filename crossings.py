@@ -419,8 +419,9 @@ def assess(rows):
 
     # How many sessions back the prior extreme was set — a breakout of a
     # months-old high reads differently from one set last week.
-    hi_ago = len(closes) - 1 - max(range(len(closes)), key=lambda i: closes[i])
-    lo_ago = len(closes) - 1 - min(range(len(closes)), key=lambda i: closes[i])
+    # closes[-1] is the session BEFORE the one graded, so it is 1 back, not 0.
+    hi_ago = len(closes) - max(range(len(closes)), key=lambda i: closes[i])
+    lo_ago = len(closes) - min(range(len(closes)), key=lambda i: closes[i])
 
     return {
         "date": today, "close": close, "hi": hi, "lo": lo,
@@ -448,7 +449,7 @@ def build_table(rows):
     return "\n".join(out)
 
 
-def build_embed(rows, missing, young=(), behind=()):
+def build_embed(rows, missing, young=(), behind=(), skipped=None):
     highs = [r for r in rows if r["m"]["crossed"] == "H"]
     lows = [r for r in rows if r["m"]["crossed"] == "L"]
     lines = [f"```\n{build_table(rows)}\n```"]
@@ -465,6 +466,13 @@ def build_embed(rows, missing, young=(), behind=()):
                          f"{m['date'].isoformat()}, below its 52-week "
                          f"low of {m['lo']:.2f} set {m['ago']} session(s) "
                          f"earlier")
+
+    # The first close kept is only where the catch-up bound falls, so without
+    # this a months-old move reads as having started that day.
+    for ticker in sorted({r["ticker"] for r in rows} & set(skipped or {})):
+        n, since = skipped[ticker]
+        lines.append(f"**{ticker}**: {n} earlier session(s) after {since} "
+                     f"were not graded")
 
     short = [r["ticker"] for r in rows if r["m"]["short"]]
     if short:
@@ -560,6 +568,7 @@ def main():
     # The summary moved BELOW the loop: it now names only tickers this run
     # actually measured, and that set does not exist yet here.
     crossed, missing, young, rearmed, behind = [], [], [], [], []
+    skipped = {}
 
     for ticker in sorted(tickers):
         rows = series.get(ticker, [])
@@ -594,6 +603,11 @@ def main():
             missing.append(ticker)
             continue
 
+        # A newly watched company starts from its own flags even if an entry is
+        # already under its ticker: that entry is another registrant's, and its
+        # armed flags would announce a crossing from before the watch.
+        if ticker in newly_watched:
+            state.pop(ticker, None)
         st = state.setdefault(ticker,
                               initial_flags(ticker, newly_watched, m["crossed"]))
         # A company this component has only now started watching gets the
@@ -604,6 +618,7 @@ def main():
         if dropped:
             print(f"  {ticker}: {dropped} session(s) after {st['last_seen']} "
                   f"NOT graded, over the {CATCHUP_SESSIONS}-session catch-up")
+            skipped[ticker] = (dropped, st["last_seen"])
         if not todo:
             print(f"  {ticker}: {m['close']:>8.2f}  {m['pos']:>5.1f}% of range  "
                   f"already graded {st['last_seen']}")
@@ -705,7 +720,7 @@ def main():
         return 0
 
     print(build_table(crossed))
-    embed = build_embed(crossed, missing, young, behind)
+    embed = build_embed(crossed, missing, young, behind, skipped)
 
     if DRY_RUN:
         print(f"\nDry run: would post {len(crossed)} crossing(s). "

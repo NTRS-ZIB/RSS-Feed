@@ -203,9 +203,9 @@ def main():
     print(f"  state.json holds {n} ids; the cap is max(1000, run*3)")
     check("`seen` is saturated, so eviction is live, not hypothetical",
           n >= 1000, f"{n} ids at a 1000 floor")
-    sample = (live.get("seen") or [])[:1]
+    sample = [u for u in live.get("seen") or [] if "accession-number=" in u][:1]
     print(f"  a uid looks like: {sample[0] if sample else 'n/a'}")
-    check("a uid carries no company, so the question cannot be asked of the "
+    check("an EDGAR uid carries no company, so the question cannot be asked of the "
           "file", all("·" not in u and u.isascii() for u in sample) if sample
           else True)
 

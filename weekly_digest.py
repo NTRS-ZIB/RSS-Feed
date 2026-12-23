@@ -1841,8 +1841,8 @@ def derive_one(week_key, prior_weeks=1):
 
     `prior_weeks` exists because the interesting claims span weeks — "third
     week running" needs last week's verdict, and the renderers read it from
-    here rather than reconstructing it. Live, this is what the stored records
-    in digest/ supply; deriving them is only for a dry run of a past week.
+    here rather than reconstructing it. They are re-derived from source on
+    every run, live ones included: digest/*.json is written and never read back.
     """
     monday = monday_of(week_key)
     weeks = [monday - timedelta(days=7 * i)

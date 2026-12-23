@@ -368,7 +368,20 @@ def main():
         now=MIDNIGHT)
     check("a peak that is the whole-session reading is not marked",
           len(posts) == 1 and "*" not in posts[0]["fields"][0]["value"]
-          and "peak" not in posts[0]["footer"]["text"])
+          and "* ratio" not in posts[0]["footer"]["text"])
+    # Mutation: append "lower by the close" to the finished-session note.
+    # A half day whose strongest hour IS the close, then a thin name whose
+    # later, higher hours sit under their volume floor.
+    for name, day, base in (
+            ("half day", {9: 40e3, 10: 30e3, 11: 30e3, 12: 200e3},
+             {9: 40e3, 10: 30e3, 11: 30e3, 12: 30e3, 15: 200e3}),
+            ("thin name", {9: 31e3, 10: 5e3, 15: 10e3},
+             {9: 5e3, 10: 5e3, 15: 10e3})):
+        held = {MON: day, **{d: base for d in HISTORY}}
+        _state, posts, _log, _stop = run_main(held, now=MIDNIGHT)
+        foot = posts[0]["footer"]["text"] if posts else ""
+        check(f"{name}: a marked row states its hour and nothing about after it",
+              "* ratio as of " in foot and foot.endswith("ET that day"), foot)
 
     print("\nA FINISHED SESSION IS READ WHOLE, AGAINST ITS OWN PAST")
     rows = {"ABTC": alpaca(with_history({MON: BURST, TUE: BURST}),
