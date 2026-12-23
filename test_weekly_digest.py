@@ -1434,6 +1434,13 @@ def main():
                   and everyone not in text
                   for text in (post["description"], page)),
           post["description"])
+    # The same, with a source down: render_post's other heading.
+    was, ctx["short_volume"].status = ctx["short_volume"].status, "failed"
+    down = digest(ctx)[1]["description"]
+    ctx["short_volume"].status = was
+    check("nor when a source did not answer",
+          "Quiet on what answered" in down and everyone not in down
+          and "None among the companies that could be measured." in down, down)
     ctx["filings"].data[X] = [mkfiling("4", "2026-12-15")]
     recs, post, page = digest(ctx)
     check("once it has filed too, everyone did, in both renderings",

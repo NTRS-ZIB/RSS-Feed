@@ -878,7 +878,7 @@ title and left off the list. For anything earlier the notice carries the caveat.
 seconds apart, on a 5xx or a failed connection. After three posts in a row that
 Discord did not serve, the rest of the batch is left for the next run, because
 a pass killed at 780 seconds saves nothing. Failed items stay out of `seen`.
-**A read timeout is different.** The request had gone out, so it is not
+**A read timeout, or a connection dropped after sending, is different.** The request had gone out, so it is not
 repeated, in this run or the next: it stays recorded and ops is asked to look.
 That is the one place posting risks a miss rather than a duplicate, and
 at most three posts per channel can end that way in one run.

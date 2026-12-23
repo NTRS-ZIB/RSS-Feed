@@ -32,6 +32,7 @@ import earnings_dates as ed
 import filing_subject
 import first_run
 import page_text
+import webhook_post
 # ------------------------------------------------------------------ CONFIG
 
 # The watchlist lives in watchlist.py — one record per company, one edit to add
@@ -2903,9 +2904,10 @@ OUTAGE_STOP = 3
 def post(item, webhook, color=0x1F6FEB):
     """Post one item to a webhook. Payload shape inferred from the host.
 
-    A 5xx or a failed connection is retried here. A READ TIMEOUT IS NOT: the
-    request had gone out, so Discord may have posted it and only the answer
-    was lost, and a second try would put it in the channel twice.
+    A 5xx, or a connection that was never made, is retried here. A READ
+    TIMEOUT OR A DROPPED CONNECTION IS NOT: the request had gone out, so
+    Discord may have posted it and only the answer was lost, and a second try
+    would put it in the channel twice.
     """
     if "discord.com" in webhook or "discordapp.com" in webhook:
         payload = {
@@ -2930,6 +2932,11 @@ def post(item, webhook, color=0x1F6FEB):
                   "gone out, so it is not sent again", file=sys.stderr)
             return UNCONFIRMED
         except requests.ConnectionError as e:
+            if not webhook_post.never_sent(e):
+                print("  webhook dropped the connection without answering; "
+                      "the post may have gone out, so it is not sent again",
+                      file=sys.stderr)
+                return UNCONFIRMED
             # The class name only: the message holds the webhook URL.
             print(f"  webhook unreachable: {type(e).__name__}, attempt "
                   f"{attempt + 1} of {POST_TRIES}", file=sys.stderr)
@@ -3010,6 +3017,10 @@ def report_unsent(state, failed, unconfirmed):
     posts did, and ops is told when it comes back if the item still fails.
     It leaves once it is in `seen`, posted or too old, and not merely because
     its source missed a pass.
+
+    An UNCONFIRMED item is in `seen` and never sent again, so its notice is
+    the only trace it leaves. One Discord did not take waits in `ops_pending`,
+    which report_feed_health sends on the next pass.
     """
     before = state.get("unsent_told", [])
     done = set(state["seen"])
@@ -3021,17 +3032,21 @@ def report_unsent(state, failed, unconfirmed):
             f"dropped. A deleted webhook or a refused item will not fix "
             f"itself; the run log has the reason.", new)):
         told += [i["uid"] for i in new]
+    kept = False
     if unconfirmed:
-        _ops_notice(bounded_notice(
+        text = bounded_notice(
             f"⚠️ **{len(unconfirmed)} item(s) may not have been posted.** "
             f"Discord took each one and never answered. They are NOT sent "
             f"again, because they may be in the channel. Please check for:",
-            unconfirmed))
+            unconfirmed)
+        if not _ops_notice(text):
+            state["ops_pending"] = (state.get("ops_pending", []) + [text])[-3:]
+            kept = True
     if told:
         state["unsent_told"] = told
     else:
         state.pop("unsent_told", None)
-    return told != before
+    return kept or told != before
 
 
 # Used by both probe_body_dates.py and record_disclosed_dates() below. It

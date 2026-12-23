@@ -16,11 +16,7 @@ from pathlib import Path
 
 WORKFLOWS = Path(__file__).parent / ".github" / "workflows"
 
-# These two loops are being fixed on other branches. Once both have merged,
-# empty this set: nothing about either workflow makes the guard unnecessary.
-EXEMPT = {"monitor.yml", "digest.yml"}
-
-GUARD = re.compile(r"if ! git fetch\b[^|&;]*; then$")
+GUARD = re.compile(r"if ! (?:timeout \d+ )?git fetch\b[^|&;]*; then$")
 
 PASS, FAIL = "PASS", "FAIL"
 results = []
@@ -89,10 +85,6 @@ def main():
             continue
         loops = persist_loops(text)
         bad = [f for b in loops for f in unguarded(b)]
-        if path.name in EXEMPT:
-            print(f"  [----] {path.name} is exempt"
-                  + ("" if bad else ", and no longer needs to be"))
-            continue
         scanned += 1
         # A push outside any loop this can parse would otherwise pass unread.
         pushes = sum("git push" in l for l in code)

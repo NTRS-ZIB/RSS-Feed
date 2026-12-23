@@ -553,7 +553,8 @@ def unsent_checks(now, hour, stored):
             result = pm.post(item, "https://discord.com/x")
         return result, run
 
-    gone = pm.requests.ConnectionError()
+    never = pm.webhook_post.NewConnectionError(None, "refused")
+    gone = pm.requests.ConnectionError(types.SimpleNamespace(reason=never))
     result, run = post(Reply(503), Reply(204))
     # Mutation: `if r.status_code >= 500:` -> `if False:`.
     check("a 5xx is retried", (result, run.calls) == (pm.SENT, 2))
@@ -570,6 +571,22 @@ def unsent_checks(now, hour, stored):
     check("A READ TIMEOUT IS NOT RETRIED",
           (result, run.calls) == (pm.UNCONFIRMED, 1),
           "Discord may have posted it")
+    # Mutation: `if not webhook_post.never_sent(e):` -> `if False:`.
+    result, run = post(pm.requests.ConnectionError("Connection aborted."),
+                       Reply(204))
+    check("NOR IS A CONNECTION DROPPED AFTER THE POST WENT OUT",
+          (result, run.calls) == (pm.UNCONFIRMED, 1))
+    fresh = {"uid": "MARA:u1", "ticker": "MARA", "title": "Unsure", "link": "l",
+             "source": "MARA", "published": now - hour, "read_from": "MARA"}
+    # Mutation: `state["ops_pending"] = (...)` -> `pass`; `kept or` removed.
+    _p, state = full_run(stored([]), [fresh], result=pm.UNCONFIRMED,
+                         ops_up=False)
+    posted, state = full_run(state, [fresh])
+    named = [t for t in last.ops if "Unsure" in t]
+    _p, state = full_run(state, [fresh])
+    check("AN UNCONFIRMED ITEM IS NAMED WHEN OPS CAN HEAR IT, ONCE",
+          posted == [] and len(named) == 1 and "ops_pending" not in state
+          and not any("Unsure" in t for t in last.ops), str(last.ops))
     result, run = post(Reply(429, {"retry_after": 1}), Reply(204))
     check("a 429 still waits as told and retries",
           (result, run.calls, run.slept[0]) == (pm.SENT, 2, 1.5))
