@@ -166,6 +166,36 @@ def gap_text(record):
                      if record["sources"][k]["status"] == "partial")
 
 
+def nothing_seen(record):
+    """{ticker: measured} for every company with no finding and no filing.
+    False is one that could not be measured, so it is not a quiet one."""
+    out = {}
+    for t in record["roster"]:
+        cv = record["convergence"][t]
+        # Level first, for the reason in bar_figure(): a NOT_TESTABLE filings
+        # verdict carries no detail, so `filings_in_week` is absent and the
+        # company would be reported as having filed NOTHING when the truth is
+        # that nothing looked. Silence is the one claim that turns a gap into
+        # a lie, so it gets the strictest reading available.
+        fv = record["verdicts"].get(t, {}).get("filings") or {}
+        if cv["count"] or (fv.get("detail") or {}).get("filings_in_week"):
+            continue
+        # Prices that stopped were not measured, and quiet is the last thing a
+        # halted or renamed company is.
+        out[t] = not (cv["source_failed"] or t in stale(record)
+                      or fv.get("level") == wd.NOT_TESTABLE)
+    return out
+
+
+def nobody_quiet(record):
+    """What to print when silent() names no company. "Everyone produced
+    something" is a claim about every company, so one that could not be
+    measured rules it out."""
+    return ("None among the companies that could be measured."
+            if nothing_seen(record)
+            else "Every company on the roster produced something.")
+
+
 def silent(record):
     """(companies, unmeasured) — produced nothing at all, and what was not looked at.
 
@@ -185,28 +215,7 @@ def silent(record):
     """
     unmeasured = sorted(k for k, c in record["contributors"].items()
                         if not c["fetched"])
-    out = []
-    for t in record["roster"]:
-        cv = record["convergence"][t]
-        if cv["count"] or cv["source_failed"]:
-            continue
-        # Prices that stopped were not measured, and quiet is the last thing a
-        # halted or renamed company is.
-        if t in stale(record):
-            continue
-        # Level first, for the reason in bar_figure(): a NOT_TESTABLE filings
-        # verdict carries no detail, so `filings_in_week` is absent and the
-        # company would be reported as having filed NOTHING when the truth is
-        # that nothing looked. Silence is the one claim that turns a gap into
-        # a lie, so it gets the strictest reading available.
-        fv = record["verdicts"].get(t, {}).get("filings") or {}
-        if fv.get("level") == wd.NOT_TESTABLE:
-            continue
-        detail = fv.get("detail") or {}
-        if detail.get("filings_in_week"):
-            continue
-        out.append(t)
-    return sorted(out), unmeasured
+    return sorted(t for t, ok in nothing_seen(record).items() if ok), unmeasured
 
 
 def not_testable(record):
@@ -335,8 +344,9 @@ def render_post(records):
         return text + "\n\n"
 
     # --- WHAT THE OUTPUT CANNOT VOUCH FOR ---------------------------------
-    # Printed last and written first, so the findings are cut to leave room
-    # for it and never the other way round.
+    # This, Silence, the stopped prices and the link are printed last and
+    # written first, so the findings are cut to leave room for them and never
+    # the other way round.
     caveats = ""
     bad = failed_sources(rec)
     if bad:
@@ -352,8 +362,54 @@ def render_post(records):
                         f"Silence from "
                         f"{'it' if len(rec['never_fired']) == 1 else 'them'} "
                         f"is not evidence of a working check.")
-    # 700 covers the silence section, the dropped-names note and the link.
-    budget = DESC_LIMIT - 700 - len(caveats)
+
+    quiet_part = ""
+    # --- SILENCE ----------------------------------------------------------
+    if unmeasured:
+        # Not a silence claim, because the thing that would falsify it was not
+        # looked at. Downgraded rather than dropped: the reader still learns
+        # which companies were quiet on what did answer.
+        quiet_part += para(f"__**Quiet on what answered**__ · not silence — "
+                           f"{', '.join(unmeasured)} did not run, so nobody here "
+                           f"has been checked for it")
+        quiet_part += para(", ".join(quiet) if quiet else nobody_quiet(rec))
+    else:
+        quiet_part += para("__**Silence**__ · no measure above threshold, and "
+                           "nothing filed")
+        quiet_part += para(", ".join(quiet) if quiet else nobody_quiet(rec))
+
+    # --- PRICES THAT STOPPED ----------------------------------------------
+    if stale(rec):
+        lines = []
+        for t, s in sorted(stale(rec).items()):
+            lines.append(f"**{t}** {wd.stale_text(s)}"
+                         + (f", {s['sessions']} of {s['of']} sessions, `~` in "
+                            f"the table" if s["sessions"] else ""))
+        text = ("__**No new price**__ · a halt, a delisting or a ticker "
+                "change, not a quiet week\n" + "\n".join(lines[:6]))
+        if len(lines) > 6:
+            text += f"\n{len(lines) - 6} more, in the file"
+        quiet_part += para(text)
+
+    # THE LINK GOES IN THE DESCRIPTION, NOT THE FOOTER, and width is not the
+    # reason. Discord does not linkify footer text at all — the old footer
+    # carried the bare path `digest/<week>.md`, which was unreachable from the
+    # channel and read as though it were one. An embed DESCRIPTION does render
+    # markdown links, so that is where it belongs. Its length comes out of the
+    # budget below, so findings give way to it.
+    link = f"[Full derivation → {rec['week']}.md]({week_url(rec)})"
+    # What is left for the sections above Silence, measured rather than
+    # reserved: a flat 700 characters was too few once five companies had
+    # stopped trading. 100 covers the dropped-names note and the blank lines.
+    room = DESC_LIMIT - len(quiet_part) - len(caveats) - len(link) - 100
+    # Persistence's own fixed text, so that convergence leaves room for it.
+    held = para("__**Persistence**__ · held across sessions rather than "
+                "spiking once")
+    if not runs:
+        held += para("Nothing held across sessions this week.")
+    # RULE 2. Listed, never promoted.
+    two = (para(f"At {wd.SECONDARY_TIER} families, not promoted: "
+                + ", ".join(sec)) if sec else "")
 
     body = ""
     # --- LARGE MOVES ------------------------------------------------------
@@ -392,7 +448,7 @@ def render_post(records):
                    f"{', '.join(cv['families'])}\n"
             for key, v in hits:
                 line += f"· {key.replace('_', ' ')} — {v['figure']}\n"
-            if len(body) + len(line) > budget:
+            if len(body) + len(line) + len(two) + len(held) > room:
                 dropped.append(t)
                 continue
             body += line
@@ -403,57 +459,24 @@ def render_post(records):
         # means the filter did its job.
         body += para("Nothing converged this week.")
 
-    # RULE 2. Listed, never promoted.
-    if sec:
-        body += para(f"At {wd.SECONDARY_TIER} families, not promoted: "
-                     + ", ".join(sec))
+    body += two
 
     # --- PERSISTENCE ------------------------------------------------------
-    body += para("__**Persistence**__ · held across sessions rather than "
-                 "spiking once")
+    body += held
     if runs:
         for t, key, v, run in runs:
             tail = (f" — **{run_text(run, records)} weeks running**"
                     if run > 1 else "")
             line = f"**{t}** {key.replace('_', ' ')} — {v['figure']}. " \
                    f"{v['basis']}{tail}\n"
-            if len(body) + len(line) > budget:
+            if len(body) + len(line) > room:
                 dropped.append(f"{t}/{key}")
                 continue
             body += line
         body += "\n"
-    else:
-        body += para("Nothing held across sessions this week.")
 
-    # --- SILENCE ----------------------------------------------------------
-    if unmeasured:
-        # Not a silence claim, because the thing that would falsify it was not
-        # looked at. Downgraded rather than dropped: the reader still learns
-        # which companies were quiet on what did answer.
-        body += para(f"__**Quiet on what answered**__ · not silence — "
-                     f"{', '.join(unmeasured)} did not run, so nobody here "
-                     f"has been checked for it")
-        body += para(", ".join(quiet) if quiet
-                     else "Nothing was quiet across the measures that ran.")
-    else:
-        body += para("__**Silence**__ · no measure above threshold, and "
-                     "nothing filed")
-        body += para(", ".join(quiet) if quiet
-                     else "Every company on the roster produced something.")
-
-    # --- PRICES THAT STOPPED ----------------------------------------------
-    room = DESC_LIMIT - 200 - len(caveats)
-    if stale(rec):
-        lines = []
-        for t, s in sorted(stale(rec).items()):
-            lines.append(f"**{t}** {wd.stale_text(s)}"
-                         + (f", {s['sessions']} of {s['of']} sessions, `~` in "
-                            f"the table" if s["sessions"] else ""))
-        text = ("__**No new price**__ · a halt, a delisting or a ticker "
-                "change, not a quiet week\n" + "\n".join(lines[:6]))
-        if len(lines) > 6:
-            text += f"\n{len(lines) - 6} more, in the file"
-        body += para(text)
+    body += quiet_part
+    room += len(quiet_part)
 
     # --- WHAT COULD NOT BE MEASURED ---------------------------------------
     # Its own section, never folded into silence. A count, not a name in a
@@ -497,13 +520,6 @@ def render_post(records):
                        "value": "\n".join(material)[:FIELD_LIMIT]})
 
     den = rec["denominator"]
-    # THE LINK GOES IN THE DESCRIPTION, NOT THE FOOTER, and width is not the
-    # reason. Discord does not linkify footer text at all — the old footer
-    # carried the bare path `digest/<week>.md`, which was unreachable from the
-    # channel and read as though it were one. An embed DESCRIPTION does render
-    # markdown links, so that is where it belongs. Added last so it survives
-    # the budget above rather than competing with findings.
-    link = f"[Full derivation → {rec['week']}.md]({week_url(rec)})"
     if len(body) + len(link) <= DESC_LIMIT:
         body = body.rstrip() + "\n\n" + link
     else:
@@ -803,8 +819,7 @@ def render_markdown(records):
     else:
         A("### Silence — no measure above threshold, and nothing filed")
         A("")
-    A(", ".join(f"**{t}**" for t in quiet) if quiet
-      else "Every company on the roster produced something this week.")
+    A(", ".join(f"**{t}**" for t in quiet) if quiet else nobody_quiet(rec))
     A("")
     if quiet:
         A("Per company, so the absence can be quoted:")

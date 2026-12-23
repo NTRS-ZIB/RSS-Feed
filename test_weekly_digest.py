@@ -1423,6 +1423,21 @@ def main():
     check("and are not repeated under Not measurable",
           not any(t == X for t, _, _ in dr.not_testable(recs[-1])))
     check("the file says it too", f"- **{X}**: {gone}" in page)
+    everyone = "Every company on the roster produced something."
+    for t in wd.TICKERS:
+        if t != X:
+            ctx["filings"].data[t] = [mkfiling("4", "2026-12-15")]
+    recs, post, page = digest(ctx)
+    check("NOBODY QUIET BUT ONE NOT MEASURED: not 'everyone produced something'",
+          dr.silent(recs[-1])[0] == []
+          and all("None among the companies that could be measured." in text
+                  and everyone not in text
+                  for text in (post["description"], page)),
+          post["description"])
+    ctx["filings"].data[X] = [mkfiling("4", "2026-12-15")]
+    recs, post, page = digest(ctx)
+    check("once it has filed too, everyone did, in both renderings",
+          everyone in post["description"] and everyone in page)
 
     ctx = week_ctx()
     ctx["bars"].data[X] = ctx["bars"].data[X][:-2]
@@ -1507,6 +1522,7 @@ def main():
             for t in wd.TICKERS:
                 ctx["bars"].data[t] = [b for b in ctx["bars"].data[t]
                                        if b[0] != date(2026, 12, 17)]
+                del ctx["short_volume"].data[t]["2026-12-17"]
         if not bars:
             ctx["bars"].data = None
             ctx["bars"].status = "failed"
@@ -1523,6 +1539,23 @@ def main():
           recs[-1]["verdicts"][X]["threshold_list"]["figure"]
           == "on the threshold list 1 of 4 settlement days; not read: "
              "2026-12-17")
+    lost = week_ctx()
+    for d in wk_days:
+        del lost["threshold"].data["by_day"][d.isoformat()]
+        lost["threshold"].data["unread"][d.isoformat()] = "HTTP 503"
+    wd.name_missing_days(lost)
+    recs, post, page = digest(lost, weeks=2)
+    check("EVERY FILE OF THE WEEK LOST: the list was not read, and is not "
+          "counted",
+          lost["threshold"].status == "partial"
+          and recs[-1]["denominator"]["not_fetched"] == ["threshold_list"]
+          and "threshold_list" in recs[0]["denominator"]["counted_keys"],
+          recs[-1]["denominator"])
+    check("and the post lists who was quiet on the rest, not silence",
+          "__**Quiet on what answered**__" in post["description"]
+          and ", ".join(sorted(wd.TICKERS)) in post["description"]
+          and "__**Silence**__" not in post["description"],
+          post["description"])
     check("a week that lost no day does not carry the note",
           "threshold" not in wd.build_week(ctx, wk - timedelta(days=7))["gaps"])
     check("A HOLIDAY IS NOT A LOST DAY, though Nasdaq answers both alike",
@@ -1541,9 +1574,18 @@ def main():
         del ctx["short_volume"].data[t]["2026-12-18"]
     ctx["threshold"].data["unread"] = {"2026-12-18": wd.NO_FILE}
     wd.name_missing_days(ctx)
-    check("and a day past its newest session is called neither way",
+    check("a day past the newest session is called neither way",
           [text for _, text in ctx["threshold"].gaps]
           == ["2026-12-18 (no file, a holiday not ruled out)"],
+          ctx["threshold"].gaps)
+    ctx = week_ctx()
+    for t in wd.TICKERS:
+        ctx["bars"].data[t].pop()
+    ctx["threshold"].data["unread"] = {"2026-12-18": "ReadTimeout"}
+    wd.name_missing_days(ctx)
+    check("BARS A DAY BEHIND FOR EVERYONE: short volume shows it was a session",
+          ctx["threshold"].gaps
+          == [(date(2026, 12, 18), "2026-12-18 (ReadTimeout)")],
           ctx["threshold"].gaps)
 
     # The fetch itself, over one week: a file, a timeout, a placeholder, a 503.
@@ -1583,25 +1625,61 @@ def main():
         finally:
             wd.finra_query = saved
 
-    def si_row(sym, qty="currentShortPositionQuantity"):
-        return {"symbolCode": sym, "settlementDate": "2026-11-30", qty: 5}
+    def si_row(sym, qty="currentShortPositionQuantity", at="2026-11-30"):
+        return {"symbolCode": sym, "settlementDate": at, qty: 5}
 
-    si = finra(wd.fetch_short_interest,
+    def fetch_si(since=date(2026, 11, 16)):
+        return wd.fetch_short_interest(since)
+
+    si = finra(fetch_si,
                [si_row(t, "renamedField") for t in wd.TICKERS])
     check("SHORT INTEREST: every row discarded is failed, not ok",
           si.status == "failed", si.status)
-    si = finra(wd.fetch_short_interest,
-               [si_row(t) for t in wd.TICKERS if t != X])
+    si = finra(fetch_si, [si_row(t) for t in wd.TICKERS if t != X])
     check("one roster company missing is partial, and it is named",
           si.status == "partial"
-          and si.gaps == [(None, f"no rows at settlement 2026-11-30 for {X}")],
-          si.gaps)
-    si = finra(wd.fetch_short_interest, [si_row(t) for t in wd.TICKERS])
+          and [text for _, text in si.gaps]
+          == [f"no rows at settlement 2026-11-30 for {X}"], si.gaps)
+    ctx = week_ctx()
+    ctx["short_interest"] = si
+    check("NAMED ONLY IN THE WEEK THAT SETTLEMENT PUBLISHES IN",
+          [w.isoformat() for w in (wk - timedelta(days=7 * i)
+                                   for i in range(8))
+           if "short_interest" in wd.build_week(ctx, w)["gaps"]]
+          == ["2026-12-07"], si.gaps)
+    si = finra(fetch_si, [si_row(t) for t in wd.TICKERS])
     check("the whole roster is ok", si.status == "ok")
+    si = finra(fetch_si,
+               [si_row(t, at=at) for t in wd.TICKERS
+                for at in ("2026-11-13", "2026-11-30")
+                if (t, at) != (X, "2026-11-13")])
+    check("a company first reported at a LATER settlement is young, not lost",
+          si.status == "ok", si.gaps)
+    si = finra(fetch_si,
+               [si_row(t, at=at) for t in wd.TICKERS
+                for at in ("2026-10-30", "2026-11-13", "2026-11-30")
+                if (t, at) != (X, "2026-11-13")])
+    check("an older settlement in the span is checked as well as the newest",
+          si.gaps == [(date(2026, 11, 23),
+                       f"no rows at settlement 2026-11-13 for {X}")], si.gaps)
+    si = finra(lambda: fetch_si(wk - timedelta(days=7)),
+               [si_row(t, at=at) for t in wd.TICKERS
+                for at in ("2026-10-30", "2026-11-13", "2026-11-30")
+                if (t, at) != (X, "2026-11-13")])
+    check("and one that published before the span is not",
+          si.status == "ok", si.gaps)
     sv = finra(lambda: wd.fetch_short_volume(wk),
                [{"renamed": 1} for _ in wd.TICKERS])
     check("SHORT VOLUME: every row discarded is failed",
           sv.status == "failed", sv.status)
+    sv = finra(lambda: wd.fetch_short_volume(wk),
+               [{"securitiesInformationProcessorSymbolIdentifier": t,
+                 "tradeReportDate": "2026-12-14",
+                 "shortParQuantity": 5, "shortExemptParQuantity": 0,
+                 "totalParQuantity": 10} for t in wd.TICKERS if t != X])
+    check("a roster company with no short volume makes it partial",
+          sv.status == "partial" and sv.gaps == [(None, f"no rows for {X}")],
+          (sv.status, sv.gaps))
 
     def bars_reply(key, tickers):
         r = Reply(200, "")
@@ -1674,27 +1752,32 @@ def main():
 
     print("\nTHE WORST WEEK STILL FITS DISCORD")
     # Everything at once: every company moving, listed and diluting, prices
-    # stopped on eight, sources partly read. Findings must give way, and the
+    # stopped on some, sources partly read. Findings must give way, and the
     # caveats must not.
-    ctx = threshold_ctx("ReadTimeout")
-    for n, t in enumerate(wd.TICKERS):
-        rows = ctx["bars"].data[t]
-        ctx["bars"].data[t] = (rows[:-5]
-                               + [(d, 1000.0 + n, 900_000.0)
-                                  for d, *_ in rows[-5:]])
-        if n < 8:
-            ctx["bars"].data[t] = ctx["bars"].data[t][:-1 - n]
-        for h in ctx["threshold"].data["by_day"].values():
-            h[t] = "x"
-        for d in wk_days:
-            ctx["short_volume"].data[t][d.isoformat()] = [90_000, 100_000]
-        ctx["dilution"].data[t]["rows"].append(
-            ("2026-12-10", 250_000_000, "10-Q", "2026-12-15"))
-        ctx["filings"].data[t] = [mkfiling("424B5", "2026-12-15"),
-                                  mkfiling("SCHEDULE 13D", "2026-12-15")]
-    ctx["ftd"].gaps = [(None, "period 2026-09a (ReadTimeout)")]
-    ctx["ftd"].settle(True)
-    recs, post, page = digest(ctx, weeks=4)
+    def worst_week(stopped):
+        """The post with prices stopped on this many of the companies."""
+        ctx = threshold_ctx("ReadTimeout")
+        for n, t in enumerate(wd.TICKERS):
+            rows = ctx["bars"].data[t]
+            ctx["bars"].data[t] = (rows[:-5]
+                                   + [(d, 1000.0 + n, 900_000.0)
+                                      for d, *_ in rows[-5:]])
+            if n < stopped:
+                ctx["bars"].data[t] = ctx["bars"].data[t][:-1 - n % 8]
+            for h in ctx["threshold"].data["by_day"].values():
+                h[t] = "x"
+            for d in wk_days:
+                ctx["short_volume"].data[t][d.isoformat()] = [90_000, 100_000]
+            ctx["dilution"].data[t]["rows"].append(
+                ("2026-12-10", 250_000_000, "10-Q", "2026-12-15"))
+            ctx["filings"].data[t] = [mkfiling("424B5", "2026-12-15"),
+                                      mkfiling("SCHEDULE 13D", "2026-12-15")]
+        ctx["dilution"].data[t]["rows"] = []     # the last one is untagged
+        ctx["ftd"].gaps = [(None, "period 2026-09a (ReadTimeout)")]
+        ctx["ftd"].settle(True)
+        return digest(ctx, weeks=4)[1]
+
+    post = worst_week(8)
     check("description, fields, total and the 28-character ceiling all hold",
           dr.check_post(post) == [], dr.check_post(post))
     check("what did not fit is counted, and every caveat survives",
@@ -1704,6 +1787,12 @@ def main():
           and "**" + wd.TICKERS[0] + "** no new price"
           in post["description"],
           len(post["description"]))
+    bad = {n: (len(p["description"]), dr.check_post(p))
+           for n in range(len(wd.TICKERS) + 1) for p in [worst_week(n)]
+           if dr.check_post(p) or "[Full derivation" not in p["description"]
+           or "more did not fit this post" not in p["description"]}
+    check("HOWEVER MANY COMPANIES STOPPED, it fits and keeps its file link",
+          not bad, bad)
 
     print("\nTHE WORKFLOW COMMITS WHATEVER IT POSTED")
     # The step's own `if:`, read out of digest.yml and evaluated, so the check

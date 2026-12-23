@@ -503,9 +503,22 @@ were all discarded is `failed`, and one with a roster company missing is
 
 **A lost threshold day and a market holiday look the same to Nasdaq**, which
 answers both with one HTTP 200 placeholder page (measured 2026-12-22 on
-Thanksgiving, Labor Day, 3 July and an unpublished day). The roster's own price
-bars are the calendar: a weekday nobody traded had no file to lose. Columbus Day
-and Veterans Day do have files, so a bank-holiday table would be wrong.
+Thanksgiving, Labor Day, 3 July and an unpublished day). The roster's own
+sessions are the calendar: a weekday with no price bar and no short-volume row
+for anyone, and a session after it, had no file to lose. Columbus Day and
+Veterans Day do have files, so a bank-holiday table would be wrong. **A day past
+the newest session in both sources cannot be called**, so the post says
+`a holiday not ruled out`. A week ending in a Friday holiday says so too when it
+runs that weekend, because nothing has traded after the holiday yet.
+
+**If every threshold file of the week was lost, the contributor failed**, even
+with earlier weeks read. Files are fetched oldest first, so an outage that
+starts partway loses exactly the week being reported. It leaves the denominator
+and Silence becomes "Quiet on what answered".
+
+**A company missing from a short-interest settlement is named in the week that
+settlement publishes in**, and in no other. One whose first row comes at a later
+settlement was not reported yet and is not named.
 
 **A company whose prices stopped has its own line**, "no new price since", and is
 never listed under Silence. After ANY became DRK, 2026-W38 printed three
@@ -513,6 +526,10 @@ sessions as a full week, and four later weeks listed ANY as silent with nothing
 measured. With some sessions in the week its figures say "over 3 of 5 sessions"
 and carry `~`. A feed frozen for every company at once is still invisible, as it
 is in [crossings](crossings.md).
+
+**"Every company on the roster produced something" is only printed when it is
+true.** If nobody was quiet but a company could not be measured, the line reads
+"None among the companies that could be measured."
 
 ## Comment letters are not covered
 
@@ -617,7 +634,8 @@ Three rules held in code, none of them stylistic:
    promoted: BGDE, VIP`. Promoting 3.9 companies a week is the firehose the
    threshold exists to prevent.
 3. **Never a silent cap.** When the post runs out of budget it says how many it
-   dropped and where they are.
+   dropped and where they are. Silence, the stopped prices, the caveats and the
+   file link are measured first and findings get what is left.
 
 ### The file
 

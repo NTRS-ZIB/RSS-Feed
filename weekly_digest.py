@@ -307,11 +307,12 @@ class Source:
         self.status = ("failed" if not got
                        else "partial" if self.gaps else "ok")
 
-    def expect(self, got, where=""):
-        """Name the roster tickers `got` has nothing for."""
-        lost = [t for t in TICKERS if not got.get(t)]
+    def expect(self, got, where="", day=None, young=()):
+        """Name the roster tickers `got` has nothing for, except the `young`,
+        which were not reported yet."""
+        lost = [t for t in TICKERS if not got.get(t) and t not in young]
         if got and lost:
-            self.gaps.append((None, f"no rows{where} for {', '.join(lost)}"))
+            self.gaps.append((day, f"no rows{where} for {', '.join(lost)}"))
 
     def summary(self):
         return {"status": self.status, "note": self.note,
@@ -403,8 +404,12 @@ def fetch_short_volume(span_start):
     return src
 
 
-def fetch_short_interest():
-    """FINRA consolidated short interest. Anonymous — confirmed 2026-08."""
+def fetch_short_interest(span_start):
+    """FINRA consolidated short interest. Anonymous — confirmed 2026-08.
+
+    Every settlement on file comes back whatever the span. `span_start` only
+    limits which of them are checked for a missing company.
+    """
     src = Source("short_interest")
     t0 = time.time()
     payload = {"compareFilters": [],
@@ -438,9 +443,18 @@ def fetch_short_interest():
             "split": str(row.get("stockSplitFlag") or "").upper() in ("Y", "TRUE", "1"),
         }
     src.data = dict(by_date)
-    if by_date:
-        newest = max(by_date)
-        src.expect(by_date[newest], f" at settlement {newest}")
+    # Each settlement against the week it publishes in, so a gap is named in
+    # that week's digest and no other. A company whose first row comes later
+    # was not reported yet; one with no row at all is missing from every one.
+    first = {}
+    for settled in sorted(by_date):
+        for t in by_date[settled]:
+            first.setdefault(t, settled)
+    for settled, got in sorted(by_date.items()):
+        monday = publication_week(settled)
+        if monday and monday >= span_start:
+            src.expect(got, f" at settlement {settled}", monday,
+                       {t for t, d in first.items() if d > settled})
     src.settle(by_date)
     src.note = f"{note}, {len(by_date)} settlement dates"
     src.seconds = time.time() - t0
@@ -595,24 +609,24 @@ NO_FILE = "no file"
 def name_missing_days(ctx):
     """Put a name to every threshold file that was due and did not arrive.
 
-    THE ROSTER'S OWN SESSIONS ARE THE CALENDAR. A weekday with no price bar for
-    any company was a market holiday and had no file to lose. Bars decide it;
-    without them short volume does, which is T+1, so a day past its newest
-    session cannot be called either way and says so.
+    THE ROSTER'S OWN SESSIONS ARE THE CALENDAR: every day with a price bar or a
+    short-volume row for any company. A weekday in neither, with a session
+    after it, was a market holiday and had no file to lose. Both, because
+    either can be a day behind for the whole roster. A day past the newest
+    session cannot be called either way and says so, which a Friday holiday
+    does until the next session exists.
     """
     src = ctx["threshold"]
     unread = (src.data or {}).get("unread") or {}
     traded = {d for rows in (ctx["bars"].data or {}).values() for d, *_ in rows}
-    settled = bool(traded)
-    if not traded:
-        traded = {date.fromisoformat(d) for days in
-                  (ctx["short_volume"].data or {}).values() for d in days}
+    traded |= {date.fromisoformat(d) for days in
+               (ctx["short_volume"].data or {}).values() for d in days}
     missing = {}
     for iso, why in sorted(unread.items()):
         day = date.fromisoformat(iso)
         if day in traded:
             missing[iso] = why
-        elif not settled and (not traded or day > max(traded)):
+        elif not traded or day > max(traded):
             missing[iso] = f"{why}, a holiday not ruled out"
     if not missing:
         return
@@ -1727,6 +1741,13 @@ def derive_holders(c, ctx, week, sessions):
 # source whose fetch as a whole did not. It takes the contributor out as
 # unfetched, which the renderers warn about, not as unpublished, which they
 # call normal.
+def threshold_failed(ctx, sessions):
+    """Was no file read for this week? Files are fetched oldest first, so an
+    outage that starts partway loses exactly the week being reported."""
+    by_day = (ctx["threshold"].data or {}).get("by_day") or {}
+    return not any(d.isoformat() in by_day for d in sessions)
+
+
 def ftd_failed(ctx, sessions):
     """Was the period due this week one that could not be read? A period
     belongs to exactly one week, so no later digest would pick it up."""
@@ -1756,7 +1777,8 @@ CONTRIBUTORS = [
     {"key": "crossings", "cadence": DAILY, "needs": ["bars"],
      "latency": "same day", "derive": derive_crossings},
     {"key": "threshold_list", "cadence": DAILY, "needs": ["threshold"],
-     "latency": "T+1", "derive": derive_threshold},
+     "latency": "T+1", "derive": derive_threshold,
+     "failed": threshold_failed},
     {"key": "filings", "cadence": EVENT, "needs": ["filings"],
      "latency": "minutes to hours", "derive": derive_filings},
     {"key": "holders", "cadence": EVENT, "needs": ["filings"],
@@ -2132,7 +2154,7 @@ def gather(span_start, span_end, ftd_periods):
     print(f"Fetching sources for {span_start} .. {span_end}")
     for name, fn in [
         ("short_volume", lambda: fetch_short_volume(span_start)),
-        ("short_interest", fetch_short_interest),
+        ("short_interest", lambda: fetch_short_interest(span_start)),
         ("bars", lambda: fetch_bars(span_start)),
         ("filings", fetch_filings),
         ("threshold", lambda: fetch_threshold(span_start, span_end)),
