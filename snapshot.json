@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23T17:40:11+00:00",
+  "generated": "2026-12-24T17:29:12+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -308,7 +308,7 @@
     },
     "BGDE": {
       "cik": "0001218683",
-      "filing_count": 763,
+      "filing_count": 764,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-037417",
@@ -354,12 +354,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001213900-26-131372",
-          "count": 280,
-          "filed": "2026-12-21",
+          "accession": "0001213900-26-132529",
+          "count": 281,
+          "filed": "2026-12-23",
           "form": "8-K",
-          "period": "2026-12-15",
-          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000121390026131372/ea0316036-8k_bigdigital.htm"
+          "period": "2026-12-22",
+          "url": "https://www.sec.gov/Archives/edgar/data/1218683/000121390026132529/ea0316278-8k_bigdigital.htm"
         },
         "DEF 14A": {
           "accession": "0001213900-26-111954",
@@ -428,7 +428,7 @@
         "OphthaliX, Inc.",
         "DENALI CONCRETE MANAGEMENT INC"
       ],
-      "latest_filing_date": "2026-12-21",
+      "latest_filing_date": "2026-12-23",
       "name": "Big Digital Energy, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -596,7 +596,7 @@
     },
     "BTDR": {
       "cik": "0001899123",
-      "filing_count": 294,
+      "filing_count": 295,
       "filings": {
         "10-K": null,
         "10-Q": null,
@@ -634,12 +634,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1899123/000121390026087060/ea030073702-424b5_bitdeer.htm"
         },
         "6-K": {
-          "accession": "0001213900-26-120577",
-          "count": 111,
-          "filed": "2026-11-16",
+          "accession": "0001213900-26-132446",
+          "count": 112,
+          "filed": "2026-12-23",
           "form": "6-K",
-          "period": "2026-11-16",
-          "url": "https://www.sec.gov/Archives/edgar/data/1899123/000121390026120577/ea0312396-6k_bitdeer.htm"
+          "period": "2025-12-31",
+          "url": "https://www.sec.gov/Archives/edgar/data/1899123/000121390026132446/ea0315379-6k_bitdeer.htm"
         },
         "8-K": null,
         "DEF 14A": null,
@@ -683,7 +683,7 @@
         }
       },
       "former_names": [],
-      "latest_filing_date": "2026-11-27",
+      "latest_filing_date": "2026-12-23",
       "name": "Bitdeer Technologies Group",
       "off_docket_13dg": 0,
       "projection": {
@@ -701,7 +701,7 @@
     },
     "CIFR": {
       "cik": "0001819989",
-      "filing_count": 642,
+      "filing_count": 646,
       "filings": {
         "10-K": {
           "accession": "0001819989-26-000009",
@@ -729,12 +729,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1819989/000211168426000002/xslF345X02/wk-form3_1771867590.xml"
         },
         "4": {
-          "accession": "0002090886-26-000014",
-          "count": 274,
-          "filed": "2026-12-17",
+          "accession": "0001887616-26-000028",
+          "count": 277,
+          "filed": "2026-12-23",
           "form": "4",
-          "period": "2026-12-15",
-          "url": "https://www.sec.gov/Archives/edgar/data/1819989/000209088626000014/xslF345X06/wk-form4_1797553859.xml"
+          "period": "2026-12-21",
+          "url": "https://www.sec.gov/Archives/edgar/data/1819989/000188761626000028/xslF345X06/wk-form4_1798070880.xml"
         },
         "40-F": null,
         "424": {
@@ -819,7 +819,7 @@
         "Cipher Mining Inc.",
         "GOOD WORKS ACQUISITION CORP."
       ],
-      "latest_filing_date": "2026-12-21",
+      "latest_filing_date": "2026-12-23",
       "name": "Cipher Digital Inc.",
       "off_docket_13dg": 1,
       "projection": {
@@ -973,7 +973,7 @@
     },
     "CORZ": {
       "cik": "0001839341",
-      "filing_count": 695,
+      "filing_count": 697,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019505",
@@ -1001,12 +1001,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1839341/000090514826003445/xslF345X06/form3.xml"
         },
         "4": {
-          "accession": "0000905148-26-005363",
-          "count": 176,
-          "filed": "2026-12-16",
+          "accession": "0000905148-26-005439",
+          "count": 177,
+          "filed": "2026-12-23",
           "form": "4",
-          "period": "2026-12-15",
-          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000090514826005363/xslF345X06/form4.xml"
+          "period": "2026-12-21",
+          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000090514826005439/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -1086,18 +1086,18 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1839341/000091957426004796/xslSCHEDULE_13D_X02/primary_doc.xml"
         },
         "SCHEDULE 13G": {
-          "accession": "0001104659-26-128288",
-          "count": 30,
-          "filed": "2026-11-16",
-          "form": "SCHEDULE 13G/A",
+          "accession": "0001595888-26-000180",
+          "count": 31,
+          "filed": "2026-12-23",
+          "form": "SCHEDULE 13G",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000110465926128288/xslSCHEDULE_13G_X02/primary_doc.xml"
+          "url": "https://www.sec.gov/Archives/edgar/data/1839341/000159588826000180/xslSCHEDULE_13G_X02/primary_doc.xml"
         }
       },
       "former_names": [
         "Power & Digital Infrastructure Acquisition Corp."
       ],
-      "latest_filing_date": "2026-12-21",
+      "latest_filing_date": "2026-12-23",
       "name": "Core Scientific, Inc./tx",
       "off_docket_13dg": 0,
       "projection": {
@@ -1115,7 +1115,7 @@
     },
     "CRWV": {
       "cik": "0001769628",
-      "filing_count": 1198,
+      "filing_count": 1199,
       "filings": {
         "10-K": {
           "accession": "0001769628-26-000104",
@@ -1143,12 +1143,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000155/xslF345X06/form3.xml"
         },
         "4": {
-          "accession": "0001104659-26-139258",
-          "count": 506,
-          "filed": "2026-12-18",
+          "accession": "0001769628-26-000504",
+          "count": 507,
+          "filed": "2026-12-23",
           "form": "4",
-          "period": "2026-12-18",
-          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000110465926139258/xslF345X06/tm2632242-4_4seq1.xml"
+          "period": "2026-12-22",
+          "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000504/xslF345X06/form4.xml"
         },
         "40-F": null,
         "424": {
@@ -1211,7 +1211,7 @@
       "former_names": [
         "Atlantic Crypto Corp"
       ],
-      "latest_filing_date": "2026-12-22",
+      "latest_filing_date": "2026-12-23",
       "name": "CoreWeave, Inc.",
       "off_docket_13dg": 5,
       "projection": {
@@ -1229,7 +1229,7 @@
     },
     "DGXX": {
       "cik": "0001854368",
-      "filing_count": 267,
+      "filing_count": 268,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-050340",
@@ -1296,12 +1296,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1854368/000121390025125569/ea0270929-6k_digi.htm"
         },
         "8-K": {
-          "accession": "0001213900-26-119211",
-          "count": 23,
-          "filed": "2026-11-13",
+          "accession": "0001213900-26-132452",
+          "count": 24,
+          "filed": "2026-12-23",
           "form": "8-K",
-          "period": "2026-11-13",
-          "url": "https://www.sec.gov/Archives/edgar/data/1854368/000121390026119211/ea0312121-8k_digi.htm"
+          "period": "2026-12-17",
+          "url": "https://www.sec.gov/Archives/edgar/data/1854368/000121390026132452/ea0316074-8k_digi.htm"
         },
         "DEF 14A": {
           "accession": "0001213900-26-114925",
@@ -1353,7 +1353,7 @@
       "former_names": [
         "Digihost Technology Inc."
       ],
-      "latest_filing_date": "2026-12-03",
+      "latest_filing_date": "2026-12-23",
       "name": "Digi Power X Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2042,7 +2042,7 @@
     },
     "NUAI": {
       "cik": "0002028336",
-      "filing_count": 225,
+      "filing_count": 226,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-027143",
@@ -2445,7 +2445,7 @@
     },
     "SPCX": {
       "cik": "0001181412",
-      "filing_count": 97,
+      "filing_count": 98,
       "filings": {
         "10-K": null,
         "10-Q": {
@@ -2466,12 +2466,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1181412/000162828026044455/xslF345X06/wk-form3_1781830397.xml"
         },
         "4": {
-          "accession": "0001104659-26-139807",
-          "count": 6,
-          "filed": "2026-12-21",
+          "accession": "0001104659-26-140710",
+          "count": 7,
+          "filed": "2026-12-23",
           "form": "4",
-          "period": "2026-12-18",
-          "url": "https://www.sec.gov/Archives/edgar/data/1181412/000110465926139807/xslF345X06/tm2632362-1_4seq1.xml"
+          "period": "2026-12-21",
+          "url": "https://www.sec.gov/Archives/edgar/data/1181412/000110465926140710/xslF345X06/tm2632362-2_4seq1.xml"
         },
         "40-F": null,
         "424": {
@@ -2518,7 +2518,7 @@
         }
       },
       "former_names": [],
-      "latest_filing_date": "2026-12-21",
+      "latest_filing_date": "2026-12-23",
       "name": "SPACE EXPLORATION TECHNOLOGIES CORP",
       "off_docket_13dg": 0,
       "projection": {
@@ -2814,7 +2814,7 @@
     },
     "WYFI": {
       "cik": "0002042022",
-      "filing_count": 97,
+      "filing_count": 101,
       "filings": {
         "10-K": {
           "accession": "0001213900-26-034341",
@@ -2860,12 +2860,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001213900-26-131969",
-          "count": 20,
-          "filed": "2026-12-22",
+          "accession": "0001213900-26-132512",
+          "count": 21,
+          "filed": "2026-12-23",
           "form": "8-K",
-          "period": "2026-12-22",
-          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026131969/ea0316357-8k_whitefiber.htm"
+          "period": "2026-12-23",
+          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026132512/ea0316414-8k_whitefiber.htm"
         },
         "DEF 14A": {
           "accession": "0001213900-26-111410",
@@ -2887,23 +2887,30 @@
           "period": null,
           "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390025072607/ea0251986-01.htm"
         },
-        "S-3": null,
+        "S-3": {
+          "accession": "0001213900-26-132493",
+          "count": 2,
+          "filed": "2026-12-23",
+          "form": "S-3",
+          "period": null,
+          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026132493/ea0316086-s3_whitefiber.htm"
+        },
         "SC 13D": null,
         "SC 13G": null,
         "SCHEDULE 13D": {
-          "accession": "0001213900-26-093678",
-          "count": 2,
-          "filed": "2026-08-25",
+          "accession": "0001213900-26-132444",
+          "count": 3,
+          "filed": "2026-12-23",
           "form": "SCHEDULE 13D/A",
           "period": null,
-          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026093678/xslSCHEDULE_13D_X02/primary_doc.xml"
+          "url": "https://www.sec.gov/Archives/edgar/data/2042022/000121390026132444/xslSCHEDULE_13D_X02/primary_doc.xml"
         },
         "SCHEDULE 13G": null
       },
       "former_names": [
         "White Fiber, Inc."
       ],
-      "latest_filing_date": "2026-12-22",
+      "latest_filing_date": "2026-12-23",
       "name": "WhiteFiber, Inc.",
       "off_docket_13dg": 0,
       "projection": {
