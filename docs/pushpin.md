@@ -94,42 +94,27 @@ Discord provides no first-party view of:
 gh workflow run "Pushpin scope probe"
 ```
 
-## Rollout, in three stages
+## Rollout, finished 2026-12-24
 
-**Stage 2 since 2026-10-01. The cron is still dry. A dispatch with the box
-unticked is LIVE and permanently deletes messages.**
+**The cron is live. Every nightly run permanently deletes up to 200 messages.**
+A dispatch is dry unless its box is unticked.
 
-Stage 1 was the hardcoded literal `"true"`, which could not delete under any
-circumstances. It earned its keep: 27 dry runs, and the first eligible day
-exposed a cap deadlock that a live run would have hit instead.
+1. Hardcoded `"true"`, 2026-09-05 to 2026-10-01. Could not delete at all.
+2. `${{ github.event_name == 'schedule' && 'true' || inputs.dry_run }}`, to
+   2026-12-24. Cron dry, dispatch able to go live and be watched. The first
+   live run condemned 10,917 and deleted none. The second, 20 hours later,
+   deleted 200, with all 45 latched and 39 webhook messages kept.
+3. **`${{ inputs.dry_run }}`.** Where it is now.
 
-1. ~~Hardcoded `"true"`.~~ Done, 2026-09-05 to 2026-10-01.
-2. **`${{ github.event_name == 'schedule' && 'true' || inputs.dry_run }}`.**
-   Where it is now. Cron dry, dispatch can go live and be watched.
-3. **`${{ inputs.dry_run }}`.** The house pattern. Cron is live. Only after a
-   supervised live dispatch has been read and the backlog has drained.
+**To stop the deleting:** `gh workflow disable "Pushpin"`. To keep practice runs
+going instead, put the stage 2 line back in both places in `pushpin.yml`.
 
 Do not write `${{ inputs.dry_run || 'true' }}`: an unticked box is boolean
-false, which is falsy there, so a live dispatch would silently stay dry and
-stage 2 would be unreachable.
+false, which is falsy there, so a live dispatch would silently stay dry.
 
-### Going live
+### The backlog
 
-Nothing can be deleted by the first live run. It only condemns, and a condemned
-message waits at least 20 hours. The first run condemns the whole backlog, so
-it needs the emergency stop raised, on the dispatch and not in the file:
-
-```bash
-gh workflow run "Pushpin" -f dry_run=false -f max_new=12000
-```
-
-The second, 20 hours or more later, deletes. Bound it, and read its log:
-
-```bash
-gh workflow run "Pushpin" -f dry_run=false -f max_deletes=200
-```
-
-Then stage 3. No run deletes more than 200, by the owner's decision on
+No run deletes more than 200, by the owner's decision on
 2026-12-23, and about 125 messages a day newly pass the threshold. So the
 backlog of 10,917 shrinks by only about 75 a night and takes roughly five
 months to clear, oldest first. **While it does, messages well past 31 days are
