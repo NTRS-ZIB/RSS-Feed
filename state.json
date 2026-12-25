@@ -1,16 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411070",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411065",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411064",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-411086",
-  "https://ir.applieddigital.com/news-events/press-releases/detail/161/applied-digital-brings-an-additional-75-mw-of-ai",
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-106360",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-064674",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-064672",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-064670",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-064667",
-  "urn:tag:sec.gov,2008:accession-number=0001887623-26-000019",
   "urn:tag:sec.gov,2008:accession-number=0001887616-26-000022",
   "urn:tag:sec.gov,2008:accession-number=0001887627-26-000010",
   "urn:tag:sec.gov,2008:accession-number=0002090886-26-000008",
@@ -1019,22 +1008,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
   "BKKT": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
   "BTDR": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
   "CIFR": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
@@ -1043,12 +1032,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
   "IREN": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
@@ -1069,7 +1058,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 47,
+   "fails": 48,
    "alerted": true,
    "since": 1798057869
   },
