@@ -1,9 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001887616-26-000022",
-  "urn:tag:sec.gov,2008:accession-number=0001887627-26-000010",
-  "urn:tag:sec.gov,2008:accession-number=0002090886-26-000008",
-  "urn:tag:sec.gov,2008:accession-number=0001493152-26-045636",
   "urn:tag:sec.gov,2008:accession-number=0001493152-26-045635",
   "urn:tag:sec.gov,2008:accession-number=0001493152-26-045634",
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-064717",
@@ -999,7 +995,11 @@
   "urn:tag:sec.gov,2008:accession-number=0001887616-26-000028",
   "urn:tag:sec.gov,2008:accession-number=0001887627-26-000016",
   "urn:tag:sec.gov,2008:accession-number=0001887623-26-000027",
-  "urn:tag:sec.gov,2008:accession-number=0001104659-26-140710"
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-140710",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-081309",
+  "urn:tag:sec.gov,2008:accession-number=0001493152-26-058446",
+  "urn:tag:sec.gov,2008:accession-number=0001628280-26-081321",
+  "urn:tag:sec.gov,2008:accession-number=0001299581-26-000009"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,22 +1008,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
   "BKKT": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
   "BTDR": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
   "CIFR": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
@@ -1032,12 +1032,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
   "IREN": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
@@ -1058,7 +1058,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 106,
+   "fails": 107,
    "alerted": true,
    "since": 1798057869
   },
