@@ -96,7 +96,7 @@ gh workflow run "Pushpin scope probe"
 
 ## Rollout, finished 2026-12-24
 
-**The cron is live. Every nightly run permanently deletes up to 200 messages.**
+**The cron is live. Every nightly run permanently deletes up to 500 messages.**
 A dispatch is dry unless its box is unticked.
 
 1. Hardcoded `"true"`, 2026-09-05 to 2026-10-01. Could not delete at all.
@@ -114,11 +114,14 @@ false, which is falsy there, so a live dispatch would silently stay dry.
 
 ### The backlog
 
-No run deletes more than 200, by the owner's decision on
-2026-12-23, and about 125 messages a day newly pass the threshold. So the
-backlog of 10,917 shrinks by only about 75 a night and takes roughly five
-months to clear, oldest first. **While it does, messages well past 31 days are
-still in the channel, and that is the limit working rather than a fault.**
+No run deletes more than 500, by the owner's decision on 2026-12-29. It was 200
+from 2026-12-23, and seven clean runs came first: 1,400 deleted, none failed,
+all 45 latched messages kept. But 68 to 209 messages newly passed the threshold
+on each of the last five, so at 200 the backlog hardly moved.
+
+10,363 were waiting on 2026-12-29. At 500 a night that takes roughly three to
+five weeks, oldest first. **Until then, messages well past 31 days are still in
+the channel, and that is the limit working rather than a fault.**
 
 ## Configuration
 
@@ -131,7 +134,7 @@ still in the channel, and that is the limit working rather than a fault.**
 | `PUSHPIN_GRACE_DAYS` | 1 | Buys a human time to mark near the boundary. |
 | `PUSHPIN_CONDEMN_HOURS` | 20 | Buys the operator time to notice. Floored at 1. |
 | `PUSHPIN_MAX_NEW` | 1000 | The emergency stop. Halts a live run that would newly condemn more than this. |
-| `PUSHPIN_MAX_DELETES` | 200 | Most one run deletes, oldest first. The rest waits. 200 is also the ceiling: a larger value is cut to it. |
+| `PUSHPIN_MAX_DELETES` | 500 | Most one run deletes, oldest first. The rest waits. 500 is also the ceiling: a larger value is cut to it. |
 | `PUSHPIN_TIME_BUDGET_MIN` | 300 | Stops deleting after this long and saves. Must stay under the step timeout. |
 | `PUSHPIN_DRY_SAMPLE` | 25 | How many a dry run puts through the reaction check. |
 

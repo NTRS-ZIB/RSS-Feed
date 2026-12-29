@@ -503,8 +503,8 @@ def delete_ceiling():
             if was is not None:
                 os.environ["PUSHPIN_MAX_DELETES"] = was
 
-    check("a scheduled run deletes at most 200", limit("") == 200)
-    check("a dispatch cannot raise the limit", limit("4000") == 200)
+    check("a scheduled run deletes at most 500", limit("") == 500)
+    check("a dispatch cannot raise the limit", limit("4000") == 500)
     check("a dispatch can lower it", limit("50") == 50)
 
 
@@ -884,13 +884,13 @@ MUTATIONS = [
      'CONDEMN_HOURS = max(1, env_int("PUSHPIN_CONDEMN_HOURS", 20))',
      'CONDEMN_HOURS = env_int("PUSHPIN_CONDEMN_HOURS", 0)'),
     ("a dispatch can raise the delete limit",
-     "max(0, min(200, env_int(\"PUSHPIN_MAX_DELETES\", 200)))",
-     "max(0, env_int(\"PUSHPIN_MAX_DELETES\", 200))"),
+     "max(0, min(500, env_int(\"PUSHPIN_MAX_DELETES\", 500)))",
+     "max(0, env_int(\"PUSHPIN_MAX_DELETES\", 500))"),
     ("the delete limit cannot be lowered",
-     "max(0, min(200, env_int(\"PUSHPIN_MAX_DELETES\", 200)))",
-     "200"),
-    ("the default delete limit is not 200",
-     "env_int(\"PUSHPIN_MAX_DELETES\", 200)",
+     "max(0, min(500, env_int(\"PUSHPIN_MAX_DELETES\", 500)))",
+     "500"),
+    ("the default delete limit is not 500",
+     "env_int(\"PUSHPIN_MAX_DELETES\", 500)",
      "env_int(\"PUSHPIN_MAX_DELETES\", 100)"),
     ("env_int returns the wrong value for an empty variable",
      '    if not raw:\n        return default',

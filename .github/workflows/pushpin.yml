@@ -29,7 +29,7 @@ on:
         type: string
         default: ""
       max_deletes:
-        description: "Most messages this run may delete, oldest first. Blank uses 200, which is also the ceiling."
+        description: "Most messages this run may delete, oldest first. Blank uses 500, which is also the ceiling."
         type: string
         default: ""
 
@@ -88,7 +88,7 @@ jobs:
           fi
 
       - name: Sweep
-        # At most 200 deletes a run, about 10 minutes at 3 seconds each. The
+        # At most 500 deletes a run, about 30 minutes at under 4 seconds each. The
         # room above that is for a slow Discord. pushpin.py stops
         # itself at PUSHPIN_TIME_BUDGET_MIN=300 and saves; this has to stay
         # above that, and under the 360 minutes a hosted job may run.
@@ -104,7 +104,7 @@ jobs:
           #
           # `inputs` is empty on a schedule event and pushpin.py reads an
           # empty DRY_RUN as live, so every nightly run permanently deletes
-          # up to 200 messages. A dispatch is dry unless its box is unticked.
+          # up to 500 messages. A dispatch is dry unless its box is unticked.
           #
           # TO STOP THE DELETING, disable the workflow, or put this back here
           # and in the refusal step above, which makes the cron dry again:
