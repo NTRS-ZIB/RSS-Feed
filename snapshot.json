@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-28T21:15:41+00:00",
+  "generated": "2026-12-29T18:25:25+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -446,7 +446,7 @@
     },
     "BKKT": {
       "cik": "0001820302",
-      "filing_count": 780,
+      "filing_count": 781,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019870",
@@ -492,12 +492,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-080663",
-          "count": 126,
-          "filed": "2026-12-21",
+          "accession": "0001628280-26-081309",
+          "count": 127,
+          "filed": "2026-12-28",
           "form": "8-K",
           "period": "2026-12-21",
-          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026080663/bakkt_amendedxandxrestat.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026081309/bakkt-20261221.htm"
         },
         "DEF 14A": {
           "accession": "0001628280-26-029018",
@@ -578,7 +578,7 @@
         "Bakkt Holdings, Inc.",
         "VPC Impact Acquisition Holdings"
       ],
-      "latest_filing_date": "2026-12-21",
+      "latest_filing_date": "2026-12-28",
       "name": "Bakkt, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -701,7 +701,7 @@
     },
     "CIFR": {
       "cik": "0001819989",
-      "filing_count": 646,
+      "filing_count": 647,
       "filings": {
         "10-K": {
           "accession": "0001819989-26-000009",
@@ -729,12 +729,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1819989/000211168426000002/xslF345X02/wk-form3_1771867590.xml"
         },
         "4": {
-          "accession": "0001887616-26-000028",
-          "count": 277,
-          "filed": "2026-12-23",
+          "accession": "0001299581-26-000009",
+          "count": 278,
+          "filed": "2026-12-28",
           "form": "4",
-          "period": "2026-12-21",
-          "url": "https://www.sec.gov/Archives/edgar/data/1819989/000188761626000028/xslF345X06/wk-form4_1798070880.xml"
+          "period": "2026-12-23",
+          "url": "https://www.sec.gov/Archives/edgar/data/1819989/000129958126000009/xslF345X06/wk-form4_1798498955.xml"
         },
         "40-F": null,
         "424": {
@@ -819,7 +819,7 @@
         "Cipher Mining Inc.",
         "GOOD WORKS ACQUISITION CORP."
       ],
-      "latest_filing_date": "2026-12-23",
+      "latest_filing_date": "2026-12-28",
       "name": "Cipher Digital Inc.",
       "off_docket_13dg": 1,
       "projection": {
@@ -2310,7 +2310,7 @@
     },
     "SLNH": {
       "cik": "0000064463",
-      "filing_count": 1602,
+      "filing_count": 1603,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-021847",
@@ -2356,12 +2356,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001493152-26-057244",
-          "count": 372,
-          "filed": "2026-12-17",
+          "accession": "0001493152-26-058446",
+          "count": 373,
+          "filed": "2026-12-28",
           "form": "8-K",
-          "period": "2026-12-11",
-          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226057244/form8-k.htm"
+          "period": "2026-12-24",
+          "url": "https://www.sec.gov/Archives/edgar/data/64463/000149315226058446/form8-k.htm"
         },
         "DEF 14A": {
           "accession": "0001628280-26-058611",
@@ -2427,7 +2427,7 @@
       "former_names": [
         "MECHANICAL TECHNOLOGY INC"
       ],
-      "latest_filing_date": "2026-12-17",
+      "latest_filing_date": "2026-12-28",
       "name": "Soluna Holdings, Inc",
       "off_docket_13dg": 17,
       "projection": {
@@ -2678,7 +2678,7 @@
     },
     "WULF": {
       "cik": "0001083301",
-      "filing_count": 1259,
+      "filing_count": 1260,
       "filings": {
         "10-K": {
           "accession": "0001083301-26-000031",
@@ -2724,12 +2724,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-079803",
-          "count": 256,
-          "filed": "2026-12-16",
+          "accession": "0001628280-26-081321",
+          "count": 257,
+          "filed": "2026-12-28",
           "form": "8-K",
-          "period": "2026-12-16",
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026079803/wulf-20261216.htm"
+          "period": "2026-12-28",
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026081321/wulf-20261228.htm"
         },
         "DEF 14A": {
           "accession": "0001083301-26-000077",
@@ -2796,7 +2796,7 @@
         "IKONICS CORP",
         "CHROMALINE CORP"
       ],
-      "latest_filing_date": "2026-12-22",
+      "latest_filing_date": "2026-12-28",
       "name": "TERAWULF INC.",
       "off_docket_13dg": 0,
       "projection": {
