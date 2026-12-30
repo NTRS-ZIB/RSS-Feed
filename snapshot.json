@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29T18:25:25+00:00",
+  "generated": "2026-12-30T18:10:43+00:00",
   "issuers": {
     "ABTC": {
       "cik": "0001755953",
@@ -446,7 +446,7 @@
     },
     "BKKT": {
       "cik": "0001820302",
-      "filing_count": 781,
+      "filing_count": 782,
       "filings": {
         "10-K": {
           "accession": "0001628280-26-019870",
@@ -492,12 +492,12 @@
         },
         "6-K": null,
         "8-K": {
-          "accession": "0001628280-26-081309",
-          "count": 127,
-          "filed": "2026-12-28",
-          "form": "8-K",
+          "accession": "0001628280-26-081438",
+          "count": 128,
+          "filed": "2026-12-30",
+          "form": "8-K/A",
           "period": "2026-12-21",
-          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026081309/bakkt-20261221.htm"
+          "url": "https://www.sec.gov/Archives/edgar/data/1820302/000162828026081438/bakkt-20261221.htm"
         },
         "DEF 14A": {
           "accession": "0001628280-26-029018",
@@ -578,7 +578,7 @@
         "Bakkt Holdings, Inc.",
         "VPC Impact Acquisition Holdings"
       ],
-      "latest_filing_date": "2026-12-28",
+      "latest_filing_date": "2026-12-30",
       "name": "Bakkt, Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -1528,7 +1528,7 @@
     },
     "GLXY": {
       "cik": "0001859392",
-      "filing_count": 307,
+      "filing_count": 308,
       "filings": {
         "10-K": {
           "accession": "0001859392-26-000016",
@@ -1556,12 +1556,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1859392/000168316826007630/xslF345X06/ownership.xml"
         },
         "4": {
-          "accession": "0001380615-26-000025",
-          "count": 79,
-          "filed": "2026-12-08",
+          "accession": "0002052994-26-000007",
+          "count": 80,
+          "filed": "2026-12-29",
           "form": "4",
-          "period": "2026-12-08",
-          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000138061526000025/xslF345X06/wk-form4_1796763761.xml"
+          "period": "2026-12-26",
+          "url": "https://www.sec.gov/Archives/edgar/data/1859392/000205299426000007/xslF345X06/wk-form4_1798578745.xml"
         },
         "40-F": null,
         "424": {
@@ -1624,7 +1624,7 @@
       "former_names": [
         "Galaxy Digital Pubco Inc."
       ],
-      "latest_filing_date": "2026-12-22",
+      "latest_filing_date": "2026-12-29",
       "name": "Galaxy Digital Inc.",
       "off_docket_13dg": 0,
       "projection": {
@@ -2678,7 +2678,7 @@
     },
     "WULF": {
       "cik": "0001083301",
-      "filing_count": 1260,
+      "filing_count": 1262,
       "filings": {
         "10-K": {
           "accession": "0001083301-26-000031",
@@ -2706,12 +2706,12 @@
           "url": "https://www.sec.gov/Archives/edgar/data/1083301/000207478625000007/xslF345X02/wk-form3a_1755567904.xml"
         },
         "4": {
-          "accession": "0001628280-26-080983",
-          "count": 566,
-          "filed": "2026-12-22",
+          "accession": "0001628280-26-081454",
+          "count": 567,
+          "filed": "2026-12-29",
           "form": "4",
-          "period": "2026-12-18",
-          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026080983/xslF345X06/wk-form4_1797979747.xml"
+          "period": "2026-12-23",
+          "url": "https://www.sec.gov/Archives/edgar/data/1083301/000162828026081454/xslF345X06/wk-form4_1798593353.xml"
         },
         "40-F": null,
         "424": {
@@ -2796,7 +2796,7 @@
         "IKONICS CORP",
         "CHROMALINE CORP"
       ],
-      "latest_filing_date": "2026-12-28",
+      "latest_filing_date": "2026-12-29",
       "name": "TERAWULF INC.",
       "off_docket_13dg": 0,
       "projection": {
