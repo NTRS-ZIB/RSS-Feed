@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001769628-26-000445",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000444",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000443",
   "urn:tag:sec.gov,2008:accession-number=0001769628-26-000442",
@@ -999,7 +998,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-081454",
   "urn:tag:sec.gov,2008:accession-number=0001628280-26-081438",
   "RIOT:https://www.riotplatforms.com/riot-extends-573-million-rockdale-interim-financing-facility/",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005461"
+  "urn:tag:sec.gov,2008:accession-number=0000905148-26-005461",
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-141708"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,22 +1008,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
   "BKKT": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
   "BTDR": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
   "CIFR": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
@@ -1032,12 +1032,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
   "IREN": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
@@ -1058,7 +1058,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 168,
+   "fails": 169,
    "alerted": true,
    "since": 1798057869
   },
