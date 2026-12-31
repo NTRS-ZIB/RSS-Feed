@@ -1,14 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-064758",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-064757",
-  "9621",
-  "https://investors.terawulf.com/news-events/press-releases/detail/146/terawulf-expands-contracted-power-capacity-at-its-muskie-data-campus-to-1-gw",
-  "urn:tag:sec.gov,2008:accession-number=0001683168-26-007630",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-004361",
-  "urn:tag:sec.gov,2008:accession-number=0000905148-26-004360",
-  "urn:tag:sec.gov,2008:accession-number=0001628280-26-065122",
-  "https://www.newsfilecorp.com/release/317541",
   "https://ir.applieddigital.com/news-events/press-releases/detail/162/applied-digital-secures-up-to-1-gw-of-potential-power",
   "urn:tag:sec.gov,2008:accession-number=0001950047-26-010081",
   "urn:tag:sec.gov,2008:accession-number=0001213900-26-107258",
@@ -999,7 +990,16 @@
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-515473",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-515510",
   "urn:tag:sec.gov,2008:accession-number=0000912282-26-001740",
-  "urn:tag:sec.gov,2008:accession-number=0001104659-26-141783"
+  "urn:tag:sec.gov,2008:accession-number=0001104659-26-141783",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-134622",
+  "urn:tag:sec.gov,2008:accession-number=0001213900-26-134599",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012778",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012777",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012776",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012775",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012774",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012770",
+  "urn:tag:sec.gov,2008:accession-number=0001950047-26-012768"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,22 +1008,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
   "BKKT": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
   "BTDR": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
   "CIFR": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
@@ -1032,12 +1032,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
   "IREN": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
@@ -1058,7 +1058,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 201,
+   "fails": 202,
    "alerted": true,
    "since": 1798057869
   },
