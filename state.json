@@ -1,9 +1,5 @@
 {
  "seen": [
-  "https://ir.applieddigital.com/news-events/press-releases/detail/162/applied-digital-secures-up-to-1-gw-of-potential-power",
-  "urn:tag:sec.gov,2008:accession-number=0001950047-26-010081",
-  "urn:tag:sec.gov,2008:accession-number=0001213900-26-107258",
-  "c63880b1-29f4-47f9-b572-fe37055def38",
   "urn:tag:sec.gov,2008:accession-number=0001123292-26-001382",
   "https://ir.applieddigital.com/news-events/press-releases/detail/163/applied-digital-reports-fiscal-first-quarter-2027-results",
   "urn:tag:sec.gov,2008:accession-number=0001123292-26-001381",
@@ -1012,32 +1008,38 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "BKKT": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "BTDR": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "CIFR": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "CLSK": {
    "fails": 0,
    "alerted": false
   },
   "GLXY": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "IREN": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "MARA": {
    "fails": 0,
@@ -1056,8 +1058,9 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 0,
-   "alerted": false
+   "fails": 1,
+   "alerted": false,
+   "since": 1798818103
   },
   "WULF": {
    "fails": 0,
