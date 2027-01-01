@@ -1,6 +1,5 @@
 {
  "seen": [
-  "urn:tag:sec.gov,2008:accession-number=0001123292-26-001382",
   "https://ir.applieddigital.com/news-events/press-releases/detail/163/applied-digital-reports-fiscal-first-quarter-2027-results",
   "urn:tag:sec.gov,2008:accession-number=0001123292-26-001381",
   "urn:tag:sec.gov,2008:accession-number=0001144879-26-000057",
@@ -999,7 +998,8 @@
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-516576",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-516575",
   "urn:tag:sec.gov,2008:accession-number=0001193125-26-516574",
-  "urn:tag:sec.gov,2008:accession-number=0001193125-26-516572"
+  "urn:tag:sec.gov,2008:accession-number=0001193125-26-516572",
+  "DGXX:dgxx:mv3vv1mwdsldfyk3z87y908t"
  ],
  "initialized": true,
  "feeds": {
@@ -1008,22 +1008,22 @@
    "alerted": false
   },
   "BGDE": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
   "BKKT": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
   "BTDR": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
   "CIFR": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
@@ -1032,12 +1032,12 @@
    "alerted": false
   },
   "GLXY": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
   "IREN": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
@@ -1058,7 +1058,7 @@
    "alerted": false
   },
   "VIP": {
-   "fails": 13,
+   "fails": 14,
    "alerted": true,
    "since": 1798818103
   },
